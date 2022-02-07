@@ -1,0 +1,58 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "noargs",
+            "type": "python",
+            "request": "launch",
+            "program": "${file}",
+            "console": "integratedTerminal",
+            //"justMyCode": false,
+            "args": [
+            ]
+        },
+        {
+            "name": "localization_360_to_pc",
+            "type": "python",
+            "request": "launch",
+            "program": "${file}",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--in_color", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_0\\1LXtFkjw3qL_0_spherical_1_emission_center_0.png",
+                "--in_depth", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_0\\1LXtFkjw3qL_0_spherical_1_depth_center_0.exr",
+                "--out_ply", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_0\\1LXtFkjw3qL_0_spherical_1_pc",
+                "--output_dir", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_0", 
+                "--max_valid_depth","10.0"
+            ]
+        },
+        {
+            "name": "localization_outer",
+            "type": "python",
+            "request": "launch",
+            "program": "${file}",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--render_script", "C:\\Users\\petros.drakoulis\\Git\\Localization\\DatasetGeneration\\Blender\\localization_render.py",
+                "--blender", "C:\\Users\\petros.drakoulis\\Desktop\\blender.lnk",
+                "--output_path", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_0",
+                "--dataset", "matterport3d",
+                "--scans_path", "D:\\Drakoulis\\Local\\Datasets\\M3D\\scans",
+                "--labels_path", "C:\\Users\\petros.drakoulis\\Git\\Localization\\DatasetGeneration\\M3D\\Labels360V.json",
+                "--poses", "C:\\Users\\petros.drakoulis\\Git\\Localization\\DatasetGeneration\\M3D\\random_poses.csv",
+                "--samples", "64",
+                "--device_id", "0",
+                "--width", "1920",
+                "--height", "1080",
+                "--fov", "84.0",
+                "--camera", "perspective",
+                "--mode", "0",
+                //"--lowram",
+            ]
+        },
+    ]
+}
