@@ -86,15 +86,20 @@ def parse_arguments(args):
     parser = argparse.ArgumentParser(description=usage_text)
     parser.add_argument('-v','--verbose', help='Log script flow details.', default=False, action='store_true')
     parser.add_argument('--input_file', help='File containing the 3D scene to be imported', \
-        default="D:\\Drakoulis\\Local\\Datasets\\M3D\\scans\\1LXtFkjw3qL\\1LXtFkjw3qL\\matterport_mesh\\b94039b4eb8947bdb9ff5719d9173eae\\b94039b4eb8947bdb9ff5719d9173eae.obj")
+        default="D:\\dimpattas\\Datasets\\M3D\\scans\\1LXtFkjw3qL\\1LXtFkjw3qL\\matterport_mesh\\b94039b4eb8947bdb9ff5719d9173eae\\b94039b4eb8947bdb9ff5719d9173eae.obj")
+        #default="D:\\Drakoulis\\Local\\Datasets\\M3D\\scans\\1LXtFkjw3qL\\1LXtFkjw3qL\\matterport_mesh\\b94039b4eb8947bdb9ff5719d9173eae\\b94039b4eb8947bdb9ff5719d9173eae.obj")
     parser.add_argument('--output_path', help='The path where the rendered output will be saved at.',\
-        default="D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_0")
+        default="D:\\dimpattas\\Datasets\\M3D\\1LXtFkjw3qL_0")
+        #default="D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_0")
     parser.add_argument('--scans_path', help='',\
-        default="D:\\Drakoulis\\Local\\Datasets\\M3D\\scans")
+        default="D:\\dimpattas\\Datasets\\M3D\\scans")
+        #default="D:\\Drakoulis\\Local\\Datasets\\M3D\\scans")
     parser.add_argument('--labels_path', help='The path where the category information will be parsed from.',\
-        default="D:\\Drakoulis\\Local\\Datasets\\M3D\\Labels360V.json")
+        default="D:\\dimpattas\\Datasets\\M3D\\Labels360V.json")
+        #default="D:\\Drakoulis\\Local\\Datasets\\M3D\\Labels360V.json")
     parser.add_argument('--poses', help='File containing the poses to render',\
-        default="D:\\Drakoulis\\Local\\Datasets\\M3D\\localization_poses.csv")
+        default="C:\\Users\\dim.pattas\\Python_code\\GitHub\\Localization\\DatasetGeneration\\M3D\\random_poses_dim.csv")
+        #default="D:\\Drakoulis\\Local\\Datasets\\M3D\\random_poses.csv")
     parser.add_argument('--samples', help='Number of samples to be used when ray-tracing.', type=int, default=64)
     parser.add_argument('--emission', help='Light emission value.', type=float, default=255.0)
     parser.add_argument('--device_type', help='Compute device.', default='GPU', choices=['CPU', 'GPU'])
