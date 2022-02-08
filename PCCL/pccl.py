@@ -17,7 +17,10 @@ import numpy as np
 def main(args):
     
 
-    print("Finished!")
+    total_time = time.time() - start_time
+    total_time_str = str(datetime.timedelta(seconds=int(total_time)))
+    print("\nTotal time: {}\nFINISHED!".format(total_time_str))
+    logger.info("\nTotal time: {}\nFINISHED!".format(total_time_str))
     pass
 
 def mkdir(path:str):
@@ -48,8 +51,8 @@ if __name__ == "__main__":
     if args.output_dir: mkdir(args.output_dir)
     LOGGER_SAVE_FMT = f"pccl"
     logger = setup_logger(name="logger", save_dir=args.output_dir, filename=f"{LOGGER_SAVE_FMT}.log")
-    print("\nSTART\nArguments:{}".format(pprint.pformat(args.__dict__)))
-    logger.info("\nSTART\nArguments:{}".format(pprint.pformat(args.__dict__)))
+    print("\nSTART!\nArguments:{}".format(pprint.pformat(args.__dict__)))
+    logger.info("\nSTART!\nArguments:{}".format(pprint.pformat(args.__dict__)))
     start_time = time.time()
 
     main(args)

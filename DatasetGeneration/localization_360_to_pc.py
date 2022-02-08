@@ -21,8 +21,7 @@ import cartesian
 from plyfile import PlyData, PlyElement
 
 def main(args):
-    in_color = cv2.imread(args.in_color, cv2.IMREAD_COLOR)
-    in_color = cv2.cvtColor(in_color, cv2.COLOR_BGR2RGB)
+    in_color = cv2.cvtColor(cv2.imread(args.in_color, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
     in_depth = cv2.imread(args.in_depth, cv2.IMREAD_ANYDEPTH)
     img_h = in_color.shape[0]
     img_w = in_color.shape[1]
@@ -47,7 +46,10 @@ def main(args):
     el = PlyElement.describe(vertex, 'vertex')
     PlyData([el], text=False).write(args.out_ply + ".ply")
 
-    print("Finished!")
+    total_time = time.time() - start_time
+    total_time_str = str(datetime.timedelta(seconds=int(total_time)))
+    print("\nTotal time: {}\nFINISHED!".format(total_time_str))
+    logger.info("\nTotal time: {}\nFINISHED!".format(total_time_str))
     pass
 
 def mkdir(path:str):
@@ -82,8 +84,8 @@ if __name__ == "__main__":
     if args.output_dir: mkdir(args.output_dir)
     LOGGER_SAVE_FMT = f"localization_360_to_pc"
     logger = setup_logger(name="logger", save_dir=args.output_dir, filename=f"{LOGGER_SAVE_FMT}.log")
-    print("\nSTART\nArguments:{}".format(pprint.pformat(args.__dict__)))
-    logger.info("\nSTART\nArguments:{}".format(pprint.pformat(args.__dict__)))
+    print("\nSTART!\nArguments:{}".format(pprint.pformat(args.__dict__)))
+    logger.info("\nSTART!\nArguments:{}".format(pprint.pformat(args.__dict__)))
     start_time = time.time()
 
     main(args)
