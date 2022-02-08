@@ -43,10 +43,11 @@
                 "--init_K2", "5",
                 "--gd_itters", "100",
                 "--seed", "113",
+                "--debug",
             ]
         },
         {
-            "name": "localization_pccl_dim",
+            "name": "localization_pccl",
             "type": "python",
             "request": "launch",
             "program": "${file}",
@@ -74,6 +75,7 @@
                 "--init_K2", "5",
                 "--gd_itters", "100",
                 "--seed", "113",
+                "--debug",
             ]
         },
     ]

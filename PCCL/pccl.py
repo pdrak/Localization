@@ -28,10 +28,10 @@ def main(args):
 
     Ts = [np.zeros(3)]
     count_attempts = 0
-    count_T = 0
+    count_T = 1
     while True:
         count_attempts += 1
-        if count_attempts > args.init_max_attempts or count_T >= args.init_T:
+        if count_attempts >= args.init_max_attempts or count_T >= args.init_T:
             print("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
             logger.info("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
             break
@@ -72,6 +72,9 @@ def main(args):
 
         Ts.append(T)
         count_T += 1
+        if args.debug:
+            #save T into a ply file
+            pass
 
     Poses = []
     for k in Ts:
@@ -87,7 +90,7 @@ def main(args):
     room_rgb = room_ply["vertex"].data[["red","green","blue"]]
     query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
 
-
+    # projection
 
     total_time = time.time()-start_time
     total_time_str = str(datetime.timedelta(seconds=int(total_time)))
@@ -140,6 +143,7 @@ if __name__ == "__main__":
     parser.add_argument("--init_K2", default=5, type=int, help="second stage's best(histogram) number of poses to keep")
     parser.add_argument("--gd_itters", default=100, type=int, help="gradient-descend max itterations per pose")
     parser.add_argument("--seed", default=161053, type=int, help="rng seed")
+    parser.add_argument("--debug", action="store_true", help="save various intermediate files")
 
     args = parser.parse_args()
 
