@@ -14,10 +14,82 @@ import glob
 import tqdm
 import numpy as np
 
-def main(args):
-    
+import cv2
+import random
+import grid
+import cartesian
+from plyfile import PlyData, PlyElement
 
-    total_time = time.time() - start_time
+def main(args):
+    room_exr = cv2.imread(args.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args.max_valid_depth)
+    img_h = room_exr.shape[0]
+    img_w = room_exr.shape[1]
+    sgrid = grid.create_spherical_grid(img_w)
+
+    Ts = [np.zeros(3)]
+    count_attempts = 0
+    count_T = 0
+    while True:
+        count_attempts += 1
+        if count_attempts > args.init_max_attempts or count_T >= args.init_T:
+            print("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
+            logger.info("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
+            break
+        
+        img_u = int(random.uniform(0, img_w))
+        img_v = int(random.uniform(0, img_h))
+        if args.y_trans_max_m == 0:
+            img_v = img_h//2
+        max_depth_at_img_uv = room_exr[img_v][img_u]
+        depth_upper = max(0, max_depth_at_img_uv - args.min_distance_from_ray_end_m)
+        depth_lower = min(max_depth_at_img_uv, args.min_distance_between_poses_m)
+        if depth_lower > depth_upper:
+            continue
+
+        if args.better_distribution:
+            chosen_depth = depth_lower + (depth_upper-depth_lower) * np.sqrt(random.random())
+        else:
+            chosen_depth = random.uniform(depth_lower, depth_upper)
+
+        uv_to_xyz_at_chosen_depth = cartesian.coords_3d(sgrid, chosen_depth)[0]
+        vertex = (
+            uv_to_xyz_at_chosen_depth[0][img_v][img_u],
+            uv_to_xyz_at_chosen_depth[1][img_v][img_u],
+            uv_to_xyz_at_chosen_depth[2][img_v][img_u],
+        )
+        T = np.asarray(vertex)
+
+        if abs(T[1]) < args.y_trans_min_m or abs(T[1]) > args.y_trans_max_m:
+            continue
+
+        discard_pose = False
+        for k in Ts:
+            if np.linalg.norm(T - k) < args.min_distance_between_poses_m:
+                discard_pose = True
+                break
+        if discard_pose:
+            continue
+
+        Ts.append(T)
+        count_T += 1
+
+    Poses = []
+    for k in Ts:
+        yaw_offset = random.uniform(0, 360)
+        for m in range(args.init_views_per_T):
+            yaw = (m * 360.0 / args.init_views_per_T + yaw_offset) % 360
+            pitch = random.uniform(args.min_pitch_deg, args.max_pitch_deg) * (random.getrandbits(1) * 2 - 1)
+            roll = random.uniform(args.min_roll_deg, args.max_roll_deg) * (random.getrandbits(1) * 2 - 1)
+            Poses.append([k[0], k[1], k[2], yaw, pitch, roll])
+
+    room_ply = PlyData.read(args.room_ply)
+    room_xyz = room_ply["vertex"].data[["x","y","z"]]
+    room_rgb = room_ply["vertex"].data[["red","green","blue"]]
+    query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+
+
+
+    total_time = time.time()-start_time
     total_time_str = str(datetime.timedelta(seconds=int(total_time)))
     print("\nTotal time: {}\nFINISHED!".format(total_time_str))
     logger.info("\nTotal time: {}\nFINISHED!".format(total_time_str))
@@ -46,8 +118,33 @@ if __name__ == "__main__":
 
     parser.add_argument("-c", "--config", is_config_file=True, help="config file")
     parser.add_argument("--output_dir", required=True, help="path where to save output files")
+    parser.add_argument("--room_ply", required=True, help="path of input room colored pointcloud")
+    parser.add_argument("--room_exr", required=True, help="path of input room depth .exr")
+    parser.add_argument("--query_img", required=True, help="path of query perspective rgb image")
+    parser.add_argument("--max_valid_depth", default=50.0, type=float, help="max valid value of input depth image (m)")
+    parser.add_argument("--min_distance_from_ray_end_m", default=1.0, type=float, help="")
+    parser.add_argument("--min_distance_between_poses_m", default=1.0, type=float, help="")
+    parser.add_argument("--y_trans_min_m", default=0.0, type=float, help="translation on the vertical (up) axis")
+    parser.add_argument("--y_trans_max_m", default=1.0, type=float, help="translation on the vertical (up) axis")
+    parser.add_argument("--min_pitch_deg", default=0, type=float, help="look up-down")
+    parser.add_argument("--max_pitch_deg", default=45.0, type=float, help="look up-down")
+    parser.add_argument("--min_roll_deg", default=0, type=float, help="lean left-right")
+    parser.add_argument("--max_roll_deg", default=45.0, type=float, help="lean left-right")
+    parser.add_argument("--init_T", default=50, type=int, help="initial number of translations to test")
+    parser.add_argument("--better_distribution", action="store_true",
+        help="flag to sample from a distribution that mitigates the effect of outwards diminishing points density.")
+    parser.add_argument("--init_max_attempts", default=2000, type=int, help="max attempts to find init_T-feasible translations")
+    parser.add_argument("--init_views_per_T", default=4, type=int,
+        help="how many views to take around the yaw-axis of each translation \n(one view every 360/init_views_per_T degrees)")
+    parser.add_argument("--init_K1", default=10, type=int, help="first stage's best(loss) number of poses to keep")
+    parser.add_argument("--init_K2", default=5, type=int, help="second stage's best(histogram) number of poses to keep")
+    parser.add_argument("--gd_itters", default=100, type=int, help="gradient-descend max itterations per pose")
+    parser.add_argument("--seed", default=161053, type=int, help="rng seed")
 
     args = parser.parse_args()
+
+    random.seed(args.seed)
+
     if args.output_dir: mkdir(args.output_dir)
     LOGGER_SAVE_FMT = f"pccl"
     logger = setup_logger(name="logger", save_dir=args.output_dir, filename=f"{LOGGER_SAVE_FMT}.log")
