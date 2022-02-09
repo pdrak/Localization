@@ -13,9 +13,9 @@ from configargparse import ArgumentParser
 import glob
 import tqdm
 import numpy as np
+import random
 
 import cv2
-import random
 import grid
 import cartesian
 from plyfile import PlyData, PlyElement
@@ -72,9 +72,11 @@ def main(args):
 
         Ts.append(T)
         count_T += 1
-        if args.debug:
-            #save T into a ply file
-            pass
+        
+    if args.debug:
+        vertex = np.array([tuple(i) for i in Ts], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4')])
+        el = PlyElement.describe(vertex, 'vertex')
+        PlyData([el], text=False).write(os.path.join(args.output_dir, "Ts.ply"))
 
     Poses = []
     for k in Ts:
@@ -92,18 +94,13 @@ def main(args):
 
     # projection
 
-    total_time = time.time()-start_time
-    total_time_str = str(datetime.timedelta(seconds=int(total_time)))
-    print("\nTotal time: {}\nFINISHED!".format(total_time_str))
-    logger.info("\nTotal time: {}\nFINISHED!".format(total_time_str))
     pass
 
 def mkdir(path:str):
     try:
         os.makedirs(path)
     except OSError as e:
-        if e.errno != errno.EEXIST:
-            raise ValueError("Invalid output path!")
+        if e.errno != errno.EEXIST: raise ValueError("Invalid output path!")
 
 def setup_logger(name:str, save_dir:str, filename:str):
     logger = logging.getLogger(name)
@@ -117,10 +114,13 @@ def setup_logger(name:str, save_dir:str, filename:str):
     return logger
 
 if __name__ == "__main__":
-    parser = ArgumentParser(description="")
-
-    parser.add_argument("-c", "--config", is_config_file=True, help="config file")
+    script_name = os.path.basename(__file__)
+    parser = ArgumentParser(description = script_name)
+    parser.add_argument("--config", is_config_file=True, help="config file")
+    parser.add_argument("--debug", action="store_true", help="save various intermediate files")
     parser.add_argument("--output_dir", required=True, help="path where to save output files")
+    parser.add_argument("--seed", default=161053, type=int, help="rng seed")
+
     parser.add_argument("--room_ply", required=True, help="path of input room colored pointcloud")
     parser.add_argument("--room_exr", required=True, help="path of input room depth .exr")
     parser.add_argument("--query_img", required=True, help="path of query perspective rgb image")
@@ -142,18 +142,19 @@ if __name__ == "__main__":
     parser.add_argument("--init_K1", default=10, type=int, help="first stage's best(loss) number of poses to keep")
     parser.add_argument("--init_K2", default=5, type=int, help="second stage's best(histogram) number of poses to keep")
     parser.add_argument("--gd_itters", default=100, type=int, help="gradient-descend max itterations per pose")
-    parser.add_argument("--seed", default=161053, type=int, help="rng seed")
-    parser.add_argument("--debug", action="store_true", help="save various intermediate files")
 
     args = parser.parse_args()
-
+    if args.output_dir: mkdir(args.output_dir)
     random.seed(args.seed)
 
-    if args.output_dir: mkdir(args.output_dir)
-    LOGGER_SAVE_FMT = f"pccl"
-    logger = setup_logger(name="logger", save_dir=args.output_dir, filename=f"{LOGGER_SAVE_FMT}.log")
+    logger = setup_logger(name = "logger", save_dir = args.output_dir, filename = script_name + ".log")
     print("\nSTART!\nArguments:{}".format(pprint.pformat(args.__dict__)))
     logger.info("\nSTART!\nArguments:{}".format(pprint.pformat(args.__dict__)))
+    
     start_time = time.time()
-
     main(args)
+    total_time = time.time() - start_time
+
+    total_time_str = str(datetime.timedelta(seconds=int(total_time)))
+    print("\nTotal time: {}\nFINISHED!".format(total_time_str))
+    logger.info("\nTotal time: {}\nFINISHED!".format(total_time_str))

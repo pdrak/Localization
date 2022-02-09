@@ -13,6 +13,7 @@ from configargparse import ArgumentParser
 import glob
 import tqdm
 import numpy as np
+import random
 
 import cv2
 import torch
@@ -28,9 +29,11 @@ def main(args):
 
     if in_color.shape[2] != 3:
         print("color image must have 3 channels!")
+        logger.info("color image must have 3 channels!")
         return
     if in_color.shape[0] != in_depth.shape[0] or in_color.shape[1] != in_depth.shape[1]:
         print("color and depth images must have same dimensions!")
+        logger.info("color and depth images must have same dimensions!")
         return
 
     sgrid = grid.create_spherical_grid(img_w)
@@ -46,18 +49,13 @@ def main(args):
     el = PlyElement.describe(vertex, 'vertex')
     PlyData([el], text=False).write(args.out_ply + ".ply")
 
-    total_time = time.time() - start_time
-    total_time_str = str(datetime.timedelta(seconds=int(total_time)))
-    print("\nTotal time: {}\nFINISHED!".format(total_time_str))
-    logger.info("\nTotal time: {}\nFINISHED!".format(total_time_str))
     pass
 
 def mkdir(path:str):
     try:
         os.makedirs(path)
     except OSError as e:
-        if e.errno != errno.EEXIST:
-            raise ValueError("Invalid output path!")
+        if e.errno != errno.EEXIST: raise ValueError("Invalid output path!")
 
 def setup_logger(name:str, save_dir:str, filename:str):
     logger = logging.getLogger(name)
@@ -71,10 +69,13 @@ def setup_logger(name:str, save_dir:str, filename:str):
     return logger
 
 if __name__ == "__main__":
-    parser = ArgumentParser(description="")
-
-    parser.add_argument("-c", "--config", is_config_file=True, help="config file")
+    script_name = os.path.basename(__file__)
+    parser = ArgumentParser(description = script_name)
+    parser.add_argument("--config", is_config_file=True, help="config file")
+    parser.add_argument("--debug", action="store_true", help="save various intermediate files")
     parser.add_argument("--output_dir", required=True, help="path where to save output files")
+    parser.add_argument("--seed", default=161053, type=int, help="rng seed")
+
     parser.add_argument("--in_color", required=True, help="path of input color 360")
     parser.add_argument("--in_depth", required=True, help="path of input depth 360")
     parser.add_argument("--out_ply", required=True, help="path of output pointcloud")
@@ -82,10 +83,16 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
     if args.output_dir: mkdir(args.output_dir)
-    LOGGER_SAVE_FMT = f"localization_360_to_pc"
-    logger = setup_logger(name="logger", save_dir=args.output_dir, filename=f"{LOGGER_SAVE_FMT}.log")
+    random.seed(args.seed)
+
+    logger = setup_logger(name = "logger", save_dir = args.output_dir, filename = script_name + ".log")
     print("\nSTART!\nArguments:{}".format(pprint.pformat(args.__dict__)))
     logger.info("\nSTART!\nArguments:{}".format(pprint.pformat(args.__dict__)))
+    
     start_time = time.time()
-
     main(args)
+    total_time = time.time() - start_time
+
+    total_time_str = str(datetime.timedelta(seconds=int(total_time)))
+    print("\nTotal time: {}\nFINISHED!".format(total_time_str))
+    logger.info("\nTotal time: {}\nFINISHED!".format(total_time_str))

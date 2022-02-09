@@ -22,6 +22,8 @@
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
+                "--seed", "113",
+                "--debug",
                 "--output_dir", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_0",
                 "--room_ply", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_0\\1LXtFkjw3qL_0_spherical_1_pc.ply",
                 "--room_exr", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_0\\1LXtFkjw3qL_0_spherical_1_depth_center_0.exr",
@@ -42,8 +44,6 @@
                 "--init_K1", "10",
                 "--init_K2", "5",
                 "--gd_itters", "100",
-                "--seed", "113",
-                "--debug",
             ]
         },
         {
@@ -54,6 +54,8 @@
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
+                "--seed", "113",
+                "--debug",
                 "--output_dir", "",
                 "--room_ply", "",
                 "--room_exr", "",
@@ -74,8 +76,6 @@
                 "--init_K1", "10",
                 "--init_K2", "5",
                 "--gd_itters", "100",
-                "--seed", "113",
-                "--debug",
             ]
         },
     ]
