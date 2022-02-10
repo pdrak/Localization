@@ -47,7 +47,7 @@
             ]
         },
         {
-            "name": "localization_pccl",
+            "name": "localization_pccl_dim",
             "type": "python",
             "request": "launch",
             "program": "${file}",

@@ -19,6 +19,7 @@ import cv2
 import grid
 import cartesian
 from plyfile import PlyData, PlyElement
+import math
 
 def main(args):
     room_exr = cv2.imread(args.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args.max_valid_depth)
@@ -93,6 +94,37 @@ def main(args):
     query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
 
     # projection
+    # Extrensics
+    a = Poses([k][3])
+    b = Poses([k][4])
+    c = Poses([k][5])
+
+    #T = -R*C (matmul)
+    Ext = np.zeros(4,4)
+    Ext[0][0] = math.cos(a)*math.cos(b)
+    Ext[0][1] = math.cos(a) * math.sin(b) * math.sin(c) - math.sin(a) * math.cos(c)
+    Ext[0][2] = math.cos(a) * math.sin(b) * math.cos(c) + math.sin(a) * math.sin(c)
+    Ext[0][3] = Poses[k][0] * Ext[0][0] + Poses[k][1] * Ext[0][1] + Poses[k][2] * Ext[0][2]
+    Ext[1][0] = math.sin(a)*math.cos(b)
+    Ext[1][1] = math.sin(a)*math.sin(b)*math.sin(c) + math.cos(a)*math.cos(c)
+    Ext[1][2] = math.sin(a)*math.sin(b)*math.cos(c) - math.cos(a)*math.sin(c)
+    Ext[1][3] = Poses[k][0] * Ext[1][0] + Poses[k][1] * Ext[1][1] + Poses[k][2] * Ext[1][2]
+    Ext[2][0] = (-1)*math.sin(b)
+    Ext[2][1] = math.cos(b)*math.sin(c)
+    Ext[2][2] = math.cos(b)*math.cos(c)
+    Ext[2][3] = Poses[k][0] * Ext[2][0] + Poses[k][1] * Ext[2][1] + Poses[k][2] * Ext[2][2]
+    Ext[3][0] = 0
+    Ext[3][1] = 0
+    Ext[3][2] = 0
+    Ext[3][3] = 1
+
+    # Intrinsic
+    Intr = np.zeros(3,4)
+    pixel_size = 1/query_img.width
+    focal_length = (pixel_size*query_img.width/2)/math.tan(field_of_view/2)
+    Intr[0][0] = focal_length * 1/pixel_size
+    Intr[1][1] = focal_length * 1/pixel_size
+    Intr[2][2] = 1
 
     pass
 
