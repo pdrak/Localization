@@ -19,7 +19,6 @@ import cv2
 import grid
 import cartesian
 from plyfile import PlyData, PlyElement
-import math
 
 def main(args):
     room_exr = cv2.imread(args.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args.max_valid_depth)
@@ -73,58 +72,64 @@ def main(args):
 
         Ts.append(T)
         count_T += 1
-        
-    if args.debug:
-        vertex = np.array([tuple(i) for i in Ts], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4')])
-        el = PlyElement.describe(vertex, 'vertex')
-        PlyData([el], text=False).write(os.path.join(args.output_dir, "Ts.ply"))
 
-    Poses = []
+    init_P = []
     for k in Ts:
-        yaw_offset = random.uniform(0, 360)
+        yaw_offset_deg = random.uniform(0, 360)
         for m in range(args.init_views_per_T):
-            yaw = (m * 360.0 / args.init_views_per_T + yaw_offset) % 360
+            yaw = (m * 360.0 / args.init_views_per_T + yaw_offset_deg) % 360
+            yaw *= np.pi / 180.0
             pitch = random.uniform(args.min_pitch_deg, args.max_pitch_deg) * (random.getrandbits(1) * 2 - 1)
+            pitch *= np.pi / 180.0
             roll = random.uniform(args.min_roll_deg, args.max_roll_deg) * (random.getrandbits(1) * 2 - 1)
-            Poses.append([k[0], k[1], k[2], yaw, pitch, roll])
+            roll *= np.pi / 180.0
+            init_P.append([k[0], k[1], k[2], yaw, pitch, roll])
+    
+    if args.debug:
+        vertex = np.array([tuple(i) for i in init_P], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
+        el = PlyElement.describe(vertex, 'vertex')
+        PlyData([el], text=True).write(os.path.join(args.output_dir, "init_P.ply"))
 
     room_ply = PlyData.read(args.room_ply)
     room_xyz = room_ply["vertex"].data[["x","y","z"]]
     room_rgb = room_ply["vertex"].data[["red","green","blue"]]
     query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    query_img_width = query_img.shape[1]
 
-    # projection
-    # Extrensics
-    a = Poses([k][3])
-    b = Poses([k][4])
-    c = Poses([k][5])
+    # https://en.wikipedia.org/wiki/Camera_resectioning
+    Intrinsics = np.zeros((3,4))
+    pixel_size = 2 / query_img_width
+    focal_length = 1 / np.tan(args.fov * 0.5 * np.pi / 180.0)
+    Intrinsics[0][0] = focal_length / pixel_size
+    Intrinsics[1][1] = focal_length / pixel_size
+    Intrinsics[2][2] = 1
 
-    #T = -R*C (matmul)
-    Ext = np.zeros(4,4)
-    Ext[0][0] = math.cos(a)*math.cos(b)
-    Ext[0][1] = math.cos(a) * math.sin(b) * math.sin(c) - math.sin(a) * math.cos(c)
-    Ext[0][2] = math.cos(a) * math.sin(b) * math.cos(c) + math.sin(a) * math.sin(c)
-    Ext[0][3] = Poses[k][0] * Ext[0][0] + Poses[k][1] * Ext[0][1] + Poses[k][2] * Ext[0][2]
-    Ext[1][0] = math.sin(a)*math.cos(b)
-    Ext[1][1] = math.sin(a)*math.sin(b)*math.sin(c) + math.cos(a)*math.cos(c)
-    Ext[1][2] = math.sin(a)*math.sin(b)*math.cos(c) - math.cos(a)*math.sin(c)
-    Ext[1][3] = Poses[k][0] * Ext[1][0] + Poses[k][1] * Ext[1][1] + Poses[k][2] * Ext[1][2]
-    Ext[2][0] = (-1)*math.sin(b)
-    Ext[2][1] = math.cos(b)*math.sin(c)
-    Ext[2][2] = math.cos(b)*math.cos(c)
-    Ext[2][3] = Poses[k][0] * Ext[2][0] + Poses[k][1] * Ext[2][1] + Poses[k][2] * Ext[2][2]
-    Ext[3][0] = 0
-    Ext[3][1] = 0
-    Ext[3][2] = 0
-    Ext[3][3] = 1
+    Extrinsics = []
+    for k in init_P:
+        x_trans = k[0]
+        y_trans = k[1]
+        z_trans = k[2]
+        yaw_rad = k[3]
+        pitch_rad = k[4]
+        roll_rad = k[5]
+        Ext = np.zeros((4,4))
+        # https://en.wikipedia.org/wiki/Rotation_matrix (α=roll_rad|z, β=yaw_rad|y, γ=pitch_rad|x)
+        Ext[0][0] = np.cos(roll_rad) * np.cos(yaw_rad)
+        Ext[0][1] = np.cos(roll_rad) * np.sin(yaw_rad) * np.sin(pitch_rad) - np.sin(roll_rad) * np.cos(pitch_rad)
+        Ext[0][2] = np.cos(roll_rad) * np.sin(yaw_rad) * np.cos(pitch_rad) + np.sin(roll_rad) * np.sin(pitch_rad)
+        Ext[0][3] = x_trans
+        Ext[1][0] = np.sin(roll_rad) * np.cos(yaw_rad)
+        Ext[1][1] = np.sin(roll_rad) * np.sin(yaw_rad) * np.sin(pitch_rad) + np.cos(roll_rad) * np.cos(pitch_rad)
+        Ext[1][2] = np.sin(roll_rad) * np.sin(yaw_rad) * np.cos(pitch_rad) - np.cos(roll_rad) * np.sin(pitch_rad)
+        Ext[1][3] = y_trans
+        Ext[2][0] = -np.sin(yaw_rad)
+        Ext[2][1] = np.cos(yaw_rad) * np.sin(pitch_rad)
+        Ext[2][2] = np.cos(yaw_rad) * np.cos(pitch_rad)
+        Ext[2][3] = z_trans
+        Ext[3][3] = 1
+        Extrinsics.append(Ext)
 
-    # Intrinsic
-    Intr = np.zeros(3,4)
-    pixel_size = 1/query_img.width
-    focal_length = (pixel_size*query_img.width/2)/math.tan(field_of_view/2)
-    Intr[0][0] = focal_length * 1/pixel_size
-    Intr[1][1] = focal_length * 1/pixel_size
-    Intr[2][2] = 1
+        #
 
     pass
 
@@ -156,6 +161,7 @@ if __name__ == "__main__":
     parser.add_argument("--room_ply", required=True, help="path of input room colored pointcloud")
     parser.add_argument("--room_exr", required=True, help="path of input room depth .exr")
     parser.add_argument("--query_img", required=True, help="path of query perspective rgb image")
+    parser.add_argument("--fov", required=True, type=float, help="query image's field of view (deg)")
     parser.add_argument("--max_valid_depth", default=50.0, type=float, help="max valid value of input depth image (m)")
     parser.add_argument("--min_distance_from_ray_end_m", default=1.0, type=float, help="")
     parser.add_argument("--min_distance_between_poses_m", default=1.0, type=float, help="")
