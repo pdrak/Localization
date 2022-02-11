@@ -90,20 +90,6 @@ def main(args):
         el = PlyElement.describe(vertex, 'vertex')
         PlyData([el], text=True).write(os.path.join(args.output_dir, "init_P.ply"))
 
-    room_ply = PlyData.read(args.room_ply)
-    room_xyz = room_ply["vertex"].data[["x","y","z"]]
-    room_rgb = room_ply["vertex"].data[["red","green","blue"]]
-    query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
-    query_img_width = query_img.shape[1]
-
-    # https://en.wikipedia.org/wiki/Camera_resectioning
-    Intrinsics = np.zeros((3,4))
-    pixel_size = 2 / query_img_width
-    focal_length = 1 / np.tan(args.fov * 0.5 * np.pi / 180.0)
-    Intrinsics[0][0] = focal_length / pixel_size
-    Intrinsics[1][1] = focal_length / pixel_size
-    Intrinsics[2][2] = 1
-
     Extrinsics = []
     for k in init_P:
         x_trans = k[0]
@@ -113,7 +99,7 @@ def main(args):
         pitch_rad = k[4]
         roll_rad = k[5]
         Ext = np.zeros((4,4))
-        # https://en.wikipedia.org/wiki/Rotation_matrix (α=roll_rad|z, β=yaw_rad|y, γ=pitch_rad|x)
+        # https://en.wikipedia.org/wiki/Rotation_matrix (α=roll_rad|z, β=yaw_rad|y, γ=pitch_rad|x) and just use the Inverse of it
         Ext[0][0] = np.cos(roll_rad) * np.cos(yaw_rad)
         Ext[0][1] = np.cos(roll_rad) * np.sin(yaw_rad) * np.sin(pitch_rad) - np.sin(roll_rad) * np.cos(pitch_rad)
         Ext[0][2] = np.cos(roll_rad) * np.sin(yaw_rad) * np.cos(pitch_rad) + np.sin(roll_rad) * np.sin(pitch_rad)
@@ -127,9 +113,26 @@ def main(args):
         Ext[2][2] = np.cos(yaw_rad) * np.cos(pitch_rad)
         Ext[2][3] = z_trans
         Ext[3][3] = 1
+        Ext = np.linalg.inv(Ext)
         Extrinsics.append(Ext)
 
-        #
+    room_ply = PlyData.read(args.room_ply)["vertex"]
+    room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
+    room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1).T
+
+    query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    query_img_width = query_img.shape[1]
+    query_img_height = query_img.shape[0]
+    sensor_plane_z = 1 / np.tan(args.fov * 0.5 * np.pi / 180.0)
+    sensor_x_max = 1.0
+    sensor_x_min = -sensor_x_max
+    sensor_y_max = 2 * query_img_height / query_img_width
+    sensor_y_min = -sensor_y_max
+
+    for Ext in Extrinsics:
+        Ext.T @ room_xyz
+        pass
+
 
     pass
 
