@@ -130,7 +130,7 @@ def main(args):
     sensor_y_min = -sensor_y_max
 
     for Ext in Extrinsics:
-        Ext.T @ room_xyz
+        (Ext @ room_xyz) / room_xyz[2]
         pass
 
 
