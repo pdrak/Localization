@@ -100,6 +100,7 @@ def main(args):
         roll_rad = k[5]
         Ext = np.zeros((4,4))
         # https://en.wikipedia.org/wiki/Rotation_matrix (α=roll_rad|z, β=yaw_rad|y, γ=pitch_rad|x) and just use the Inverse of it
+        yaw_rad = -yaw_rad
         Ext[0][0] = np.cos(roll_rad) * np.cos(yaw_rad)
         Ext[0][1] = np.cos(roll_rad) * np.sin(yaw_rad) * np.sin(pitch_rad) - np.sin(roll_rad) * np.cos(pitch_rad)
         Ext[0][2] = np.cos(roll_rad) * np.sin(yaw_rad) * np.cos(pitch_rad) + np.sin(roll_rad) * np.sin(pitch_rad)
@@ -118,7 +119,7 @@ def main(args):
 
     room_ply = PlyData.read(args.room_ply)["vertex"]
     room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
-    room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1).T
+    room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
 
     query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
     query_img_width = query_img.shape[1]
@@ -130,19 +131,37 @@ def main(args):
     sensor_y_min = -sensor_y_max
 
     Intr = np.zeros((3,4))
-    Intr[0][0] = sensor_plane_z * (1/(2*sensor_x_max))
-    Intr[1][1] = sensor_plane_z * (1/(2*sensor_x_max))
+    Intr[0][0] = sensor_plane_z
+    Intr[1][1] = sensor_plane_z
     Intr[2][2] = 1
 
-    image_plane = []
+    init_Projected = []
     for Ext in Extrinsics:
-        temp1 = Ext @ room_xyz
-        image_plane.append((Intr @ temp1) / abs(temp1[2]))
-        pass
+        Xformed_pc = Ext @ room_xyz
+        all_proj = ((Intr @ Xformed_pc) / abs(Xformed_pc[2])).T
+        filtered_proj = []
+        for i in range(len(all_proj)):
+            if all_proj[i][2] > 0 \
+            and all_proj[i][0] <= sensor_x_max and all_proj[i][0] >= sensor_x_min \
+            and all_proj[i][1] <= sensor_y_max and all_proj[i][1] >= sensor_y_min:
+                filtered_proj.append([all_proj[i][0], all_proj[i][1], room_rgb[i][0], room_rgb[i][1], room_rgb[i][2]])
+        init_Projected.append(filtered_proj)
+        if args.debug:
+            img_h = query_img_height//4
+            img_w = query_img_width//4
+            img = np.zeros((img_h, img_w, 3), dtype='uint8')
+            for k in filtered_proj:
+                x_pixel = np.floor(k[0] * img_w//2 + img_w//2).astype(int)
+                y_pixel = np.floor(k[1] * img_w//2 + img_h//2).astype(int)
+                img[y_pixel][x_pixel][0] = k[2]
+                img[y_pixel][x_pixel][1] = k[3]
+                img[y_pixel][x_pixel][2] = k[4]
+            cv2.imshow("initial poses", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
+            cv2.waitKey(0)
 
     loss = []
     counter = []
-    for pose in image_plane:
+    for pose in Projected:
         pixel = np.zeros((270,480,3))
         count = 0
         red_loss =0
