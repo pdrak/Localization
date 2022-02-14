@@ -126,14 +126,46 @@ def main(args):
     sensor_plane_z = 1 / np.tan(args.fov * 0.5 * np.pi / 180.0)
     sensor_x_max = 1.0
     sensor_x_min = -sensor_x_max
-    sensor_y_max = 2 * query_img_height / query_img_width
+    sensor_y_max = query_img_height / query_img_width
     sensor_y_min = -sensor_y_max
 
+    Intr = np.zeros((3,4))
+    Intr[0][0] = sensor_plane_z * (1/(2*sensor_x_max))
+    Intr[1][1] = sensor_plane_z * (1/(2*sensor_x_max))
+    Intr[2][2] = 1
+
+    image_plane = []
     for Ext in Extrinsics:
-        (Ext @ room_xyz) / room_xyz[2]
+        temp1 = Ext @ room_xyz
+        image_plane.append((Intr @ temp1) / abs(temp1[2]))
         pass
 
-
+    loss = []
+    counter = []
+    for pose in image_plane:
+        pixel = np.zeros((270,480,3))
+        count = 0
+        red_loss =0
+        green_loss=0
+        blue_loss=0
+        for points in pose.T:
+            if(points[2] < 0):
+                if(points[0]>sensor_x_min and points[0]<sensor_x_max):
+                    if(points[1]>sensor_y_min and points[1]<sensor_y_max):
+                        x_coord = np.floor(points[0]*960 + 960).astype(int)
+                        y_coord = np.floor(points[1]*960 + 540).astype(int)
+                        red_loss = red_loss + abs(query_img[y_coord,x_coord][0] - room_rgb.T[count][0])/255
+                        green_loss = green_loss + abs(query_img[y_coord,x_coord][1] - room_rgb.T[count][1])/255
+                        blue_loss = blue_loss + abs(query_img[y_coord,x_coord][2] - room_rgb.T[count][2])/255
+                        count = count + 1
+                        #for i in range(3):
+                            #pixel[np.floor(y_coord/4).astype(int)][np.floor(x_coord/4).astype(int)][i] = room_rgb.T[count][i]
+        counter.append(count)
+        #np.flip(pixel, axis=-1) 
+        #cv2.imshow('Amanda', pixel)
+        #cv2.waitKey(0)
+        loss.append(red_loss + green_loss + blue_loss)
+        pass
     pass
 
 def mkdir(path:str):
