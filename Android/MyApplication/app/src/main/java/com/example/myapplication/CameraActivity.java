@@ -113,6 +113,12 @@ public class CameraActivity extends AppCompatActivity {
     private static final int STATE_WAITING_NON_PRECAPTURE = 3;
     private static final int STATE_PICTURE_TAKEN = 4;
 
+    //Localization parameters
+    double field_of_view = 84.0;
+    String pointCloudFilePath = "";
+    String exrFilePath = "";
+    
+
 
 
     @Override
@@ -312,11 +318,16 @@ public class CameraActivity extends AppCompatActivity {
 
             try {
                 sendPerspective(image[0]);
+                localize(image[0]);
             } catch (Exception e) {
                 e.printStackTrace();
             }
 
             return null;
+        }
+
+        public void localize(Image img){
+
         }
 
         public void sendPerspective(Image image) throws Exception{

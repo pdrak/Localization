@@ -21,6 +21,57 @@ import cartesian
 from plyfile import PlyData, PlyElement
 
 def main(args):
+    # Ts stores random Translations
+    Ts = create_random_translations()
+
+    # Creates Poses from Translations and random Rotations
+    init_P = create_poses(Ts)
+    
+    if args.debug:
+        vertex = np.array([tuple(i) for i in init_P], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
+        el = PlyElement.describe(vertex, 'vertex')
+        PlyData([el], text=True).write(os.path.join(args.output_dir, "init_P.ply"))
+
+    # Calculating Extrinsics for all initial Poses
+    Extrinsics = []
+    for k in init_P:
+        Extrinsics.append(calculate_Extrinsics(k))
+
+    # room_xyz stores the coordiantes of each point of pointcloud
+    # room_rgb stores the rgb values of each point of pointcloud
+    room_ply = PlyData.read(args.room_ply)["vertex"]
+    room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
+    room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
+
+    # parsing the query image and calculating focal = sensor_plane_z , x,y sensor limits
+    query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    query_img_width = query_img.shape[1]
+    query_img_height = query_img.shape[0]
+    sensor_plane_z = 1 / np.tan(args.fov * 0.5 * np.pi / 180.0)
+    sensor_x_max = 1.0
+    sensor_x_min = -sensor_x_max
+    sensor_y_max = query_img_height / query_img_width
+    sensor_y_min = -sensor_y_max
+
+    # Calculating Intrinsics 
+    Intr = np.zeros((3,4))
+    Intr[0][0] = sensor_plane_z
+    Intr[1][1] = sensor_plane_z
+    Intr[2][2] = 1
+
+    # Calculating projection and loss
+    init_loss = []
+    init_Projected = []
+    for Ext in Extrinsics:
+        filtered_proj = filter_projection(Ext , room_xyz , Intr , room_rgb , sensor_x_max , sensor_x_min , sensor_y_max , sensor_y_min)
+        init_Projected.append(filtered_proj)
+        init_loss.append(loss(filtered_proj,query_img))
+        if args.debug:
+            show_proj_img(query_img_height//4,query_img_width//4,filtered_proj)
+    pass
+
+# Creates Translations from exr and stores them in Ts
+def create_random_translations():
     room_exr = cv2.imread(args.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args.max_valid_depth)
     img_h = room_exr.shape[0]
     img_w = room_exr.shape[1]
@@ -72,7 +123,10 @@ def main(args):
 
         Ts.append(T)
         count_T += 1
+    return Ts
 
+# Given Translations creates Poses with random Rotations
+def create_poses(Ts):
     init_P = []
     for k in Ts:
         yaw_offset_deg = random.uniform(0, 360)
@@ -84,108 +138,72 @@ def main(args):
             roll = random.uniform(args.min_roll_deg, args.max_roll_deg) * (random.getrandbits(1) * 2 - 1)
             roll *= np.pi / 180.0
             init_P.append([k[0], k[1], k[2], yaw, pitch, roll])
-    
-    if args.debug:
-        vertex = np.array([tuple(i) for i in init_P], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
-        el = PlyElement.describe(vertex, 'vertex')
-        PlyData([el], text=True).write(os.path.join(args.output_dir, "init_P.ply"))
+    return init_P
 
-    Extrinsics = []
-    for k in init_P:
-        x_trans = k[0]
-        y_trans = k[1]
-        z_trans = k[2]
-        yaw_rad = k[3]
-        pitch_rad = k[4]
-        roll_rad = k[5]
-        Ext = np.zeros((4,4))
-        # https://en.wikipedia.org/wiki/Rotation_matrix (α=roll_rad|z, β=yaw_rad|y, γ=pitch_rad|x) and just use the Inverse of it
-        yaw_rad = -yaw_rad
-        Ext[0][0] = np.cos(roll_rad) * np.cos(yaw_rad)
-        Ext[0][1] = np.cos(roll_rad) * np.sin(yaw_rad) * np.sin(pitch_rad) - np.sin(roll_rad) * np.cos(pitch_rad)
-        Ext[0][2] = np.cos(roll_rad) * np.sin(yaw_rad) * np.cos(pitch_rad) + np.sin(roll_rad) * np.sin(pitch_rad)
-        Ext[0][3] = x_trans
-        Ext[1][0] = np.sin(roll_rad) * np.cos(yaw_rad)
-        Ext[1][1] = np.sin(roll_rad) * np.sin(yaw_rad) * np.sin(pitch_rad) + np.cos(roll_rad) * np.cos(pitch_rad)
-        Ext[1][2] = np.sin(roll_rad) * np.sin(yaw_rad) * np.cos(pitch_rad) - np.cos(roll_rad) * np.sin(pitch_rad)
-        Ext[1][3] = y_trans
-        Ext[2][0] = -np.sin(yaw_rad)
-        Ext[2][1] = np.cos(yaw_rad) * np.sin(pitch_rad)
-        Ext[2][2] = np.cos(yaw_rad) * np.cos(pitch_rad)
-        Ext[2][3] = z_trans
-        Ext[3][3] = 1
-        Ext = np.linalg.inv(Ext)
-        Extrinsics.append(Ext)
+# Calculates the Extrinsics matrix of one pose, k = x , y , z , yaw , pitch , roll
+def calculate_Extrinsics(k):
+    x_trans = k[0]
+    y_trans = k[1]
+    z_trans = k[2]
+    yaw_rad = k[3]
+    pitch_rad = k[4]
+    roll_rad = k[5]
+    Ext = np.zeros((4,4))
+    # https://en.wikipedia.org/wiki/Rotation_matrix (α=roll_rad|z, β=yaw_rad|y, γ=pitch_rad|x) and just use the Inverse of it
+    # -yaw + pi to it is the same as blender 
+    yaw_rad = -yaw_rad + np.pi
+    Ext[0][0] = np.cos(roll_rad) * np.cos(yaw_rad)
+    Ext[0][1] = np.cos(roll_rad) * np.sin(yaw_rad) * np.sin(pitch_rad) - np.sin(roll_rad) * np.cos(pitch_rad)
+    Ext[0][2] = np.cos(roll_rad) * np.sin(yaw_rad) * np.cos(pitch_rad) + np.sin(roll_rad) * np.sin(pitch_rad)
+    Ext[0][3] = x_trans
+    Ext[1][0] = np.sin(roll_rad) * np.cos(yaw_rad)
+    Ext[1][1] = np.sin(roll_rad) * np.sin(yaw_rad) * np.sin(pitch_rad) + np.cos(roll_rad) * np.cos(pitch_rad)
+    Ext[1][2] = np.sin(roll_rad) * np.sin(yaw_rad) * np.cos(pitch_rad) - np.cos(roll_rad) * np.sin(pitch_rad)
+    Ext[1][3] = y_trans
+    Ext[2][0] = -np.sin(yaw_rad)
+    Ext[2][1] = np.cos(yaw_rad) * np.sin(pitch_rad)
+    Ext[2][2] = np.cos(yaw_rad) * np.cos(pitch_rad)
+    Ext[2][3] = z_trans
+    Ext[3][3] = 1
+    Ext = np.linalg.inv(Ext)
+    return Ext
 
-    room_ply = PlyData.read(args.room_ply)["vertex"]
-    room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
-    room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
+# Calculates filtered_proj which holds x,y pixel coords of the projected points that fall inside the sensor and its rgb values
+def filter_projection(Ext , room_xyz , Intr , room_rgb , sensor_x_max , sensor_x_min , sensor_y_max , sensor_y_min):
+    Xformed_pc = Ext @ room_xyz
+    all_proj = ((Intr @ Xformed_pc) / abs(Xformed_pc[2])).T
+    filtered_proj = []
+    for i in range(len(all_proj)):
+        #if all_proj[i][2] < 0 then the image is mirrored
+        if all_proj[i][2] > 0 \
+        and all_proj[i][0] <= sensor_x_max and all_proj[i][0] >= sensor_x_min \
+        and all_proj[i][1] <= sensor_y_max and all_proj[i][1] >= sensor_y_min:
+            filtered_proj.append([all_proj[i][0], all_proj[i][1], room_rgb[i][0], room_rgb[i][1], room_rgb[i][2]])
+    return filtered_proj
 
-    query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
-    query_img_width = query_img.shape[1]
-    query_img_height = query_img.shape[0]
-    sensor_plane_z = 1 / np.tan(args.fov * 0.5 * np.pi / 180.0)
-    sensor_x_max = 1.0
-    sensor_x_min = -sensor_x_max
-    sensor_y_max = query_img_height / query_img_width
-    sensor_y_min = -sensor_y_max
+# Calculates loss of a projection matrix and a query image
+def loss(fil_proj,query_img):
+    loss = 0
+    for k in fil_proj:
+        y_pixel = np.floor(k[1]*960+540).astype(int)
+        x_pixel = np.floor(k[0]*960+960).astype(int)
+        loss = loss + np.sum(k[2:] - query_img[y_pixel,x_pixel])/255
+    return loss
 
-    Intr = np.zeros((3,4))
-    Intr[0][0] = sensor_plane_z
-    Intr[1][1] = sensor_plane_z
-    Intr[2][2] = 1
-
-    init_Projected = []
-    for Ext in Extrinsics:
-        Xformed_pc = Ext @ room_xyz
-        all_proj = ((Intr @ Xformed_pc) / abs(Xformed_pc[2])).T
-        filtered_proj = []
-        for i in range(len(all_proj)):
-            if all_proj[i][2] > 0 \
-            and all_proj[i][0] <= sensor_x_max and all_proj[i][0] >= sensor_x_min \
-            and all_proj[i][1] <= sensor_y_max and all_proj[i][1] >= sensor_y_min:
-                filtered_proj.append([all_proj[i][0], all_proj[i][1], room_rgb[i][0], room_rgb[i][1], room_rgb[i][2]])
-        init_Projected.append(filtered_proj)
-        if args.debug:
-            img_h = query_img_height//4
-            img_w = query_img_width//4
-            img = np.zeros((img_h, img_w, 3), dtype='uint8')
-            for k in filtered_proj:
-                x_pixel = np.floor(k[0] * img_w//2 + img_w//2).astype(int)
-                y_pixel = np.floor(k[1] * img_w//2 + img_h//2).astype(int)
-                img[y_pixel][x_pixel][0] = k[2]
-                img[y_pixel][x_pixel][1] = k[3]
-                img[y_pixel][x_pixel][2] = k[4]
-            cv2.imshow("initial poses", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
-            cv2.waitKey(0)
-
-    loss = []
-    counter = []
-    for pose in Projected:
-        pixel = np.zeros((270,480,3))
-        count = 0
-        red_loss =0
-        green_loss=0
-        blue_loss=0
-        for points in pose.T:
-            if(points[2] < 0):
-                if(points[0]>sensor_x_min and points[0]<sensor_x_max):
-                    if(points[1]>sensor_y_min and points[1]<sensor_y_max):
-                        x_coord = np.floor(points[0]*960 + 960).astype(int)
-                        y_coord = np.floor(points[1]*960 + 540).astype(int)
-                        red_loss = red_loss + abs(query_img[y_coord,x_coord][0] - room_rgb.T[count][0])/255
-                        green_loss = green_loss + abs(query_img[y_coord,x_coord][1] - room_rgb.T[count][1])/255
-                        blue_loss = blue_loss + abs(query_img[y_coord,x_coord][2] - room_rgb.T[count][2])/255
-                        count = count + 1
-                        #for i in range(3):
-                            #pixel[np.floor(y_coord/4).astype(int)][np.floor(x_coord/4).astype(int)][i] = room_rgb.T[count][i]
-        counter.append(count)
-        #np.flip(pixel, axis=-1) 
-        #cv2.imshow('Amanda', pixel)
-        #cv2.waitKey(0)
-        loss.append(red_loss + green_loss + blue_loss)
-        pass
-    pass
+# Show filtered_proj points on height,width dimensions as image
+# Used for debugging
+def show_proj_img(query_img_height,query_img_width,filtered_proj):
+    img_h = query_img_height
+    img_w = query_img_width
+    img = np.zeros((img_h, img_w, 3), dtype='uint8')
+    for k in filtered_proj:
+        x_pixel = np.floor(k[0] * img_w//2 + img_w//2).astype(int)
+        y_pixel = np.floor(k[1] * img_w//2 + img_h//2).astype(int)
+        img[y_pixel][x_pixel][0] = k[2]
+        img[y_pixel][x_pixel][1] = k[3]
+        img[y_pixel][x_pixel][2] = k[4]
+    cv2.imshow("initial poses", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
+    cv2.waitKey(0)
 
 def mkdir(path:str):
     try:
