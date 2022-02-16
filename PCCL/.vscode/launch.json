@@ -20,7 +20,7 @@
             "request": "launch",
             "program": "${file}",
             "console": "integratedTerminal",
-            "justMyCode": false,
+            "justMyCode": true,
             "args": [
                 "--seed", "113",
                 "--debug",
@@ -53,7 +53,7 @@
             "request": "launch",
             "program": "${file}",
             "console": "integratedTerminal",
-            "justMyCode": false,
+            "justMyCode": true,
             "args": [
                 "--seed", "113",
                 "--debug",
@@ -74,7 +74,7 @@
                 "--init_T", "50",
                 "--better_distribution",
                 "--init_max_attempts", "2000",
-                "--init_views_per_T", "4",
+                "--init_views_per_T", "8",
                 "--init_K1", "10",
                 "--init_K2", "5",
                 "--gd_itters", "100",

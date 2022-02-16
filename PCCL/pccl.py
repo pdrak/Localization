@@ -70,9 +70,9 @@ def main(args):
         #    show_proj_img(query_img_height//4, query_img_width//4, filtered_proj)
     
     sorted_init_Projected = [x for _, x in sorted(zip(init_loss, init_Projected))]
-    #if args.debug:
-    #    for k in sorted_init_Projected[0:args.init_K1]:
-    #        show_proj_img(query_img_height//4, query_img_width//4, k)
+    if args.debug:
+        for k in sorted_init_Projected[0:args.init_K1]:
+            show_proj_img(query_img_height//4, query_img_width//4, k)
 
     
     pass
@@ -157,7 +157,7 @@ def calculate_Extrinsics(k):
     roll_rad = k[5]
     Ext = np.zeros((4,4))
     # https://en.wikipedia.org/wiki/Rotation_matrix (α=roll_rad|z, β=yaw_rad|y, γ=pitch_rad|x) and just use the Inverse of it
-    # -yaw + pi to it is the same as blender 
+    # -yaw + pi to be the same as our renders in blender
     yaw_rad = -yaw_rad + np.pi
     Ext[0][0] = np.cos(roll_rad) * np.cos(yaw_rad)
     Ext[0][1] = np.cos(roll_rad) * np.sin(yaw_rad) * np.sin(pitch_rad) - np.sin(roll_rad) * np.cos(pitch_rad)
@@ -181,7 +181,6 @@ def filter_projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min,
     all_proj = ((Intr @ Xformed_pc) / abs(Xformed_pc[2])).T
     filtered_proj = []
     for i in range(len(all_proj)):
-        #if all_proj[i][2] < 0 then the image is mirrored
         if all_proj[i][2] > 0 \
         and all_proj[i][0] <= sensor_x_max and all_proj[i][0] >= sensor_x_min \
         and all_proj[i][1] <= sensor_y_max and all_proj[i][1] >= sensor_y_min:
@@ -199,14 +198,13 @@ def loss(pointcloud, query_img):
         # ta pixel values einai uint8. prepei oi prakseis pou epontai na ginoun se int32, oste na support arnitika kai squares
         pc_color = np.array(k[2:], dtype='int32')
         query_color = np.array(query_img[y_pixel, x_pixel], dtype='int32')
-        #loss += abs(pc_color - query_color) # L1
+        loss += abs(pc_color - query_color) # L1
         #loss += (pc_color - query_color)**2 # L1 MSE
-        loss += np.linalg.norm(pc_color - query_color) # L2
+        #loss += np.linalg.norm(pc_color - query_color) # L2
     loss = (loss / len(pointcloud)).sum()
     return loss
 
 # Show filtered_proj points on height,width dimensions as image
-# Used for debugging
 def show_proj_img(img_h, img_w, filtered_proj):
     img_w_half = img_w//2
     img_h_half = img_h//2
