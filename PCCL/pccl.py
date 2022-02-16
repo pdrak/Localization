@@ -19,22 +19,22 @@ import cv2
 import grid
 import cartesian
 from plyfile import PlyData, PlyElement
+import math
 
 def main(args):
     # Ts stores random Translations
     Ts = create_random_translations()
 
     # Creates Poses from Translations and random Rotations
-    init_P = create_poses(Ts)
-    
+    init_Poses = create_poses(Ts)
     if args.debug:
-        vertex = np.array([tuple(i) for i in init_P], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
+        vertex = np.array([tuple(i) for i in init_Poses], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
         el = PlyElement.describe(vertex, 'vertex')
-        PlyData([el], text=True).write(os.path.join(args.output_dir, "init_P.ply"))
+        PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses.ply"))
 
     # Calculating Extrinsics for all initial Poses
     Extrinsics = []
-    for k in init_P:
+    for k in init_Poses:
         Extrinsics.append(calculate_Extrinsics(k))
 
     # room_xyz stores the coordiantes of each point of pointcloud
@@ -65,9 +65,16 @@ def main(args):
     for Ext in Extrinsics:
         filtered_proj = filter_projection(Ext , room_xyz , Intr , room_rgb , sensor_x_max , sensor_x_min , sensor_y_max , sensor_y_min)
         init_Projected.append(filtered_proj)
-        init_loss.append(loss(filtered_proj,query_img))
-        if args.debug:
-            show_proj_img(query_img_height//4,query_img_width//4,filtered_proj)
+        init_loss.append(loss(filtered_proj, query_img))
+        #if args.debug:
+        #    show_proj_img(query_img_height//4, query_img_width//4, filtered_proj)
+    
+    sorted_init_Projected = [x for _, x in sorted(zip(init_loss, init_Projected))]
+    #if args.debug:
+    #    for k in sorted_init_Projected[0:args.init_K1]:
+    #        show_proj_img(query_img_height//4, query_img_width//4, k)
+
+    
     pass
 
 # Creates Translations from exr and stores them in Ts
@@ -169,7 +176,7 @@ def calculate_Extrinsics(k):
     return Ext
 
 # Calculates filtered_proj which holds x,y pixel coords of the projected points that fall inside the sensor and its rgb values
-def filter_projection(Ext , room_xyz , Intr , room_rgb , sensor_x_max , sensor_x_min , sensor_y_max , sensor_y_min):
+def filter_projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min):
     Xformed_pc = Ext @ room_xyz
     all_proj = ((Intr @ Xformed_pc) / abs(Xformed_pc[2])).T
     filtered_proj = []
@@ -182,23 +189,31 @@ def filter_projection(Ext , room_xyz , Intr , room_rgb , sensor_x_max , sensor_x
     return filtered_proj
 
 # Calculates loss of a projection matrix and a query image
-def loss(fil_proj,query_img):
-    loss = 0
-    for k in fil_proj:
-        y_pixel = np.floor(k[1]*960+540).astype(int)
-        x_pixel = np.floor(k[0]*960+960).astype(int)
-        loss = loss + np.sum(k[2:] - query_img[y_pixel,x_pixel])/255
+def loss(pointcloud, query_img):
+    loss = 0.0
+    img_w_half = query_img.shape[1]//2
+    img_h_half = query_img.shape[0]//2
+    for k in pointcloud:
+        x_pixel = (k[0] * img_w_half + img_w_half).astype(int)
+        y_pixel = (k[1] * img_w_half + img_h_half).astype(int)
+        # ta pixel values einai uint8. prepei oi prakseis pou epontai na ginoun se int32, oste na support arnitika kai squares
+        pc_color = np.array(k[2:], dtype='int32')
+        query_color = np.array(query_img[y_pixel, x_pixel], dtype='int32')
+        #loss += abs(pc_color - query_color) # L1
+        #loss += (pc_color - query_color)**2 # L1 MSE
+        loss += np.linalg.norm(pc_color - query_color) # L2
+    loss = (loss / len(pointcloud)).sum()
     return loss
 
 # Show filtered_proj points on height,width dimensions as image
 # Used for debugging
-def show_proj_img(query_img_height,query_img_width,filtered_proj):
-    img_h = query_img_height
-    img_w = query_img_width
+def show_proj_img(img_h, img_w, filtered_proj):
+    img_w_half = img_w//2
+    img_h_half = img_h//2
     img = np.zeros((img_h, img_w, 3), dtype='uint8')
     for k in filtered_proj:
-        x_pixel = np.floor(k[0] * img_w//2 + img_w//2).astype(int)
-        y_pixel = np.floor(k[1] * img_w//2 + img_h//2).astype(int)
+        x_pixel = (k[0] * img_w_half + img_w_half).astype(int)
+        y_pixel = (k[1] * img_w_half + img_h_half).astype(int)
         img[y_pixel][x_pixel][0] = k[2]
         img[y_pixel][x_pixel][1] = k[3]
         img[y_pixel][x_pixel][2] = k[4]
@@ -268,3 +283,4 @@ if __name__ == "__main__":
     total_time_str = str(datetime.timedelta(seconds=int(total_time)))
     print("\nTotal time: {}\nFINISHED!".format(total_time_str))
     logger.info("\nTotal time: {}\nFINISHED!".format(total_time_str))
+    
