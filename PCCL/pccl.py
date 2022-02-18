@@ -24,9 +24,11 @@ import math
 def main(args):
     # Ts stores random Translations
     Ts = create_random_translations()
+    
 
     # Creates Poses from Translations and random Rotations
     init_Poses = create_poses(Ts)
+    
     if args.debug:
         vertex = np.array([tuple(i) for i in init_Poses], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
         el = PlyElement.describe(vertex, 'vertex')
@@ -65,16 +67,51 @@ def main(args):
     for Ext in Extrinsics:
         filtered_proj = filter_projection(Ext , room_xyz , Intr , room_rgb , sensor_x_max , sensor_x_min , sensor_y_max , sensor_y_min)
         init_Projected.append(filtered_proj)
+        if len(filtered_proj) == 0:
+            continue
         init_loss.append(loss(filtered_proj, query_img))
         #if args.debug:
         #    show_proj_img(query_img_height//4, query_img_width//4, filtered_proj)
     
-    sorted_init_Projected = [x for _, x in sorted(zip(init_loss, init_Projected))]
-    if args.debug:
-        for k in sorted_init_Projected[0:args.init_K1]:
-            show_proj_img(query_img_height//4, query_img_width//4, k)
+    sorted_init_Projected = [x for _, x in sorted(zip(init_loss, init_Projected))][0:32]
+    #if args.debug:
+    #   for k in sorted_init_Projected:
+    #       show_proj_img(query_img_height//4, query_img_width//4, k)
 
+    #Histogram
+    red_query = query_img[:,:,0]
+    green_query = query_img[:,:,1]
+    blue_query = query_img[:,:,2]
+
+    red_hist_query = np.histogram(red_query , bins = 255, range=(0,255), density=True)[0]
+    green_hist_query = np.histogram(green_query , bins = 255, range=(0,255), density=True)[0]
+    blue_hist_query = np.histogram(blue_query , bins = 255, range=(0,255), density=True)[0]
+
+    hist_loss = []
+    for k in sorted_init_Projected:
+        red_proj = np.array([el[2] for el in k])
+        green_proj = np.array([el[3] for el in k])
+        blue_proj = np.array([el[4] for el in k])
+
+        red_hist_proj = np.histogram(red_proj , bins = 255, range=(0,255), density=True)[0]
+        green_hist_proj = np.histogram(green_proj , bins = 255, range=(0,255), density=True)[0]
+        blue_hist_proj = np.histogram(blue_proj , bins = 255, range=(0,255), density=True)[0]
     
+        red_hist_loss = abs(red_hist_query - red_hist_proj).sum()
+        green_hist_loss = abs(green_hist_query - green_hist_proj).sum()
+        blue_hist_loss = abs(blue_hist_query - blue_hist_proj).sum()
+
+        #red_hist_loss = 1 - min(red_hist_query - red_hist_proj).sum()
+        #green_hist_loss = 1 - min(green_hist_query - green_hist_proj).sum()
+        #blue_hist_loss = 1 - min(blue_hist_query - blue_hist_proj).sum()
+
+        total_hist_loss = red_hist_loss + green_hist_loss + blue_hist_loss
+        hist_loss.append(total_hist_loss)
+    sorted_hist_Projected = [x for _, x in sorted(zip(hist_loss, sorted_init_Projected))][0:32]
+    
+    if args.debug:
+        for k in sorted_hist_Projected:
+            show_proj_img(query_img_height//4, query_img_width//4, k)
     pass
 
 # Creates Translations from exr and stores them in Ts

@@ -37,9 +37,9 @@
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
-                "--in_color", "D:\\dimpattas\\Datasets\\M3D\\1LXtFkjw3qL_0_spherical_1_emission_center_0.png",
-                "--in_depth", "D:\\dimpattas\\Datasets\\M3D\\1LXtFkjw3qL_0_spherical_1_depth_center_0.exr",
-                "--out_ply", "D:\\dimpattas\\Datasets\\M3D\\1LXtFkjw3qL_0_spherical_1_pc",
+                "--in_color", "D:\\dimpattas\\Datasets\\M3D\\other_rooms\\1LXtFkjw3qL_108_spherical_1_emission_center_0.png",
+                "--in_depth", "D:\\dimpattas\\Datasets\\M3D\\other_rooms\\1LXtFkjw3qL_108_spherical_1_depth_center_0.exr",
+                "--out_ply", "D:\\dimpattas\\Datasets\\M3D\\1LXtFkjw3qL_108_spherical_1_pc",
                 "--output_dir", "D:\\dimpattas\\Datasets\\M3D", 
                 "--max_valid_depth","10.0"
             ]
@@ -79,11 +79,11 @@
             "args": [
                 "--render_script", "C:\\Users\\dim.pattas\\Python_code\\GitHub\\Localization\\DatasetGeneration\\Blender\\localization_render.py",
                 "--blender", "C:\\Users\\dimpattas\\Desktop\\blender.lnk",
-                "--output_path", "D:\\dimpattas\\Datasets\\M3D\\1LXtFkjw3qL_0",
+                "--output_path", "D:\\dimpattas\\Datasets\\M3D\\1LXtFkjw3qL_108",
                 "--dataset", "matterport3d",
                 "--scans_path", "D:\\dimpattas\\Datasets\\M3D\\scans",
                 "--labels_path", "C:\\Users\\dim.pattas\\Python_code\\GitHub\\Localization\\DatasetGeneration\\M3D\\Labels360V.json",
-                "--poses", "C:\\Users\\dim.pattas\\Python_code\\GitHub\\Localization\\DatasetGeneration\\M3D\\random_poses_dim.csv",
+                "--poses", "D:\\dimpattas\\Datasets\\M3D\\1LXtFkjw3qL_0\\init_Poses_108.csv",
                 "--samples", "64",
                 "--device_id", "0",
                 "--width", "1920",
