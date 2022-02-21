@@ -32,7 +32,8 @@ def main(args):
     if args.debug:
         vertex = np.array([tuple(i) for i in init_Poses], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
         el = PlyElement.describe(vertex, 'vertex')
-        PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses.ply"))
+        room_number = args.room_exr.split("_")[1]
+        PlyData([el], text=True).write(os.path.join(args.output_dir + "_" + room_number, "init_Poses_" + room_number + ".ply"))
 
     # Calculating Extrinsics for all initial Poses
     Extrinsics = []
@@ -69,7 +70,7 @@ def main(args):
         init_Projected.append(filtered_proj)
         if len(filtered_proj) == 0:
             continue
-        init_loss.append(loss(filtered_proj, query_img))
+        init_loss.append(loss(filtered_proj, query_img , "L1"))
         #if args.debug:
         #    show_proj_img(query_img_height//4, query_img_width//4, filtered_proj)
     
@@ -107,12 +108,18 @@ def main(args):
 
         total_hist_loss = red_hist_loss + green_hist_loss + blue_hist_loss
         hist_loss.append(total_hist_loss)
-    sorted_hist_Projected = [x for _, x in sorted(zip(hist_loss, sorted_init_Projected))][0:32]
+    sorted_hist_Projected = [x for _, x in sorted(zip(hist_loss, sorted_init_Projected))][0:10]
     
     if args.debug:
+        Pose_error = cal_dist_rot_error(sorted_hist_Projected , init_Projected, init_Poses)
+        i = 0
         for k in sorted_hist_Projected:
+            print(Pose_error[i])
             show_proj_img(query_img_height//4, query_img_width//4, k)
+            i += 1
     pass
+
+    
 
 # Creates Translations from exr and stores them in Ts
 def create_random_translations():
@@ -225,7 +232,7 @@ def filter_projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min,
     return filtered_proj
 
 # Calculates loss of a projection matrix and a query image
-def loss(pointcloud, query_img):
+def loss(pointcloud, query_img , type_of_loss):
     loss = 0.0
     img_w_half = query_img.shape[1]//2
     img_h_half = query_img.shape[0]//2
@@ -235,11 +242,31 @@ def loss(pointcloud, query_img):
         # ta pixel values einai uint8. prepei oi prakseis pou epontai na ginoun se int32, oste na support arnitika kai squares
         pc_color = np.array(k[2:], dtype='int32')
         query_color = np.array(query_img[y_pixel, x_pixel], dtype='int32')
-        loss += abs(pc_color - query_color) # L1
+        if (type_of_loss == "L1"):
+            loss += abs(pc_color - query_color) # L1
         #loss += (pc_color - query_color)**2 # L1 MSE
-        #loss += np.linalg.norm(pc_color - query_color) # L2
+        else:
+            loss += np.linalg.norm(pc_color - query_color) # L2
     loss = (loss / len(pointcloud)).sum()
     return loss
+
+def cal_dist_rot_error(projected_poses , init_Projected , init_Poses):
+    query_pose_index = int(args.query_img.split("_")[-6].split("\\")[2])
+    sorted_l2_error = []
+    cos_sim = []
+    for k in projected_poses:
+        count = 0
+        for i in init_Projected:
+            if k == i:
+                l2_error = np.linalg.norm(np.array(init_Poses[count][0:3]) - np.array(init_Poses[query_pose_index][0:3]))
+                sorted_l2_error.append(l2_error)
+                a = np.array(init_Poses[count][3:])
+                b = np.array(init_Poses[query_pose_index][3:])
+                temp = np.dot(a, b)/(np.linalg.norm(a)*np.linalg.norm(b))
+                cos_sim.append(np.arccos(temp)/ np.pi)
+            count += 1
+    return np.concatenate((np.reshape(np.array(sorted_l2_error) , (-1,1)) , np.reshape(np.array(cos_sim) , (-1,1))) , axis=1)
+
 
 # Show filtered_proj points on height,width dimensions as image
 def show_proj_img(img_h, img_w, filtered_proj):
