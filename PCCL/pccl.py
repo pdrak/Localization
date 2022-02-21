@@ -25,23 +25,19 @@ def main(args):
     # Ts stores random Translations
     Ts = create_random_translations()
     
-
     # Creates Poses from Translations and random Rotations
     init_Poses = create_poses(Ts)
     
     if args.debug:
         vertex = np.array([tuple(i) for i in init_Poses], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
         el = PlyElement.describe(vertex, 'vertex')
-        room_number = args.room_exr.split("_")[1]
-        PlyData([el], text=True).write(os.path.join(args.output_dir + "_" + room_number, "init_Poses_" + room_number + ".ply"))
+        PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses.ply"))
 
     # Calculating Extrinsics for all initial Poses
     Extrinsics = []
     for k in init_Poses:
         Extrinsics.append(calculate_Extrinsics(k))
 
-    # room_xyz stores the coordiantes of each point of pointcloud
-    # room_rgb stores the rgb values of each point of pointcloud
     room_ply = PlyData.read(args.room_ply)["vertex"]
     room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
@@ -70,23 +66,21 @@ def main(args):
         init_Projected.append(filtered_proj)
         if len(filtered_proj) == 0:
             continue
-        init_loss.append(loss(filtered_proj, query_img , "L1"))
+        init_loss.append(loss(filtered_proj, query_img))
         #if args.debug:
         #    show_proj_img(query_img_height//4, query_img_width//4, filtered_proj)
     
-    sorted_init_Projected = [x for _, x in sorted(zip(init_loss, init_Projected))][0:32]
+    sorted_init_Projected = [x for _, x in sorted(zip(init_loss, init_Projected))][0:args.init_K1]
+    sorted_indices = [range(len(init_Projected))]
+    sorted_indices = [x for _, x in sorted(zip(init_loss, sorted_indices))][0:args.init_K1]
     #if args.debug:
     #   for k in sorted_init_Projected:
     #       show_proj_img(query_img_height//4, query_img_width//4, k)
 
     #Histogram
-    red_query = query_img[:,:,0]
-    green_query = query_img[:,:,1]
-    blue_query = query_img[:,:,2]
-
-    red_hist_query = np.histogram(red_query , bins = 255, range=(0,255), density=True)[0]
-    green_hist_query = np.histogram(green_query , bins = 255, range=(0,255), density=True)[0]
-    blue_hist_query = np.histogram(blue_query , bins = 255, range=(0,255), density=True)[0]
+    red_hist_query = np.histogram(query_img[:,:,0], bins=256, range=(0,255), density=True)[0]
+    green_hist_query = np.histogram(query_img[:,:,1], bins=256, range=(0,255), density=True)[0]
+    blue_hist_query = np.histogram(query_img[:,:,2], bins=256, range=(0,255), density=True)[0]
 
     hist_loss = []
     for k in sorted_init_Projected:
@@ -94,32 +88,28 @@ def main(args):
         green_proj = np.array([el[3] for el in k])
         blue_proj = np.array([el[4] for el in k])
 
-        red_hist_proj = np.histogram(red_proj , bins = 255, range=(0,255), density=True)[0]
-        green_hist_proj = np.histogram(green_proj , bins = 255, range=(0,255), density=True)[0]
-        blue_hist_proj = np.histogram(blue_proj , bins = 255, range=(0,255), density=True)[0]
+        red_hist_proj = np.histogram(red_proj, bins=256, range=(0,255), density=True)[0]
+        green_hist_proj = np.histogram(green_proj, bins=256, range=(0,255), density=True)[0]
+        blue_hist_proj = np.histogram(blue_proj, bins=256, range=(0,255), density=True)[0]
     
         red_hist_loss = abs(red_hist_query - red_hist_proj).sum()
         green_hist_loss = abs(green_hist_query - green_hist_proj).sum()
         blue_hist_loss = abs(blue_hist_query - blue_hist_proj).sum()
-
         #red_hist_loss = 1 - min(red_hist_query - red_hist_proj).sum()
         #green_hist_loss = 1 - min(green_hist_query - green_hist_proj).sum()
         #blue_hist_loss = 1 - min(blue_hist_query - blue_hist_proj).sum()
 
         total_hist_loss = red_hist_loss + green_hist_loss + blue_hist_loss
         hist_loss.append(total_hist_loss)
-    sorted_hist_Projected = [x for _, x in sorted(zip(hist_loss, sorted_init_Projected))][0:10]
+    sorted_hist_Projected = [x for _, x in sorted(zip(hist_loss, sorted_init_Projected))][0:args.init_K2]
+    sorted_indices = [x for _, x in sorted(zip(hist_loss, sorted_indices))][0:args.init_K2]
     
-    if args.debug:
-        Pose_error = cal_dist_rot_error(sorted_hist_Projected , init_Projected, init_Poses)
-        i = 0
-        for k in sorted_hist_Projected:
-            print(Pose_error[i])
-            show_proj_img(query_img_height//4, query_img_width//4, k)
-            i += 1
+    if args.query_img_poses:
+        i=stop
+    
+    
     pass
 
-    
 
 # Creates Translations from exr and stores them in Ts
 def create_random_translations():
@@ -232,7 +222,7 @@ def filter_projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min,
     return filtered_proj
 
 # Calculates loss of a projection matrix and a query image
-def loss(pointcloud, query_img , type_of_loss):
+def loss(pointcloud, query_img):
     loss = 0.0
     img_w_half = query_img.shape[1]//2
     img_h_half = query_img.shape[0]//2
@@ -242,15 +232,13 @@ def loss(pointcloud, query_img , type_of_loss):
         # ta pixel values einai uint8. prepei oi prakseis pou epontai na ginoun se int32, oste na support arnitika kai squares
         pc_color = np.array(k[2:], dtype='int32')
         query_color = np.array(query_img[y_pixel, x_pixel], dtype='int32')
-        if (type_of_loss == "L1"):
-            loss += abs(pc_color - query_color) # L1
+        loss += abs(pc_color - query_color) # L1
         #loss += (pc_color - query_color)**2 # L1 MSE
-        else:
-            loss += np.linalg.norm(pc_color - query_color) # L2
+        #loss += np.linalg.norm(pc_color - query_color) # L2
     loss = (loss / len(pointcloud)).sum()
     return loss
 
-def cal_dist_rot_error(projected_poses , init_Projected , init_Poses):
+def calculate_metrics(projected_poses, init_Projected, init_Poses):
     query_pose_index = int(args.query_img.split("_")[-6].split("\\")[2])
     sorted_l2_error = []
     cos_sim = []
@@ -306,10 +294,11 @@ if __name__ == "__main__":
     parser.add_argument("--debug", action="store_true", help="save various intermediate files")
     parser.add_argument("--output_dir", required=True, help="path where to save output files")
     parser.add_argument("--seed", default=161053, type=int, help="rng seed")
-
+    
     parser.add_argument("--room_ply", required=True, help="path of input room colored pointcloud")
     parser.add_argument("--room_exr", required=True, help="path of input room depth .exr")
     parser.add_argument("--query_img", required=True, help="path of query perspective rgb image")
+    parser.add_argument("--query_img_poses", help="path to .csv file containing the poses of the query images")
     parser.add_argument("--fov", required=True, type=float, help="query image's field of view (deg)")
     parser.add_argument("--max_valid_depth", default=50.0, type=float, help="max valid value of input depth image (m)")
     parser.add_argument("--min_distance_from_ray_end_m", default=1.0, type=float, help="")
