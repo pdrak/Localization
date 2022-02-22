@@ -58,6 +58,13 @@ def main(args):
     Intr[1][1] = sensor_plane_z
     Intr[2][2] = 1
 
+    #Pose of query image
+    query_pose_index = int(args.query_img.split("\\")[-1].split("_")[0])
+    with open(args.query_img_poses, "r") as poses_csv:
+        lines = poses_csv.readlines()
+        line = lines[query_pose_index + 1].split(",")
+        query_pose = [float(line[1]), float(line[2]), float(line[3]), float(line[4][:-1]), 0, 0]
+
     # Calculating projection and loss
     init_loss = []
     init_Projected = []
@@ -71,7 +78,7 @@ def main(args):
         #    show_proj_img(query_img_height//4, query_img_width//4, filtered_proj)
     
     sorted_init_Projected = [x for _, x in sorted(zip(init_loss, init_Projected))][0:args.init_K1]
-    sorted_indices = [range(len(init_Projected))]
+    sorted_indices = np.array(range(len(init_Projected)))
     sorted_indices = [x for _, x in sorted(zip(init_loss, sorted_indices))][0:args.init_K1]
     #if args.debug:
     #   for k in sorted_init_Projected:
@@ -105,9 +112,9 @@ def main(args):
     sorted_indices = [x for _, x in sorted(zip(hist_loss, sorted_indices))][0:args.init_K2]
     
     if args.query_img_poses:
-        i=stop
-    
-    
+        for i , k in zip(sorted_indices, sorted_hist_Projected):
+            print(calculate_metrics(init_Poses[i],query_pose))
+            show_proj_img(query_img_height//4, query_img_width//4, k)
     pass
 
 
@@ -238,22 +245,12 @@ def loss(pointcloud, query_img):
     loss = (loss / len(pointcloud)).sum()
     return loss
 
-def calculate_metrics(projected_poses, init_Projected, init_Poses):
-    query_pose_index = int(args.query_img.split("_")[-6].split("\\")[2])
-    sorted_l2_error = []
-    cos_sim = []
-    for k in projected_poses:
-        count = 0
-        for i in init_Projected:
-            if k == i:
-                l2_error = np.linalg.norm(np.array(init_Poses[count][0:3]) - np.array(init_Poses[query_pose_index][0:3]))
-                sorted_l2_error.append(l2_error)
-                a = np.array(init_Poses[count][3:])
-                b = np.array(init_Poses[query_pose_index][3:])
-                temp = np.dot(a, b)/(np.linalg.norm(a)*np.linalg.norm(b))
-                cos_sim.append(np.arccos(temp)/ np.pi)
-            count += 1
-    return np.concatenate((np.reshape(np.array(sorted_l2_error) , (-1,1)) , np.reshape(np.array(cos_sim) , (-1,1))) , axis=1)
+def calculate_metrics(init_pose,query_pose):
+    tran_error = np.linalg.norm(np.array(init_pose[0:3]) - np.array(query_pose[0:3]))
+    a = np.array(init_pose[3])
+    b = np.array(query_pose[3])
+    rot_error = np.cos(a - b)
+    return [tran_error,rot_error]
 
 
 # Show filtered_proj points on height,width dimensions as image
