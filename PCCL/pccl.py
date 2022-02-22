@@ -28,10 +28,10 @@ def main(args):
     # Creates Poses from Translations and random Rotations
     init_Poses = create_poses(Ts)
     
-    if args.debug:
-        vertex = np.array([tuple(i) for i in init_Poses], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
-        el = PlyElement.describe(vertex, 'vertex')
-        PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses.ply"))
+    #if args.debug:
+    #    vertex = np.array([tuple(i) for i in init_Poses], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
+    #    el = PlyElement.describe(vertex, 'vertex')
+    #    PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses.ply"))
 
     # Calculating Extrinsics for all initial Poses
     Extrinsics = []
@@ -42,7 +42,7 @@ def main(args):
     room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
 
-    # parsing the query image and calculating focal = sensor_plane_z , x,y sensor limits
+    # Parsing the query image and calculating focal = sensor_plane_z , x,y sensor limits
     query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
     query_img_width = query_img.shape[1]
     query_img_height = query_img.shape[0]
@@ -58,64 +58,56 @@ def main(args):
     Intr[1][1] = sensor_plane_z
     Intr[2][2] = 1
 
-    #Pose of query image
-    query_pose_index = int(args.query_img.split("\\")[-1].split("_")[0])
-    with open(args.query_img_poses, "r") as poses_csv:
-        lines = poses_csv.readlines()
-        line = lines[query_pose_index + 1].split(",")
-        query_pose = [float(line[1]), float(line[2]), float(line[3]), float(line[4][:-1]), 0, 0]
-
-    # Calculating projection and loss
-    init_loss = []
+    # Doing projection! 
     init_Projected = []
     for Ext in Extrinsics:
         filtered_proj = filter_projection(Ext , room_xyz , Intr , room_rgb , sensor_x_max , sensor_x_min , sensor_y_max , sensor_y_min)
         init_Projected.append(filtered_proj)
         if len(filtered_proj) == 0:
             continue
-        init_loss.append(loss(filtered_proj, query_img))
         #if args.debug:
         #    show_proj_img(query_img_height//4, query_img_width//4, filtered_proj)
-    
-    sorted_init_Projected = [x for _, x in sorted(zip(init_loss, init_Projected))][0:args.init_K1]
-    sorted_indices = np.array(range(len(init_Projected)))
-    sorted_indices = [x for _, x in sorted(zip(init_loss, sorted_indices))][0:args.init_K1]
-    #if args.debug:
-    #   for k in sorted_init_Projected:
-    #       show_proj_img(query_img_height//4, query_img_width//4, k)
 
-    #Histogram
-    red_hist_query = np.histogram(query_img[:,:,0], bins=256, range=(0,255), density=True)[0]
-    green_hist_query = np.histogram(query_img[:,:,1], bins=256, range=(0,255), density=True)[0]
-    blue_hist_query = np.histogram(query_img[:,:,2], bins=256, range=(0,255), density=True)[0]
+    # Histogram
+    red_hist_query = np.histogram(query_img[:,:,0], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+    green_hist_query = np.histogram(query_img[:,:,1], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+    blue_hist_query = np.histogram(query_img[:,:,2], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
 
     hist_loss = []
-    for k in sorted_init_Projected:
+    for k in init_Projected:
         red_proj = np.array([el[2] for el in k])
         green_proj = np.array([el[3] for el in k])
         blue_proj = np.array([el[4] for el in k])
-
-        red_hist_proj = np.histogram(red_proj, bins=256, range=(0,255), density=True)[0]
-        green_hist_proj = np.histogram(green_proj, bins=256, range=(0,255), density=True)[0]
-        blue_hist_proj = np.histogram(blue_proj, bins=256, range=(0,255), density=True)[0]
+        red_hist_proj = np.histogram(red_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+        green_hist_proj = np.histogram(green_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+        blue_hist_proj = np.histogram(blue_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
     
         red_hist_loss = abs(red_hist_query - red_hist_proj).sum()
         green_hist_loss = abs(green_hist_query - green_hist_proj).sum()
         blue_hist_loss = abs(blue_hist_query - blue_hist_proj).sum()
-        #red_hist_loss = 1 - min(red_hist_query - red_hist_proj).sum()
-        #green_hist_loss = 1 - min(green_hist_query - green_hist_proj).sum()
-        #blue_hist_loss = 1 - min(blue_hist_query - blue_hist_proj).sum()
-
-        total_hist_loss = red_hist_loss + green_hist_loss + blue_hist_loss
-        hist_loss.append(total_hist_loss)
-    sorted_hist_Projected = [x for _, x in sorted(zip(hist_loss, sorted_init_Projected))][0:args.init_K2]
-    sorted_indices = [x for _, x in sorted(zip(hist_loss, sorted_indices))][0:args.init_K2]
+        hist_loss.append(red_hist_loss + green_hist_loss + blue_hist_loss)
+        
+    sorted_init_Projected = [x for _, x in sorted(zip(hist_loss, init_Projected))][0:args.best_K]
+    sorted_indices = range(len(sorted_init_Projected))
+    sorted_indices = [x for _, x in sorted(zip(hist_loss, sorted_indices))][0:args.best_K]
     
-    if args.query_img_poses:
-        for i , k in zip(sorted_indices, sorted_hist_Projected):
-            print(calculate_metrics(init_Poses[i],query_pose))
+    if args.debug:
+        for i, k in zip(sorted_indices, sorted_init_Projected):
+            print(i, end = '\t')
+            if args.query_img_poses:
+                query_pose_index = int(args.query_img.split("\\")[-1].split("_")[0])
+                with open(args.query_img_poses, "r") as poses_csv:
+                    lines = poses_csv.readlines()
+                    line = lines[query_pose_index + 1].split(",")
+                    query_pose = [float(line[1]), float(line[2]), float(line[3]), float(line[4][:-1]), 0, 0]
+                    print(calculate_metrics(init_Poses[i], query_pose))
             show_proj_img(query_img_height//4, query_img_width//4, k)
+            print()
+
+    # Optimization
+    
     pass
+# end of main
 
 
 # Creates Translations from exr and stores them in Ts
@@ -257,8 +249,7 @@ def calculate_metrics(init_pose,query_pose):
             rot_error[count] = k
         count += 1
     rot_error = rot_error.sum()*360/np.pi
-    return [tran_error,rot_error]
-
+    return [tran_error, rot_error]
 
 # Show filtered_proj points on height,width dimensions as image
 def show_proj_img(img_h, img_w, filtered_proj):
@@ -319,8 +310,8 @@ if __name__ == "__main__":
     parser.add_argument("--init_max_attempts", default=2000, type=int, help="max attempts to find init_T-feasible translations")
     parser.add_argument("--init_views_per_T", default=4, type=int,
         help="how many views to take around the yaw-axis of each translation \n(one view every 360/init_views_per_T degrees)")
-    parser.add_argument("--init_K1", default=10, type=int, help="first stage's best(loss) number of poses to keep")
-    parser.add_argument("--init_K2", default=5, type=int, help="second stage's best(histogram) number of poses to keep")
+    parser.add_argument("--histo_bin_size", default=1, type=int, help="histogram's bin size")
+    parser.add_argument("--best_K", default=20, type=int, help="first stage's best(histogram) number of poses to keep")
     parser.add_argument("--gd_itters", default=100, type=int, help="gradient-descend max itterations per pose")
 
     args = parser.parse_args()
