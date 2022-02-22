@@ -247,9 +247,16 @@ def loss(pointcloud, query_img):
 
 def calculate_metrics(init_pose,query_pose):
     tran_error = np.linalg.norm(np.array(init_pose[0:3]) - np.array(query_pose[0:3]))
-    a = np.array(init_pose[3])
-    b = np.array(query_pose[3])
-    rot_error = np.cos(a - b)
+    a = np.array(init_pose[3:])
+    b = np.array(query_pose[3:])
+    rot_error = abs(a-b)
+    count = 0
+    for k in rot_error:
+        if k > np.pi:
+            k = 2*np.pi - k
+            rot_error[count] = k
+        count += 1
+    rot_error = rot_error.sum()*360/np.pi
     return [tran_error,rot_error]
 
 
