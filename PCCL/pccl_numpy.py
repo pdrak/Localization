@@ -22,27 +22,23 @@ from plyfile import PlyData, PlyElement
 import math
 
 def main(args):
-    # Ts stores random Translations
-    Ts = create_random_translations()
-    
-    # Creates Poses from Translations and random Rotations
-    init_Poses = create_poses(Ts)
-    
+    # Create initial random poses
+    t1 = time.time()
+    init_Poses = create_initial_poses()
+    time_to(t1, "INITIAL POSES")
     #if args.debug:
     #    vertex = np.array([tuple(i) for i in init_Poses], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
     #    el = PlyElement.describe(vertex, 'vertex')
     #    PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses.ply"))
 
-    # Calculating Extrinsics for all initial Poses
+    # Calculate Extrinsics for all initial poses
+    t2 = time.time()
     Extrinsics = []
     for k in init_Poses:
         Extrinsics.append(calculate_Extrinsics(k))
+    time_to(t2, "EXTRINSICS")
 
-    room_ply = PlyData.read(args.room_ply)["vertex"]
-    room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
-    room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
-
-    # Parsing the query image and calculating focal = sensor_plane_z , x,y sensor limits
+    # Parse the query image and calculate sensor_plane_z and sensor limits
     query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
     query_img_width = query_img.shape[1]
     query_img_height = query_img.shape[0]
@@ -52,13 +48,17 @@ def main(args):
     sensor_y_max = query_img_height / query_img_width
     sensor_y_min = -sensor_y_max
 
-    # Calculating Intrinsics 
+    # Calculate Intrinsics 
     Intr = np.zeros((3,4))
     Intr[0][0] = sensor_plane_z
     Intr[1][1] = sensor_plane_z
     Intr[2][2] = 1
 
-    # Doing projection! 
+    # Project pointcloud to all poses
+    t3 = time.time()
+    room_ply = PlyData.read(args.room_ply)["vertex"]
+    room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
+    room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
     init_Projected = []
     for Ext in Extrinsics:
         filtered_proj = filter_projection(Ext , room_xyz , Intr , room_rgb , sensor_x_max , sensor_x_min , sensor_y_max , sensor_y_min)
@@ -67,12 +67,13 @@ def main(args):
             continue
         #if args.debug:
         #    show_proj_img(query_img_height//4, query_img_width//4, filtered_proj)
+    time_to(t3, "PROJECTIONS")
 
-    # Histogram
+    # Calculate Histogram-loss for all initial poses
+    t4 = time.time()
     red_hist_query = np.histogram(query_img[:,:,0], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
     green_hist_query = np.histogram(query_img[:,:,1], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
     blue_hist_query = np.histogram(query_img[:,:,2], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
-
     hist_loss = []
     for k in init_Projected:
         red_proj = np.array([el[2] for el in k])
@@ -86,37 +87,36 @@ def main(args):
         green_hist_loss = abs(green_hist_query - green_hist_proj).sum()
         blue_hist_loss = abs(blue_hist_query - blue_hist_proj).sum()
         hist_loss.append(red_hist_loss + green_hist_loss + blue_hist_loss)
-        
+    # Sort initial_poses by histogram-loss and pick the k-best  
     sorted_init_Projected = [x for _, x in sorted(zip(hist_loss, init_Projected))][0:args.best_K]
     sorted_indices = range(len(sorted_init_Projected))
     sorted_indices = [x for _, x in sorted(zip(hist_loss, sorted_indices))][0:args.best_K]
-    
-    if args.debug:
-        for i, k in zip(sorted_indices, sorted_init_Projected):
-            print(i, end = '\t')
-            if args.query_img_poses:
-                query_pose_index = int(args.query_img.split("\\")[-1].split("_")[0])
-                with open(args.query_img_poses, "r") as poses_csv:
-                    lines = poses_csv.readlines()
-                    line = lines[query_pose_index + 1].split(",")
-                    query_pose = [float(line[1]), float(line[2]), float(line[3]), float(line[4][:-1]), 0, 0]
-                    print(calculate_metrics(init_Poses[i], query_pose))
-            show_proj_img(query_img_height//4, query_img_width//4, k)
-            print()
+    #if args.debug:
+    #    for i, k in zip(sorted_indices, sorted_init_Projected):
+    #        print(i, end = '\t')
+    #        if args.query_img_poses:
+    #            query_pose_index = int(args.query_img.split("\\")[-1].split("_")[0])
+    #            with open(args.query_img_poses, "r") as poses_csv:
+    #                lines = poses_csv.readlines()
+    #                line = lines[query_pose_index + 1].split(",")
+    #                query_pose = [float(line[1]), float(line[2]), float(line[3]), float(line[4][:-1]), 0, 0]
+    #                print(calculate_metrics(init_Poses[i], query_pose))
+    #        show_proj_img(query_img_height//4, query_img_width//4, k)
+    #        print()
+    time_to(t4, "HISTOGRAMS")
 
     # Optimization
     
-    pass
-# end of main
+    
+    pass # end of main
 
-
-# Creates Translations from exr and stores them in Ts
-def create_random_translations():
+def create_initial_poses():
     room_exr = cv2.imread(args.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args.max_valid_depth)
     img_h = room_exr.shape[0]
     img_w = room_exr.shape[1]
     sgrid = grid.create_spherical_grid(img_w)
 
+    # First, create translations Ts
     Ts = [np.zeros(3)]
     count_attempts = 0
     count_T = 1
@@ -163,10 +163,8 @@ def create_random_translations():
 
         Ts.append(T)
         count_T += 1
-    return Ts
 
-# Given Translations creates Poses with random Rotations
-def create_poses(Ts):
+    # Second, create rotations
     init_P = []
     for k in Ts:
         yaw_offset_deg = random.uniform(0, 360)
@@ -180,7 +178,6 @@ def create_poses(Ts):
             init_P.append([k[0], k[1], k[2], yaw, pitch, roll])
     return init_P
 
-# Calculates the Extrinsics matrix of one pose, k = x , y , z , yaw , pitch , roll
 def calculate_Extrinsics(k):
     x_trans = k[0]
     y_trans = k[1]
@@ -208,7 +205,7 @@ def calculate_Extrinsics(k):
     Ext = np.linalg.inv(Ext)
     return Ext
 
-# Calculates filtered_proj which holds x,y pixel coords of the projected points that fall inside the sensor and its rgb values
+# Does the projection of the pointcloud on the film and discards everything that falls out of it.
 def filter_projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min):
     Xformed_pc = Ext @ room_xyz
     all_proj = ((Intr @ Xformed_pc) / abs(Xformed_pc[2])).T
@@ -220,7 +217,6 @@ def filter_projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min,
             filtered_proj.append([all_proj[i][0], all_proj[i][1], room_rgb[i][0], room_rgb[i][1], room_rgb[i][2]])
     return filtered_proj
 
-# Calculates loss of a projection matrix and a query image
 def loss(pointcloud, query_img):
     loss = 0.0
     img_w_half = query_img.shape[1]//2
@@ -237,7 +233,8 @@ def loss(pointcloud, query_img):
     loss = (loss / len(pointcloud)).sum()
     return loss
 
-def calculate_metrics(init_pose,query_pose):
+# TODO: maybe rectify metric 
+def calculate_metrics(init_pose, query_pose):
     tran_error = np.linalg.norm(np.array(init_pose[0:3]) - np.array(query_pose[0:3]))
     a = np.array(init_pose[3:])
     b = np.array(query_pose[3:])
@@ -251,7 +248,6 @@ def calculate_metrics(init_pose,query_pose):
     rot_error = rot_error.sum()*360/np.pi
     return [tran_error, rot_error]
 
-# Show filtered_proj points on height,width dimensions as image
 def show_proj_img(img_h, img_w, filtered_proj):
     img_w_half = img_w//2
     img_h_half = img_h//2
@@ -264,6 +260,12 @@ def show_proj_img(img_h, img_w, filtered_proj):
         img[y_pixel][x_pixel][2] = k[4]
     cv2.imshow("initial poses", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
     cv2.waitKey(0)
+
+def time_to(start_time, description):
+    end_time = time.time() - start_time
+    delta_str = str(datetime.timedelta(seconds=int(end_time)))
+    print("\n" + description + ": " + delta_str)
+    logger.info("\n" + description + ": " + delta_str)
 
 def mkdir(path:str):
     try:
@@ -322,11 +324,6 @@ if __name__ == "__main__":
     print("\nSTART!\nArguments:{}".format(pprint.pformat(args.__dict__)))
     logger.info("\nSTART!\nArguments:{}".format(pprint.pformat(args.__dict__)))
     
-    start_time = time.time()
+    t0 = time.time()
     main(args)
-    total_time = time.time() - start_time
-
-    total_time_str = str(datetime.timedelta(seconds=int(total_time)))
-    print("\nTotal time: {}\nFINISHED!".format(total_time_str))
-    logger.info("\nTotal time: {}\nFINISHED!".format(total_time_str))
-    
+    time_to(t0, "TOTAL")
