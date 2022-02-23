@@ -1,0 +1,329 @@
+'''
+    X = Right axis
+    Y = Up axis
+    Z = Forward axis
+'''
+import os
+import errno
+import logging
+import pprint
+import time
+import datetime
+from configargparse import ArgumentParser
+import glob
+import tqdm
+import numpy as np
+import random
+
+import cv2
+import grid
+import cartesian
+from plyfile import PlyData, PlyElement
+import torch
+
+def main(args):
+    # Create initial random poses
+    t1 = time.time()
+    init_Poses = create_initial_poses()
+    time_from(t1, "INITIAL POSES")
+    #if args.debug:
+    #    vertex = np.array([tuple(i) for i in init_Poses], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
+    #    el = PlyElement.describe(vertex, 'vertex')
+    #    PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses.ply"))
+
+    # Calculate Extrinsics for all initial poses
+    t2 = time.time()
+    Extrinsics = []
+    for k in init_Poses:
+        Extrinsics.append(calculate_Extrinsics(k))
+    time_from(t2, "EXTRINSICS")
+
+    # Parse the query image and calculate sensor_plane_z and sensor limits
+    query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    query_img = torch.tensor(query_img, dtype=torch.uint8, device=device)
+    query_img_width = query_img.shape[1]
+    query_img_height = query_img.shape[0]
+    sensor_plane_z = 1 / np.tan(args.fov * 0.5 * np.pi / 180.0)
+    sensor_x_max = 1.0
+    sensor_x_min = -sensor_x_max
+    sensor_y_max = query_img_height / query_img_width
+    sensor_y_min = -sensor_y_max
+
+    # Calculate Intrinsics 
+    Intr = np.zeros((3,4))
+    Intr[0][0] = sensor_plane_z
+    Intr[1][1] = sensor_plane_z
+    Intr[2][2] = 1
+    Intr = torch.tensor(Intr, dtype=torch.float32, device=device)
+
+    # Project pointcloud to all poses
+    t3 = time.time()
+    room_ply = PlyData.read(args.room_ply)["vertex"]
+    room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
+    room_xyz = torch.tensor(room_xyz, dtype=torch.float32, device=device)
+    room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
+    room_rgb = torch.tensor(room_rgb, dtype=torch.uint8, device=device)
+    init_Projected = []
+    for Ext in Extrinsics:
+        projected = projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min)
+        if len(projected) == 0:
+            continue
+        init_Projected.append(projected)
+        #if args.debug:
+        #    show_proj_img(query_img_height//4, query_img_width//4, projected)
+    time_from(t3, "PROJECTIONS")
+
+    # Calculate Histogram-loss for all initial poses
+    t4 = time.time()
+    hist_loss = histogram_loss_all(query_img, init_Projected)
+    time_from(t4, "HISTOGRAMS")
+
+    # Sort initial_poses by histogram-loss and pick the k-best  
+    sorted_init_Projected = [x for _, x in sorted(zip(hist_loss, init_Projected))][0:args.best_K]
+    sorted_init_Poses = [x for _, x in sorted(zip(hist_loss, init_Poses))][0:args.best_K]
+    #if args.debug:
+    #    sorted_indices = range(len(init_Projected))
+    #    sorted_indices = [x for _, x in sorted(zip(hist_loss, sorted_indices))][0:args.best_K]
+    #    sorted_hist_loss = sorted(hist_loss)
+    #    for i, k, m, n in zip(sorted_indices, sorted_init_Projected, sorted_hist_loss, sorted_init_Poses):
+    #        print("id: " + str(i) + "  loss: " + str(m), end = '\t')
+    #        if args.query_img_poses:
+    #            query_pose_index = int(args.query_img.split("\\")[-1].split("_")[0])
+    #            with open(args.query_img_poses, "r") as poses_csv:
+    #                lines = poses_csv.readlines()
+    #                line = lines[query_pose_index + 1].split(",")
+    #                query_pose = [float(line[1]), float(line[2]), float(line[3]), float(line[4][:-1]), 0, 0]
+    #                print(calculate_metrics(n, query_pose))
+    #        show_proj_img(query_img_height//4, query_img_width//4, k)
+    #        print()
+
+    # Optimization
+    print(loss(sorted_init_Projected[0], query_img))
+    
+    pass # end of main
+
+def create_initial_poses():
+    room_exr = cv2.imread(args.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args.max_valid_depth)
+    img_h = room_exr.shape[0]
+    img_w = room_exr.shape[1]
+    sgrid = grid.create_spherical_grid(img_w)
+
+    # First, create translations Ts
+    Ts = [np.zeros(3)]
+    count_attempts = 0
+    count_T = 1
+    while True:
+        count_attempts += 1
+        if count_attempts >= args.init_max_attempts or count_T >= args.init_T:
+            print("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
+            logger.info("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
+            break
+        
+        img_u = int(random.uniform(0, img_w))
+        img_v = int(random.uniform(0, img_h))
+        if args.y_trans_max_m == 0:
+            img_v = img_h//2
+        max_depth_at_img_uv = room_exr[img_v][img_u]
+        depth_upper = max(0, max_depth_at_img_uv - args.min_distance_from_ray_end_m)
+        depth_lower = min(max_depth_at_img_uv, args.min_distance_between_poses_m)
+        if depth_lower > depth_upper:
+            continue
+
+        if args.better_distribution:
+            chosen_depth = depth_lower + (depth_upper-depth_lower) * np.sqrt(random.random())
+        else:
+            chosen_depth = random.uniform(depth_lower, depth_upper)
+
+        uv_to_xyz_at_chosen_depth = cartesian.coords_3d(sgrid, chosen_depth)[0]
+        vertex = (
+            uv_to_xyz_at_chosen_depth[0][img_v][img_u],
+            uv_to_xyz_at_chosen_depth[1][img_v][img_u],
+            uv_to_xyz_at_chosen_depth[2][img_v][img_u],
+        )
+        T = np.asarray(vertex)
+
+        if abs(T[1]) < args.y_trans_min_m or abs(T[1]) > args.y_trans_max_m:
+            continue
+
+        discard_pose = False
+        for k in Ts:
+            if np.linalg.norm(T - k) < args.min_distance_between_poses_m:
+                discard_pose = True
+                break
+        if discard_pose:
+            continue
+
+        Ts.append(T)
+        count_T += 1
+
+    # Second, create rotations
+    init_P = []
+    for k in Ts:
+        yaw_offset_deg = random.uniform(0, 360)
+        for m in range(args.init_views_per_T):
+            yaw = (m * 360.0 / args.init_views_per_T + yaw_offset_deg) % 360
+            yaw *= np.pi / 180.0
+            pitch = random.uniform(args.min_pitch_deg, args.max_pitch_deg) * (random.getrandbits(1) * 2 - 1)
+            pitch *= np.pi / 180.0
+            roll = random.uniform(args.min_roll_deg, args.max_roll_deg) * (random.getrandbits(1) * 2 - 1)
+            roll *= np.pi / 180.0
+            init_P.append([k[0], k[1], k[2], yaw, pitch, roll])
+            
+    init_P = torch.tensor(init_P, dtype=torch.float32, device=device)
+    return init_P
+
+def calculate_Extrinsics(k):
+    x_trans = k[0]
+    y_trans = k[1]
+    z_trans = k[2]
+    yaw_rad = k[3]
+    pitch_rad = k[4]
+    roll_rad = k[5]
+    Ext = torch.zeros((4, 4), dtype=torch.float32, device=device)
+    # https://en.wikipedia.org/wiki/Rotation_matrix (α=roll_rad|z, β=yaw_rad|y, γ=pitch_rad|x) and just use the Inverse of it
+    # -yaw + pi to be the same as our renders in blender
+    yaw_rad = -yaw_rad + np.pi
+    Ext[0][0] = torch.cos(roll_rad) * torch.cos(yaw_rad)
+    Ext[0][1] = torch.cos(roll_rad) * torch.sin(yaw_rad) * torch.sin(pitch_rad) - torch.sin(roll_rad) * torch.cos(pitch_rad)
+    Ext[0][2] = torch.cos(roll_rad) * torch.sin(yaw_rad) * torch.cos(pitch_rad) + torch.sin(roll_rad) * torch.sin(pitch_rad)
+    Ext[0][3] = x_trans
+    Ext[1][0] = torch.sin(roll_rad) * torch.cos(yaw_rad)
+    Ext[1][1] = torch.sin(roll_rad) * torch.sin(yaw_rad) * torch.sin(pitch_rad) + torch.cos(roll_rad) * torch.cos(pitch_rad)
+    Ext[1][2] = torch.sin(roll_rad) * torch.sin(yaw_rad) * torch.cos(pitch_rad) - torch.cos(roll_rad) * torch.sin(pitch_rad)
+    Ext[1][3] = y_trans
+    Ext[2][0] = -torch.sin(yaw_rad)
+    Ext[2][1] = torch.cos(yaw_rad) * torch.sin(pitch_rad)
+    Ext[2][2] = torch.cos(yaw_rad) * torch.cos(pitch_rad)
+    Ext[2][3] = z_trans
+    Ext[3][3] = 1
+    Ext = torch.linalg.inv(Ext)
+    return Ext
+
+# Does the projection of the pointcloud on the film and discards everything that falls out of it.
+def projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min):
+    Xformed_pc = Ext @ room_xyz
+    all_proj = ((Intr @ Xformed_pc) / torch.abs(Xformed_pc[2])).T
+    filter = (all_proj[:,2]>0) &\
+        (all_proj[:,0]<=sensor_x_max) & (all_proj[:,0]>=sensor_x_min) &\
+        (all_proj[:,1]<=sensor_y_max) & (all_proj[:,1]>=sensor_y_min)
+    return torch.cat((all_proj[filter][:,0:2], room_rgb[filter]), axis=1)
+
+def histogram_loss_all(query_img, init_Projected):
+    query_img = query_img.cpu().numpy() # in torch 1.10 we will use torch.histogram
+    red_hist_query = np.histogram(query_img[:,:,0], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+    green_hist_query = np.histogram(query_img[:,:,1], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+    blue_hist_query = np.histogram(query_img[:,:,2], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+    hist_loss = []
+    for k in init_Projected:
+        red_proj = k[:,2].cpu().numpy()
+        green_proj = k[:,3].cpu().numpy()
+        blue_proj = k[:,4].cpu().numpy()
+        red_hist_proj = np.histogram(red_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+        green_hist_proj = np.histogram(green_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+        blue_hist_proj = np.histogram(blue_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+    
+        red_hist_loss = abs(red_hist_query - red_hist_proj).sum()
+        green_hist_loss = abs(green_hist_query - green_hist_proj).sum()
+        blue_hist_loss = abs(blue_hist_query - blue_hist_proj).sum()
+        hist_loss.append(red_hist_loss + green_hist_loss + blue_hist_loss)
+    return hist_loss
+
+def loss(projected, query_img):
+    img_w_half = query_img.shape[1]//2
+    img_h_half = query_img.shape[0]//2
+    x_pixels = ((projected[:,0] * img_w_half) + img_w_half).int()
+    y_pixels = ((projected[:,1] * img_w_half) + img_h_half).int()
+    query_img = query_img.int() # must be casted from uint8 to int32 to avoid overflow in the following substraction
+    gridified_projected = query_img.detach().clone()
+    for i in range(len(projected)):
+        stop=0
+        gridified_projected[y_pixels[i], x_pixels[i]] = projected[i][2:]
+    loss = torch.abs(gridified_projected - query_img).sum()/len(projected)
+    return loss
+
+# TODO: rectify metric 
+def calculate_metrics(init_pose, query_pose):
+    return [0.0, 0.0]
+
+def show_proj_img(img_h, img_w, filtered_proj):
+    filtered_proj = filtered_proj.cpu().numpy()
+    img_w_half = img_w//2
+    img_h_half = img_h//2
+    img = np.zeros((img_h, img_w, 3), dtype='uint8')
+    for k in filtered_proj:
+        x_pixel = (k[0] * img_w_half + img_w_half).astype(int)
+        y_pixel = (k[1] * img_w_half + img_h_half).astype(int)
+        img[y_pixel][x_pixel][0] = k[2]
+        img[y_pixel][x_pixel][1] = k[3]
+        img[y_pixel][x_pixel][2] = k[4]
+    cv2.imshow("initial poses", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
+    cv2.waitKey(0)
+
+def time_from(start_time, description):
+    end_time = time.time() - start_time
+    delta_str = str(datetime.timedelta(seconds=int(end_time)))
+    print("\n" + description + ": " + delta_str)
+    logger.info("\n" + description + ": " + delta_str)
+
+def mkdir(path:str):
+    try:
+        os.makedirs(path)
+    except OSError as e:
+        if e.errno != errno.EEXIST: raise ValueError("Invalid output path!")
+
+def setup_logger(name:str, save_dir:str, filename:str):
+    logger = logging.getLogger(name)
+    logger.setLevel(logging.DEBUG)
+    formatter = logging.Formatter("%(asctime)s %(name)s %(levelname)s: %(message)s")
+    if save_dir:
+        fh = logging.FileHandler(os.path.join(save_dir, filename))
+        fh.setLevel(logging.DEBUG)
+        fh.setFormatter(formatter)
+        logger.addHandler(fh)
+    return logger
+
+if __name__ == "__main__":
+    script_name = os.path.basename(__file__)
+    parser = ArgumentParser(description = script_name)
+    parser.add_argument("--config", is_config_file=True, help="config file")
+    parser.add_argument("--debug", action="store_true", help="save various intermediate files")
+    parser.add_argument("--output_dir", required=True, help="path where to save output files")
+    parser.add_argument("--seed", default=161053, type=int, help="rng seed")
+    
+    parser.add_argument("--torch_device", default="cuda", help="[\'cpu\' \'cuda\' \'cuda:0\' etc...]")
+    parser.add_argument("--room_ply", required=True, help="path of input room colored pointcloud")
+    parser.add_argument("--room_exr", required=True, help="path of input room depth .exr")
+    parser.add_argument("--query_img", required=True, help="path of query perspective rgb image")
+    parser.add_argument("--query_img_poses", help="path to .csv file containing the poses of the query images")
+    parser.add_argument("--fov", required=True, type=float, help="query image's field of view (deg)")
+    parser.add_argument("--max_valid_depth", default=50.0, type=float, help="max valid value of input depth image (m)")
+    parser.add_argument("--min_distance_from_ray_end_m", default=1.0, type=float, help="")
+    parser.add_argument("--min_distance_between_poses_m", default=1.0, type=float, help="")
+    parser.add_argument("--y_trans_min_m", default=0.0, type=float, help="translation on the vertical (up) axis")
+    parser.add_argument("--y_trans_max_m", default=1.0, type=float, help="translation on the vertical (up) axis")
+    parser.add_argument("--min_pitch_deg", default=0, type=float, help="look up-down")
+    parser.add_argument("--max_pitch_deg", default=45.0, type=float, help="look up-down")
+    parser.add_argument("--min_roll_deg", default=0, type=float, help="lean left-right")
+    parser.add_argument("--max_roll_deg", default=45.0, type=float, help="lean left-right")
+    parser.add_argument("--init_T", default=50, type=int, help="initial number of translations to test")
+    parser.add_argument("--better_distribution", action="store_true",
+        help="flag to sample from a distribution that mitigates the effect of outwards diminishing points density.")
+    parser.add_argument("--init_max_attempts", default=1000, type=int, help="max attempts to find init_T-feasible translations")
+    parser.add_argument("--init_views_per_T", default=4, type=int,
+        help="how many views to take around the yaw-axis of each translation \n(one view every 360/init_views_per_T degrees)")
+    parser.add_argument("--histo_bin_size", default=1, type=int, help="histogram's bin size")
+    parser.add_argument("--best_K", default=20, type=int, help="first stage's best(histogram) number of poses to keep")
+    parser.add_argument("--gd_itters", default=100, type=int, help="gradient-descend max itterations per pose")
+
+    args = parser.parse_args()
+    if args.output_dir: mkdir(args.output_dir)
+    random.seed(args.seed)
+    if args.torch_device: device = torch.device(args.torch_device)
+
+    logger = setup_logger(name = "logger", save_dir = args.output_dir, filename = script_name + ".log")
+    print("\nSTART!\nArguments:{}".format(pprint.pformat(args.__dict__)))
+    logger.info("\nSTART!\nArguments:{}".format(pprint.pformat(args.__dict__)))
+    
+    t0 = time.time()
+    main(args)
+    time_from(t0, "TOTAL")

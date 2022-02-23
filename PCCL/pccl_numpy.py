@@ -25,7 +25,7 @@ def main(args):
     # Create initial random poses
     t1 = time.time()
     init_Poses = create_initial_poses()
-    time_to(t1, "INITIAL POSES")
+    time_from(t1, "INITIAL POSES")
     #if args.debug:
     #    vertex = np.array([tuple(i) for i in init_Poses], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
     #    el = PlyElement.describe(vertex, 'vertex')
@@ -36,7 +36,7 @@ def main(args):
     Extrinsics = []
     for k in init_Poses:
         Extrinsics.append(calculate_Extrinsics(k))
-    time_to(t2, "EXTRINSICS")
+    time_from(t2, "EXTRINSICS")
 
     # Parse the query image and calculate sensor_plane_z and sensor limits
     query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
@@ -61,13 +61,13 @@ def main(args):
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
     init_Projected = []
     for Ext in Extrinsics:
-        filtered_proj = filter_projection(Ext , room_xyz , Intr , room_rgb , sensor_x_max , sensor_x_min , sensor_y_max , sensor_y_min)
-        init_Projected.append(filtered_proj)
+        filtered_proj = filtered_projection(Ext , room_xyz , Intr , room_rgb , sensor_x_max , sensor_x_min , sensor_y_max , sensor_y_min)
         if len(filtered_proj) == 0:
             continue
+        init_Projected.append(filtered_proj)
         #if args.debug:
         #    show_proj_img(query_img_height//4, query_img_width//4, filtered_proj)
-    time_to(t3, "PROJECTIONS")
+    time_from(t3, "PROJECTIONS")
 
     # Calculate Histogram-loss for all initial poses
     t4 = time.time()
@@ -76,9 +76,10 @@ def main(args):
     blue_hist_query = np.histogram(query_img[:,:,2], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
     hist_loss = []
     for k in init_Projected:
-        red_proj = np.array([el[2] for el in k])
-        green_proj = np.array([el[3] for el in k])
-        blue_proj = np.array([el[4] for el in k])
+        k_arr = np.array(k)
+        red_proj = k_arr[:,2]
+        green_proj = k_arr[:,3]
+        blue_proj = k_arr[:,4]
         red_hist_proj = np.histogram(red_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
         green_hist_proj = np.histogram(green_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
         blue_hist_proj = np.histogram(blue_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
@@ -87,13 +88,16 @@ def main(args):
         green_hist_loss = abs(green_hist_query - green_hist_proj).sum()
         blue_hist_loss = abs(blue_hist_query - blue_hist_proj).sum()
         hist_loss.append(red_hist_loss + green_hist_loss + blue_hist_loss)
+    time_from(t4, "HISTOGRAMS")
+    
     # Sort initial_poses by histogram-loss and pick the k-best  
     sorted_init_Projected = [x for _, x in sorted(zip(hist_loss, init_Projected))][0:args.best_K]
-    sorted_indices = range(len(sorted_init_Projected))
-    sorted_indices = [x for _, x in sorted(zip(hist_loss, sorted_indices))][0:args.best_K]
     #if args.debug:
-    #    for i, k in zip(sorted_indices, sorted_init_Projected):
-    #        print(i, end = '\t')
+    #    sorted_indices = range(len(init_Projected))
+    #    sorted_indices = [x for _, x in sorted(zip(hist_loss, sorted_indices))][0:args.best_K]
+    #    sorted_hist_loss = sorted(hist_loss)
+    #    for i, k, m in zip(sorted_indices, sorted_init_Projected, sorted_hist_loss):
+    #        print("id: " + str(i) + "  loss: " + str(m), end = '\t')
     #        if args.query_img_poses:
     #            query_pose_index = int(args.query_img.split("\\")[-1].split("_")[0])
     #            with open(args.query_img_poses, "r") as poses_csv:
@@ -103,10 +107,10 @@ def main(args):
     #                print(calculate_metrics(init_Poses[i], query_pose))
     #        show_proj_img(query_img_height//4, query_img_width//4, k)
     #        print()
-    time_to(t4, "HISTOGRAMS")
 
     # Optimization
-    
+    print(loss(sorted_init_Projected[0], query_img))
+    # GOING TO TORCH... :D
     
     pass # end of main
 
@@ -206,7 +210,7 @@ def calculate_Extrinsics(k):
     return Ext
 
 # Does the projection of the pointcloud on the film and discards everything that falls out of it.
-def filter_projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min):
+def filtered_projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min):
     Xformed_pc = Ext @ room_xyz
     all_proj = ((Intr @ Xformed_pc) / abs(Xformed_pc[2])).T
     filtered_proj = []
@@ -233,7 +237,7 @@ def loss(pointcloud, query_img):
     loss = (loss / len(pointcloud)).sum()
     return loss
 
-# TODO: maybe rectify metric 
+# TODO: rectify metric 
 def calculate_metrics(init_pose, query_pose):
     tran_error = np.linalg.norm(np.array(init_pose[0:3]) - np.array(query_pose[0:3]))
     a = np.array(init_pose[3:])
@@ -261,7 +265,7 @@ def show_proj_img(img_h, img_w, filtered_proj):
     cv2.imshow("initial poses", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
     cv2.waitKey(0)
 
-def time_to(start_time, description):
+def time_from(start_time, description):
     end_time = time.time() - start_time
     delta_str = str(datetime.timedelta(seconds=int(end_time)))
     print("\n" + description + ": " + delta_str)
@@ -309,7 +313,7 @@ if __name__ == "__main__":
     parser.add_argument("--init_T", default=50, type=int, help="initial number of translations to test")
     parser.add_argument("--better_distribution", action="store_true",
         help="flag to sample from a distribution that mitigates the effect of outwards diminishing points density.")
-    parser.add_argument("--init_max_attempts", default=2000, type=int, help="max attempts to find init_T-feasible translations")
+    parser.add_argument("--init_max_attempts", default=1000, type=int, help="max attempts to find init_T-feasible translations")
     parser.add_argument("--init_views_per_T", default=4, type=int,
         help="how many views to take around the yaw-axis of each translation \n(one view every 360/init_views_per_T degrees)")
     parser.add_argument("--histo_bin_size", default=1, type=int, help="histogram's bin size")
@@ -326,4 +330,4 @@ if __name__ == "__main__":
     
     t0 = time.time()
     main(args)
-    time_to(t0, "TOTAL")
+    time_from(t0, "TOTAL")
