@@ -252,13 +252,12 @@ def histogram_loss_all(query_img, init_Projected):
     return hist_loss
 
 def sampling_loss(projected, query_img):
-    query_img = query_img.float()
     img_w_half = query_img.shape[1]//2
     img_h_half = query_img.shape[0]//2
     x_pixels = ((projected[:,0] * img_w_half) + img_w_half).long()
     y_pixels = ((projected[:,1] * img_w_half) + img_h_half).long()
-    loss = torch.abs(projected[:,2:] - query_img[y_pixels, x_pixels]).sum()/len(projected)
-    return loss.requires_grad_()
+    loss = torch.abs(projected[:,2:] - query_img[y_pixels, x_pixels]).sum() / len(projected)
+    return loss
 
 # TODO: rectify metric 
 def calculate_metrics(init_pose, query_pose):
