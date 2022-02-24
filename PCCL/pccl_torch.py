@@ -98,7 +98,7 @@ def main(args):
     #        print()
 
     # Optimization
-    print(loss(sorted_init_Projected[0], query_img))
+    
     
     pass # end of main
 
@@ -231,13 +231,11 @@ def histogram_loss_all(query_img, init_Projected):
 def loss(projected, query_img):
     img_w_half = query_img.shape[1]//2
     img_h_half = query_img.shape[0]//2
-    x_pixels = ((projected[:,0] * img_w_half) + img_w_half).int()
-    y_pixels = ((projected[:,1] * img_w_half) + img_h_half).int()
+    x_pixels = ((projected[:,0] * img_w_half) + img_w_half).long()
+    y_pixels = ((projected[:,1] * img_w_half) + img_h_half).long()
     query_img = query_img.int() # must be casted from uint8 to int32 to avoid overflow in the following substraction
     gridified_projected = query_img.detach().clone()
-    for i in range(len(projected)):
-        stop=0
-        gridified_projected[y_pixels[i], x_pixels[i]] = projected[i][2:]
+    gridified_projected[y_pixels, x_pixels] = projected[:,2:].int()
     loss = torch.abs(gridified_projected - query_img).sum()/len(projected)
     return loss
 
@@ -251,8 +249,8 @@ def show_proj_img(img_h, img_w, filtered_proj):
     img_h_half = img_h//2
     img = np.zeros((img_h, img_w, 3), dtype='uint8')
     for k in filtered_proj:
-        x_pixel = (k[0] * img_w_half + img_w_half).astype(int)
-        y_pixel = (k[1] * img_w_half + img_h_half).astype(int)
+        x_pixel = ((k[0] * img_w_half) + img_w_half).astype(int)
+        y_pixel = ((k[1] * img_w_half) + img_h_half).astype(int)
         img[y_pixel][x_pixel][0] = k[2]
         img[y_pixel][x_pixel][1] = k[3]
         img[y_pixel][x_pixel][2] = k[4]

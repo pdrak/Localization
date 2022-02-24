@@ -109,7 +109,11 @@ def main(args):
     #        print()
 
     # Optimization
-    print(loss(sorted_init_Projected[0], query_img))
+    print(loss(sorted_init_Projected[0], query_img), "  ", len(sorted_init_Projected[0]))
+    print(loss(sorted_init_Projected[1], query_img), "  ", len(sorted_init_Projected[1]))
+    print(loss(sorted_init_Projected[2], query_img), "  ", len(sorted_init_Projected[2]))
+    print(loss(sorted_init_Projected[3], query_img), "  ", len(sorted_init_Projected[3]))
+    print(loss(sorted_init_Projected[4], query_img), "  ", len(sorted_init_Projected[4]))
     # GOING TO TORCH... :D
     
     pass # end of main

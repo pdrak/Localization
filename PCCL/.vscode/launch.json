@@ -43,7 +43,7 @@
                 "--better_distribution",
                 "--init_max_attempts", "1000",
                 "--init_views_per_T", "6",
-                "--histo_bin_size", "4",
+                "--histo_bin_size", "2",
                 "--best_K", "10",
                 "--gd_itters", "100",
             ]
