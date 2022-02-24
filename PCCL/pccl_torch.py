@@ -102,10 +102,13 @@ def main(args):
         pose = sorted_init_Poses[i].requires_grad_()
         opt = torch.optim.Adam([pose], lr = 0.5)
         for j in range(args.gd_itters):
+            t5 = time.time()
             opt.zero_grad()
             loss = sampling_loss(sorted_init_Projected[i], query_img)
             loss.backward()
             opt.step()
+
+            # Enforce constraints
             #pose[0] = torch.clamp(pose[0],\
             #    min = pose[0] - args.max_step_xz_translation,\
             #    max = pose[0] + args.max_step_xz_translation)
@@ -115,12 +118,15 @@ def main(args):
             #pose[1] = torch.clamp(pose[1],\
             #    min = pose[1] - args.max_step_y_translation,\
             #    max = pose[1] + args.max_step_y_translation)
+
             Ext = calculate_Extrinsics(pose)
             projected = projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min)
             sorted_init_Projected[i] = projected
+            time_from(t5, "OPT STEP")
             if args.debug:
                 print("Itt: ", j, "\tLoss: ", loss.item(), "\tPose: ", pose.cpu().detach().numpy())
                 show_proj_img(query_img_height//4, query_img_width//4, projected, wait=200)
+                
         cv2.waitKey(0)
 
     pass # end of main
