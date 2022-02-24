@@ -98,8 +98,31 @@ def main(args):
     #        print()
 
     # Optimization
-    
-    
+    for i in range(len(sorted_init_Projected)):
+        pose = sorted_init_Poses[i].requires_grad_()
+        opt = torch.optim.Adam([pose], lr = 0.5)
+        for j in range(args.gd_itters):
+            opt.zero_grad()
+            loss = sampling_loss(sorted_init_Projected[i], query_img)
+            loss.backward()
+            opt.step()
+            #pose[0] = torch.clamp(pose[0],\
+            #    min = pose[0] - args.max_step_xz_translation,\
+            #    max = pose[0] + args.max_step_xz_translation)
+            #pose[2] = torch.clamp(pose[2],\
+            #    min = pose[2] - args.max_step_xz_translation,\
+            #    max = pose[2] + args.max_step_xz_translation)
+            #pose[1] = torch.clamp(pose[1],\
+            #    min = pose[1] - args.max_step_y_translation,\
+            #    max = pose[1] + args.max_step_y_translation)
+            Ext = calculate_Extrinsics(pose)
+            projected = projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min)
+            sorted_init_Projected[i] = projected
+            if args.debug:
+                print("Itt: ", j, "\tLoss: ", loss.item(), "\tPose: ", pose.cpu().detach().numpy())
+                show_proj_img(query_img_height//4, query_img_width//4, projected, wait=200)
+        cv2.waitKey(0)
+
     pass # end of main
 
 def create_initial_poses():
@@ -215,9 +238,9 @@ def histogram_loss_all(query_img, init_Projected):
     blue_hist_query = np.histogram(query_img[:,:,2], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
     hist_loss = []
     for k in init_Projected:
-        red_proj = k[:,2].cpu().numpy()
-        green_proj = k[:,3].cpu().numpy()
-        blue_proj = k[:,4].cpu().numpy()
+        red_proj = k[:,2].cpu().detach().numpy()
+        green_proj = k[:,3].cpu().detach().numpy()
+        blue_proj = k[:,4].cpu().detach().numpy()
         red_hist_proj = np.histogram(red_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
         green_hist_proj = np.histogram(green_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
         blue_hist_proj = np.histogram(blue_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
@@ -228,23 +251,21 @@ def histogram_loss_all(query_img, init_Projected):
         hist_loss.append(red_hist_loss + green_hist_loss + blue_hist_loss)
     return hist_loss
 
-def loss(projected, query_img):
+def sampling_loss(projected, query_img):
+    query_img = query_img.float()
     img_w_half = query_img.shape[1]//2
     img_h_half = query_img.shape[0]//2
     x_pixels = ((projected[:,0] * img_w_half) + img_w_half).long()
     y_pixels = ((projected[:,1] * img_w_half) + img_h_half).long()
-    query_img = query_img.int() # must be casted from uint8 to int32 to avoid overflow in the following substraction
-    gridified_projected = query_img.detach().clone()
-    gridified_projected[y_pixels, x_pixels] = projected[:,2:].int()
-    loss = torch.abs(gridified_projected - query_img).sum()/len(projected)
-    return loss
+    loss = torch.abs(projected[:,2:] - query_img[y_pixels, x_pixels]).sum()/len(projected)
+    return loss.requires_grad_()
 
 # TODO: rectify metric 
 def calculate_metrics(init_pose, query_pose):
     return [0.0, 0.0]
 
-def show_proj_img(img_h, img_w, filtered_proj):
-    filtered_proj = filtered_proj.cpu().numpy()
+def show_proj_img(img_h, img_w, filtered_proj, wait=0):
+    filtered_proj = filtered_proj.cpu().detach().numpy()
     img_w_half = img_w//2
     img_h_half = img_h//2
     img = np.zeros((img_h, img_w, 3), dtype='uint8')
@@ -255,7 +276,7 @@ def show_proj_img(img_h, img_w, filtered_proj):
         img[y_pixel][x_pixel][1] = k[3]
         img[y_pixel][x_pixel][2] = k[4]
     cv2.imshow("initial poses", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
-    cv2.waitKey(0)
+    cv2.waitKey(wait)
 
 def time_from(start_time, description):
     end_time = time.time() - start_time
@@ -312,6 +333,8 @@ if __name__ == "__main__":
     parser.add_argument("--histo_bin_size", default=1, type=int, help="histogram's bin size")
     parser.add_argument("--best_K", default=20, type=int, help="first stage's best(histogram) number of poses to keep")
     parser.add_argument("--gd_itters", default=100, type=int, help="gradient-descend max itterations per pose")
+    parser.add_argument("--max_step_xz_translation", default=2.0, type=float, help="max front/rear-left/right translation per optimization step")
+    parser.add_argument("--max_step_y_translation", default=0.2, type=float, help="max up/down translation per optimization step")
 
     args = parser.parse_args()
     if args.output_dir: mkdir(args.output_dir)
