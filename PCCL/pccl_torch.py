@@ -100,35 +100,20 @@ def main(args):
     # Optimization
     for i in range(len(sorted_init_Projected)):
         pose = sorted_init_Poses[i]
-        opt = torch.optim.Adam([pose], lr=0.2)
+        pose.requires_grad_()
+        opt = torch.optim.Adam([pose], lr=0.1)
         for j in range(args.gd_itters):
             t5 = time.time()
             opt.zero_grad()
-
             Ext = calculate_Extrinsics(pose)
-            Ext.retain_grad()
             projected = projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min)
-            projected.retain_grad()
             loss = sampling_loss(projected, query_img)
-            loss.retain_grad()
-
-            loss.backward(retain_graph=True)
+            loss.backward()
             opt.step()
-
-            # Enforce constraints
-            #pose[0] = torch.clamp(pose[0],\
-            #    min = pose[0] - args.max_step_xz_translation,\
-            #    max = pose[0] + args.max_step_xz_translation)
-            #pose[2] = torch.clamp(pose[2],\
-            #    min = pose[2] - args.max_step_xz_translation,\
-            #    max = pose[2] + args.max_step_xz_translation)
-            #pose[1] = torch.clamp(pose[1],\
-            #    min = pose[1] - args.max_step_y_translation,\
-            #    max = pose[1] + args.max_step_y_translation)
 
             if args.debug:
                 print("Itt: ", j, "\tLoss: ", loss.item(), "\tPose: ", pose.cpu().detach().numpy())
-                show_proj_img(query_img_height//4, query_img_width//4, projected, wait=100)
+                show_proj_img(query_img_height//4, query_img_width//4, projected, wait=10)
             time_from(t5, "OPT STEP")
                 
         cv2.waitKey(0)
@@ -236,14 +221,14 @@ def calculate_Extrinsics(k):
 
     ext_3 = torch.tensor((0,0,0,1), dtype=torch.float32, device=device)
 
-    Ext = torch.vstack((ext_0, ext_1, ext_2, ext_3)).requires_grad_()
+    Ext = torch.vstack((ext_0, ext_1, ext_2, ext_3))
     Ext = torch.linalg.inv(Ext)
     return Ext
 
 # Does the projection of the pointcloud on the film and discards everything that falls out of it.
 def projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min):
     Xformed_pc = torch.matmul(Ext, room_xyz)
-    all_proj = (torch.matmul(Intr, Xformed_pc) / torch.abs(Xformed_pc[2])).t()
+    all_proj = (torch.matmul(Intr, Xformed_pc) / (torch.abs(Xformed_pc[2]) + torch.finfo(torch.float32).eps)).t()
     filter = (all_proj[:,2]>0) &\
         (all_proj[:,0]<=sensor_x_max) & (all_proj[:,0]>=sensor_x_min) &\
         (all_proj[:,1]<=sensor_y_max) & (all_proj[:,1]>=sensor_y_min)
@@ -270,11 +255,15 @@ def histogram_loss_all(query_img, init_Projected):
     return hist_loss
 
 def sampling_loss(projected, query_img):
-    img_w_half = query_img.shape[1]//2
-    img_h_half = query_img.shape[0]//2
-    x_pixels = ((projected[:,0] * img_w_half) + img_w_half).long()
-    y_pixels = ((projected[:,1] * img_w_half) + img_h_half).long()
-    loss = torch.abs(projected[:,2:] - query_img[y_pixels, x_pixels]).sum() / len(projected)
+    x_pixels = projected[:,0]
+    y_pixels = projected[:,1]
+    query_img_vectorized = torch.nn.functional.grid_sample(
+        input = query_img.permute(2,0,1).unsqueeze(0).float(),
+        grid = torch.vstack((x_pixels, y_pixels)).permute(1,0).unsqueeze(0).unsqueeze(0),
+        padding_mode = 'border',
+        mode = 'bilinear'
+    )
+    loss = torch.abs(projected[:, 2:] - query_img_vectorized.permute(3,1,0,2).squeeze()).sum() / len(projected)
     return loss
 
 # TODO: rectify metric 
