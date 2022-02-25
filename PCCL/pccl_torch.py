@@ -99,16 +99,20 @@ def main(args):
 
     # Optimization
     for i in range(len(sorted_init_Projected)):
-        pose = sorted_init_Poses[i].detach().requires_grad_()
-        opt = torch.optim.Adam([pose], lr = 0.5)
+        pose = sorted_init_Poses[i]
+        opt = torch.optim.Adam([pose], lr=0.2)
         for j in range(args.gd_itters):
             t5 = time.time()
-            
             opt.zero_grad()
+
             Ext = calculate_Extrinsics(pose)
+            Ext.retain_grad()
             projected = projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min)
+            projected.retain_grad()
             loss = sampling_loss(projected, query_img)
-            loss.backward()
+            loss.retain_grad()
+
+            loss.backward(retain_graph=True)
             opt.step()
 
             # Enforce constraints
@@ -121,11 +125,11 @@ def main(args):
             #pose[1] = torch.clamp(pose[1],\
             #    min = pose[1] - args.max_step_y_translation,\
             #    max = pose[1] + args.max_step_y_translation)
-            time_from(t5, "OPT STEP")
-            
+
             if args.debug:
                 print("Itt: ", j, "\tLoss: ", loss.item(), "\tPose: ", pose.cpu().detach().numpy())
-                show_proj_img(query_img_height//4, query_img_width//4, projected, wait=200)
+                show_proj_img(query_img_height//4, query_img_width//4, projected, wait=100)
+            time_from(t5, "OPT STEP")
                 
         cv2.waitKey(0)
 
@@ -202,40 +206,48 @@ def create_initial_poses():
     return init_P
 
 def calculate_Extrinsics(k):
+    # https://en.wikipedia.org/wiki/Rotation_matrix (α=roll_rad|z, β=yaw_rad|y, γ=pitch_rad|x) and just use the Inverse of it
     x_trans = k[0]
     y_trans = k[1]
     z_trans = k[2]
     yaw_rad = k[3]
-    pitch_rad = k[4]
-    roll_rad = k[5]
-    Ext = torch.zeros((4, 4), dtype=torch.float32, device=device)
-    # https://en.wikipedia.org/wiki/Rotation_matrix (α=roll_rad|z, β=yaw_rad|y, γ=pitch_rad|x) and just use the Inverse of it
     # -yaw + pi to be the same as our renders in blender
     yaw_rad = -yaw_rad + np.pi
-    Ext[0][0] = torch.cos(roll_rad) * torch.cos(yaw_rad)
-    Ext[0][1] = torch.cos(roll_rad) * torch.sin(yaw_rad) * torch.sin(pitch_rad) - torch.sin(roll_rad) * torch.cos(pitch_rad)
-    Ext[0][2] = torch.cos(roll_rad) * torch.sin(yaw_rad) * torch.cos(pitch_rad) + torch.sin(roll_rad) * torch.sin(pitch_rad)
-    Ext[0][3] = x_trans
-    Ext[1][0] = torch.sin(roll_rad) * torch.cos(yaw_rad)
-    Ext[1][1] = torch.sin(roll_rad) * torch.sin(yaw_rad) * torch.sin(pitch_rad) + torch.cos(roll_rad) * torch.cos(pitch_rad)
-    Ext[1][2] = torch.sin(roll_rad) * torch.sin(yaw_rad) * torch.cos(pitch_rad) - torch.cos(roll_rad) * torch.sin(pitch_rad)
-    Ext[1][3] = y_trans
-    Ext[2][0] = -torch.sin(yaw_rad)
-    Ext[2][1] = torch.cos(yaw_rad) * torch.sin(pitch_rad)
-    Ext[2][2] = torch.cos(yaw_rad) * torch.cos(pitch_rad)
-    Ext[2][3] = z_trans
-    Ext[3][3] = 1
+    pitch_rad = k[4]
+    roll_rad = k[5]
+    
+    ext_00 = (torch.cos(roll_rad) * torch.cos(yaw_rad)).unsqueeze(0)
+    ext_01 = (torch.cos(roll_rad) * torch.sin(yaw_rad) * torch.sin(pitch_rad) - torch.sin(roll_rad) * torch.cos(pitch_rad)).unsqueeze(0)
+    ext_02 = (torch.cos(roll_rad) * torch.sin(yaw_rad) * torch.cos(pitch_rad) + torch.sin(roll_rad) * torch.sin(pitch_rad)).unsqueeze(0)
+    ext_03 = x_trans.unsqueeze(0)
+    ext_0 = torch.cat((ext_00, ext_01, ext_02, ext_03), dim=0)
+
+    ext_10 = (torch.sin(roll_rad) * torch.cos(yaw_rad)).unsqueeze(0)
+    ext_11 = (torch.sin(roll_rad) * torch.sin(yaw_rad) * torch.sin(pitch_rad) + torch.cos(roll_rad) * torch.cos(pitch_rad)).unsqueeze(0)
+    ext_12 = (torch.sin(roll_rad) * torch.sin(yaw_rad) * torch.cos(pitch_rad) - torch.cos(roll_rad) * torch.sin(pitch_rad)).unsqueeze(0)
+    ext_13 = y_trans.unsqueeze(0)
+    ext_1 = torch.cat((ext_10, ext_11, ext_12, ext_13), dim=0)
+
+    ext_20 = -torch.sin(yaw_rad).unsqueeze(0)
+    ext_21 = (torch.cos(yaw_rad) * torch.sin(pitch_rad).unsqueeze(0))
+    ext_22 = (torch.cos(yaw_rad) * torch.cos(pitch_rad)).unsqueeze(0)
+    ext_23 = z_trans.unsqueeze(0)
+    ext_2 = torch.cat((ext_20, ext_21, ext_22, ext_23), dim=0)
+
+    ext_3 = torch.tensor((0,0,0,1), dtype=torch.float32, device=device)
+
+    Ext = torch.vstack((ext_0, ext_1, ext_2, ext_3)).requires_grad_()
     Ext = torch.linalg.inv(Ext)
     return Ext
 
 # Does the projection of the pointcloud on the film and discards everything that falls out of it.
 def projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min):
-    Xformed_pc = Ext @ room_xyz
-    all_proj = ((Intr @ Xformed_pc) / torch.abs(Xformed_pc[2])).T
+    Xformed_pc = torch.matmul(Ext, room_xyz)
+    all_proj = (torch.matmul(Intr, Xformed_pc) / torch.abs(Xformed_pc[2])).t()
     filter = (all_proj[:,2]>0) &\
         (all_proj[:,0]<=sensor_x_max) & (all_proj[:,0]>=sensor_x_min) &\
         (all_proj[:,1]<=sensor_y_max) & (all_proj[:,1]>=sensor_y_min)
-    return torch.cat((all_proj[filter][:,0:2], room_rgb[filter]), axis=1)
+    return torch.cat((all_proj[filter][:,0:2], room_rgb[filter]), dim=1)
 
 def histogram_loss_all(query_img, init_Projected):
     query_img = query_img.cpu().numpy() # in torch 1.10 we will use torch.histogram
