@@ -45,9 +45,8 @@
                 "--init_views_per_T", "6",
                 "--histo_bin_size", "2",
                 "--best_K", "10",
-                "--gd_itters", "300",
-                "--max_step_xz_translation", "2.0",
-                "--max_step_y_translation", "0.2",
+                "--itters", "200",
+                "--lr", "0.1",
             ]
         },
         {
@@ -81,9 +80,8 @@
                 "--init_views_per_T", "4",
                 "--histo_bin_size", "1",
                 "--best_K", "20",
-                "--gd_itters", "100",
-                "--max_step_xz_translation", "2.0",
-                "--max_step_y_translation", "0.2",
+                "--itters", "200",
+                "--lr", "0.1",
             ]
         },
     ]

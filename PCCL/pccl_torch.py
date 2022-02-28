@@ -101,12 +101,14 @@ def main(args):
     for i in range(len(sorted_init_Projected)):
         pose = sorted_init_Poses[i]
         pose.requires_grad_()
-        opt = torch.optim.Adam([pose], lr=0.1)
-        for j in range(args.gd_itters):
+        opt = torch.optim.Adam([pose], lr=args.lr)
+        for j in range(args.itters):
             t5 = time.time()
             opt.zero_grad()
             Ext = calculate_Extrinsics(pose)
             projected = projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min)
+            if len(projected) == 0:
+                continue
             loss = sampling_loss(projected, query_img)
             loss.backward()
             opt.step()
@@ -338,9 +340,8 @@ if __name__ == "__main__":
         help="how many views to take around the yaw-axis of each translation \n(one view every 360/init_views_per_T degrees)")
     parser.add_argument("--histo_bin_size", default=1, type=int, help="histogram's bin size")
     parser.add_argument("--best_K", default=20, type=int, help="first stage's best(histogram) number of poses to keep")
-    parser.add_argument("--gd_itters", default=100, type=int, help="gradient-descend max itterations per pose")
-    parser.add_argument("--max_step_xz_translation", default=2.0, type=float, help="max front/rear-left/right translation per optimization step")
-    parser.add_argument("--max_step_y_translation", default=0.2, type=float, help="max up/down translation per optimization step")
+    parser.add_argument("--itters", default=100, type=int, help="gradient-descend max itterations per pose")
+    parser.add_argument("--lr", default=0.1, type=float, help="initial learning-rate")
 
     args = parser.parse_args()
     if args.output_dir: mkdir(args.output_dir)
