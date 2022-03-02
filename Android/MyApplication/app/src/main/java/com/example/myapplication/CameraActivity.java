@@ -117,7 +117,7 @@ public class CameraActivity extends AppCompatActivity {
     double field_of_view = 84.0;
     String pointCloudFilePath = "";
     String exrFilePath = "";
-    
+
 
 
 
