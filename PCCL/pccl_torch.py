@@ -26,6 +26,7 @@ def main(args):
     t1 = time.time()
     init_Poses = create_initial_poses()
     time_from(t1, "INITIAL POSES")
+
     #if args.debug:
     #    vertex = np.array([tuple(i) for i in init_Poses], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
     #    el = PlyElement.describe(vertex, 'vertex')
@@ -43,10 +44,11 @@ def main(args):
     query_img = torch.tensor(query_img, dtype=torch.uint8, device=device)
     query_img_width = query_img.shape[1]
     query_img_height = query_img.shape[0]
+    query_img_aspect_ratio = query_img_width / query_img_height
     sensor_plane_z = 1 / np.tan(args.fov * 0.5 * np.pi / 180.0)
     sensor_x_max = 1.0
     sensor_x_min = -sensor_x_max
-    sensor_y_max = query_img_height / query_img_width
+    sensor_y_max = 1 / query_img_aspect_ratio
     sensor_y_min = -sensor_y_max
 
     # Calculate Intrinsics 
@@ -69,8 +71,6 @@ def main(args):
         if len(projected) == 0:
             continue
         init_Projected.append(projected)
-        #if args.debug:
-        #    show_proj_img(query_img_height//4, query_img_width//4, projected)
     time_from(t3, "PROJECTIONS")
 
     # Calculate Histogram-loss for all initial poses
@@ -81,44 +81,40 @@ def main(args):
     # Sort initial_poses by histogram-loss and pick the k-best  
     sorted_init_Projected = [x for _, x in sorted(zip(hist_loss, init_Projected))][0:args.best_K]
     sorted_init_Poses = [x for _, x in sorted(zip(hist_loss, init_Poses))][0:args.best_K]
+    
     #if args.debug:
     #    sorted_indices = range(len(init_Projected))
     #    sorted_indices = [x for _, x in sorted(zip(hist_loss, sorted_indices))][0:args.best_K]
     #    sorted_hist_loss = sorted(hist_loss)
     #    for i, k, m, n in zip(sorted_indices, sorted_init_Projected, sorted_hist_loss, sorted_init_Poses):
-    #        print("id: " + str(i) + "  loss: " + str(m), end = '\t')
-    #        if args.query_img_poses:
-    #            query_pose_index = int(args.query_img.split("\\")[-1].split("_")[0])
-    #            with open(args.query_img_poses, "r") as poses_csv:
-    #                lines = poses_csv.readlines()
-    #                line = lines[query_pose_index + 1].split(",")
-    #                query_pose = [float(line[1]), float(line[2]), float(line[3]), float(line[4][:-1]), 0, 0]
-    #                print(calculate_metrics(n, query_pose))
+    #        print(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
     #        show_proj_img(query_img_height//4, query_img_width//4, k)
-    #        print()
 
     # Optimization
     for i in range(len(sorted_init_Projected)):
+        t5 = time.time()
         pose = sorted_init_Poses[i]
         pose.requires_grad_()
         opt = torch.optim.Adam([pose], lr=args.lr)
         for j in range(args.itters):
-            t5 = time.time()
             opt.zero_grad()
             Ext = calculate_Extrinsics(pose)
             projected = projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min)
             if len(projected) == 0:
                 continue
-            loss = sampling_loss(projected, query_img)
+            loss = sampling_loss(projected, query_img, query_img_aspect_ratio)
             loss.backward()
             opt.step()
 
             if args.debug:
-                print("Itt: ", j, "\tLoss: ", loss.item(), "\tPose: ", pose.cpu().detach().numpy())
-                show_proj_img(query_img_height//4, query_img_width//4, projected, wait=10)
-            time_from(t5, "OPT STEP")
+                print(f"\nPose: {i}     Itteration: {j}     Loss: {loss.item()}     Pose: {pose.cpu().detach().numpy()}")
+                if args.query_img_poses:
+                    metric = calculate_metrics(pose)
+                    print(f"Metric: {metric.item()}")
+                if j % 10 != 0: continue
+                show_proj_img(query_img_height//4, query_img_width//4, projected, wait=1)
                 
-        cv2.waitKey(0)
+        time_from(t5, f"POSE OPT {i}")
 
     pass # end of main
 
@@ -224,8 +220,8 @@ def calculate_Extrinsics(k):
     ext_3 = torch.tensor((0,0,0,1), dtype=torch.float32, device=device)
 
     Ext = torch.vstack((ext_0, ext_1, ext_2, ext_3))
-    Ext = torch.linalg.inv(Ext)
-    return Ext
+    Ext_inv = torch.linalg.inv(Ext)
+    return Ext_inv
 
 # Does the projection of the pointcloud on the film and discards everything that falls out of it.
 def projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min):
@@ -256,26 +252,35 @@ def histogram_loss_all(query_img, init_Projected):
         hist_loss.append(red_hist_loss + green_hist_loss + blue_hist_loss)
     return hist_loss
 
-def sampling_loss(projected, query_img):
+def sampling_loss(projected, query_img, query_img_aspect_ratio):
     x_pixels = projected[:,0]
-    y_pixels = projected[:,1]
+    y_pixels = projected[:,1] * query_img_aspect_ratio
     query_img_vectorized = torch.nn.functional.grid_sample(
         input = query_img.permute(2,0,1).unsqueeze(0).float(),
         grid = torch.vstack((x_pixels, y_pixels)).permute(1,0).unsqueeze(0).unsqueeze(0),
         padding_mode = 'border',
-        mode = 'bilinear'
+        mode = 'bilinear',
+        align_corners = False
     )
     loss = torch.abs(projected[:, 2:] - query_img_vectorized.permute(3,1,0,2).squeeze()).sum() / len(projected)
+    #if args.debug:
+    #    show_grid_img(query_img.shape[0]//4, query_img.shape[1]//4, query_img_vectorized.squeeze().t(), projected)
     return loss
 
-# TODO: rectify metric 
-def calculate_metrics(init_pose, query_pose):
-    return [0.0, 0.0]
+def calculate_metrics(current_pose):
+    with open(args.query_img_poses, "r") as poses_csv:
+        lines = poses_csv.readlines()
+    query_pose_index = int(args.query_img.split("\\")[-1].split("_")[0])
+    line = lines[query_pose_index + 1].split(",")
+    query_pose = [float(line[1]), float(line[2]), float(line[3]), float(line[4][:-1]), 0, 0]
+    query_pose = torch.tensor(query_pose, device=device)
+    L2 = torch.linalg.norm(current_pose - query_pose)
+    return L2
 
 def show_proj_img(img_h, img_w, filtered_proj, wait=0):
     filtered_proj = filtered_proj.cpu().detach().numpy()
-    img_w_half = img_w//2
-    img_h_half = img_h//2
+    img_w_half = img_w//2 - 0.5
+    img_h_half = img_h//2 - 0.5
     img = np.zeros((img_h, img_w, 3), dtype='uint8')
     for k in filtered_proj:
         x_pixel = ((k[0] * img_w_half) + img_w_half).astype(int)
@@ -283,7 +288,29 @@ def show_proj_img(img_h, img_w, filtered_proj, wait=0):
         img[y_pixel][x_pixel][0] = k[2]
         img[y_pixel][x_pixel][1] = k[3]
         img[y_pixel][x_pixel][2] = k[4]
-    cv2.imshow("initial poses", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
+    cv2.imshow("show_proj_img(...)", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
+    cv2.waitKey(wait)
+
+def show_grid_img(img_h, img_w, query_grid, projected, wait=0):
+    '''
+    The positions of pixels that is being used for sampling in the gridiified query
+    Is the same as the positions of pixels from the projected image
+    Meaning that structures of black pixels will remain the same in the gridified query
+    And also various textures will also "seem" to remain the same as the textures from the projected image
+    '''
+    img_w_half = img_w//2 - 0.5
+    img_h_half = img_h//2 - 0.5
+    img = np.zeros((img_h, img_w, 3), dtype='uint8')
+    projected = projected.cpu().detach().numpy()
+    count = 0
+    for k in query_grid:
+        x_pixel = ((projected[count,0] * img_w_half) + img_w_half).astype(int)
+        y_pixel = ((projected[count,1] * img_w_half) + img_h_half).astype(int)
+        img[y_pixel][x_pixel][0] = k[0]
+        img[y_pixel][x_pixel][1] = k[1]
+        img[y_pixel][x_pixel][2] = k[2]
+        count +=1
+    cv2.imshow("show_grid_img(...)", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
     cv2.waitKey(wait)
 
 def time_from(start_time, description):
