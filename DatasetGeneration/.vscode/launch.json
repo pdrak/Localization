@@ -37,8 +37,8 @@
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
-                "--in_color", "D:\\dimpattas\\Datasets\\M3D\\other_rooms\\1LXtFkjw3qL_108_spherical_1_emission_center_0.png",
-                "--in_depth", "D:\\dimpattas\\Datasets\\M3D\\other_rooms\\1LXtFkjw3qL_108_spherical_1_depth_center_0.exr",
+                "--in_color", "D:\\dimpattas\\Datasets\\M3D\\1LXtFkjw3qL_108\\1LXtFkjw3qL_108_spherical_1_emission_center_0.png",
+                "--in_depth", "D:\\dimpattas\\Datasets\\M3D\\1LXtFkjw3qL_108\\1LXtFkjw3qL_108_spherical_1_depth_center_0.exr",
                 "--out_ply", "D:\\dimpattas\\Datasets\\M3D\\1LXtFkjw3qL_108_spherical_1_pc",
                 "--output_dir", "D:\\dimpattas\\Datasets\\M3D", 
                 "--max_valid_depth","10.0"
