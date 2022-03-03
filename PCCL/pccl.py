@@ -20,6 +20,7 @@ import grid
 import cartesian
 from plyfile import PlyData, PlyElement
 import torch
+import csv
 
 def main(args):
     # Create initial random poses
@@ -28,7 +29,8 @@ def main(args):
     time_from(t1, "INITIAL POSES", args.debug)
 
     #if args.debug:
-    #    vertex = np.array([tuple(i) for i in init_Poses], dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
+    #    vertex = np.array([tuple(i) for i in init_Poses],
+    #        dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
     #    el = PlyElement.describe(vertex, 'vertex')
     #    PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses.ply"))
 
@@ -87,12 +89,13 @@ def main(args):
     #    sorted_hist_loss = sorted(hist_loss)
     #    for i, k, m, n in zip(sorted_indices, sorted_init_Projected, sorted_hist_loss, sorted_init_Poses):
     #        print(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
+    #        logger.info(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
     #        show_proj_img(query_img_height//4, query_img_width//4, k)
 
     # Optimization
     best_loss = torch.tensor(float('inf'), device=device)
     best_pose = None
-    best_poses_index = None
+    best_projected = None
     for i in range(len(sorted_init_Projected)):
         t5 = time.time()
         pose = sorted_init_Poses[i]
@@ -123,26 +126,50 @@ def main(args):
             if args.scheduler != 'no':
                 sch.step(metrics=loss) if args.scheduler == 'rop' else sch.step()
 
-            if args.debug:
-                if j % 10 != 0: continue
-                print(f"\nPose: {i}     Itteration: {j}     Loss: {loss.item()}     Pose: {pose.cpu().detach().numpy()}")
-                if args.query_img_poses:
-                    metric = calculate_metrics(pose)
-                    print(f"Metric: {metric.item()}")
-                show_proj_img(query_img_height//4, query_img_width//4, projected, wait=1)
+            #if args.debug:
+            #    if j % 10 != 0: continue
+            #    print(f"\nPose: {i}     Itteration: {j}     Loss: {loss.item()}     Pose: {pose.cpu().detach().numpy()}")
+            #    logger.info(f"\nPose: {i}     Itteration: {j}     Loss: {loss.item()}     Pose: {pose.cpu().detach().numpy()}")
+            #    if args.query_img_poses:
+            #        metric = calculate_metrics(pose)
+            #        print(f"Metric: {metric.item()}")
+            #        logger.info(f"Metric: {metric.item()}")
+            #    show_proj_img(query_img_height//4, query_img_width//4, projected, wait=1)
         
         if loss < best_loss:
             best_loss = loss
             best_pose = pose
-            best_poses_index = i
+            best_projected = projected
         time_from(t5, f"POSE OPT {i}", args.debug)
-        
-    print(f"best loss: {best_loss.item()}     best pose: {best_pose.cpu().detach().numpy()}     best pose\'s index: {best_poses_index}")
+    
+    # Print best
+    print(f"\nBest pose: {best_pose.cpu().detach().numpy()}     Loss: {best_loss.item()}")
+    logger.info(f"\nBest pose: {best_pose.cpu().detach().numpy()}     Loss: {best_loss.item()}")
     if args.query_img_poses:
-        metric = calculate_metrics(best_pose)
-        print(f"Metric: {metric.item()}")
-    #show_proj_img(query_img_height//4, query_img_width//4, projected, wait=1)
-    pass # end of main
+        best_metric = calculate_metrics(best_pose)
+        print(f"Metric: {best_metric.item()}")
+        logger.info(f"Metric: {best_metric.item()}")
+    
+    t6 = time.time()
+    f_base = os.path.join(args.output_dir, "best")
+    # Save best pose as image
+    save_proj_img(query_img_height//4, query_img_width//4, best_projected, os.path.join(args.output_dir, f_base + ".png"))
+    # Save best pose as csv
+    with open(f_base + ".csv", 'w', newline='') as csvfile:
+        writer = csv.writer(csvfile)
+        best_pose_np = best_pose.cpu().detach().numpy()
+        writer.writerow([str(best_pose_np[0])])
+        writer.writerow([str(best_pose_np[1])])
+        writer.writerow([str(best_pose_np[2])])
+        writer.writerow([str(best_pose_np[3])])
+        writer.writerow([str(best_pose_np[4])])
+        writer.writerow([str(best_pose_np[5])])
+        writer.writerow([str(best_loss.item())])
+        if args.query_img_poses:
+            writer.writerow([str(best_metric.item())])
+    time_from(t6, f"FILE SAVES", args.debug)
+    
+    pass
 
 def create_initial_poses():
     room_exr = cv2.imread(args.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args.max_valid_depth)
@@ -342,6 +369,19 @@ def show_grid_img(img_h, img_w, query_grid, projected, wait=0):
     cv2.imshow("show_grid_img(...)", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
     cv2.waitKey(wait)
 
+def save_proj_img(img_h, img_w, filtered_proj, path):
+    filtered_proj = filtered_proj.cpu().detach().numpy()
+    img_w_half = img_w//2 - 0.5
+    img_h_half = img_h//2 - 0.5
+    img = np.zeros((img_h, img_w, 3), dtype='uint8')
+    for k in filtered_proj:
+        x_pixel = ((k[0] * img_w_half) + img_w_half).astype(int)
+        y_pixel = ((k[1] * img_w_half) + img_h_half).astype(int)
+        img[y_pixel][x_pixel][0] = k[2]
+        img[y_pixel][x_pixel][1] = k[3]
+        img[y_pixel][x_pixel][2] = k[4]
+    cv2.imwrite(path, cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+
 def time_from(start_time, description, debug=True):
     end_time = time.time() - start_time
     delta_str = str(datetime.timedelta(seconds=int(end_time)))
@@ -389,15 +429,15 @@ if __name__ == "__main__":
     parser.add_argument("--max_pitch_deg", default=45.0, type=float, help="look up-down")
     parser.add_argument("--min_roll_deg", default=0, type=float, help="lean left-right")
     parser.add_argument("--max_roll_deg", default=45.0, type=float, help="lean left-right")
-    parser.add_argument("--init_T", default=50, type=int, help="initial number of translations to test")
+    parser.add_argument("--init_T", default=20, type=int, help="initial number of translations to test")
     parser.add_argument("--better_distribution", action="store_true",
         help="flag to sample from a distribution that mitigates the effect of outwards diminishing points density.")
-    parser.add_argument("--init_max_attempts", default=1000, type=int, help="max attempts to find init_T-feasible translations")
+    parser.add_argument("--init_max_attempts", default=500, type=int, help="max attempts to find init_T-feasible translations")
     parser.add_argument("--init_views_per_T", default=8, type=int,
         help="how many views to take around the yaw-axis of each translation \n(one view every 360/init_views_per_T degrees)")
-    parser.add_argument("--best_K", default=15, type=int, help="first stage's best(histogram) number of poses to keep")
-    parser.add_argument("--histo_bin_size", default=4, type=int, help="histogram's bin size")
-    parser.add_argument("--itters", default=200, type=int, help="gradient-descend max itterations per pose")
+    parser.add_argument("--best_K", default=10, type=int, help="first stage's best(histogram) number of poses to keep")
+    parser.add_argument("--histo_bin_size", default=2, type=int, help="histogram's bin size")
+    parser.add_argument("--itters", default=150, type=int, help="gradient-descend max itterations per pose")
     parser.add_argument("--lr", default=0.05, type=float, help="initial learning-rate")
     parser.add_argument("--sampl_mode", default='bilinear', help="way of sampling float coordinates on the query image [\'bilinear\' \'bicubic\']")
     parser.add_argument("--sampl_loss", default='L2', help="sampling loss type [\'L1\' \'L2\']")
@@ -405,14 +445,12 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
     if args.output_dir: mkdir(args.output_dir)
-    random.seed(args.seed)
     if args.torch_device: device = torch.device(args.torch_device)
+    random.seed(args.seed)
+    logger = setup_logger(name = "logger", save_dir = args.output_dir, filename = script_name + ".log")
 
-    if args.debug:
-        logger = setup_logger(name = "logger", save_dir = args.output_dir, filename = script_name + ".log")
-        print("\nSTART!\nArguments:{}".format(pprint.pformat(args.__dict__)))
-        logger.info("\nSTART!\nArguments:{}".format(pprint.pformat(args.__dict__)))
-    
+    print("\nSTART!\n\nArguments:{}".format(pprint.pformat(args.__dict__)))
+    logger.info("\nSTART!\n\nArguments:{}".format(pprint.pformat(args.__dict__)))
     t0 = time.time()
     main(args)
-    time_from(t0, "TOTAL", args.debug)
+    time_from(t0, "TOTAL")
