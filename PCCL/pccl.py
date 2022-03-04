@@ -70,8 +70,6 @@ def main(args):
     init_Projected = []
     for Ext in Extrinsics:
         projected = projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min)
-        if len(projected) < args.min_vertex_count:
-            continue
         init_Projected.append(projected)
     time_from(t3, "PROJECTIONS", args.debug)
 
@@ -81,12 +79,12 @@ def main(args):
     time_from(t4, "HISTOGRAMS", args.debug)
 
     # Sort initial_poses by histogram-loss and pick the k-best  
-    sorted_init_Projected = [x for _, x in sorted(zip(hist_loss, init_Projected))][0:args.best_K]
-    sorted_init_Poses = [x for _, x in sorted(zip(hist_loss, init_Poses))][0:args.best_K]
+    sorted_init_Projected = [x for _, x in sorted(zip(hist_loss, init_Projected), key=lambda x: x[0])][0:args.best_K]
+    sorted_init_Poses = [x for _, x in sorted(zip(hist_loss, init_Poses), key=lambda x: x[0])][0:args.best_K]
     
     if args.show_best_histo:
         sorted_indices = range(len(init_Projected))
-        sorted_indices = [x for _, x in sorted(zip(hist_loss, sorted_indices))][0:args.best_K]
+        sorted_indices = [x for _, x in sorted(zip(hist_loss, sorted_indices), key=lambda x: x[0])][0:args.best_K]
         sorted_hist_loss = sorted(hist_loss)
         for i, k, m, n in zip(sorted_indices, sorted_init_Projected, sorted_hist_loss, sorted_init_Poses):
             print(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
@@ -120,7 +118,8 @@ def main(args):
             Ext = calculate_Extrinsics(pose)
             projected = projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min)
             if len(projected) < args.min_vertex_count:
-                continue
+                loss = torch.tensor(float('inf'), device=device)
+                break # abandon pose if its optimization got you to a sparse view
             loss = sampling_loss(projected, query_img, query_img_aspect_ratio, args.sampl_mode, args.sampl_loss)
             loss.backward()
             opt.step()
@@ -143,6 +142,16 @@ def main(args):
             best_projected = projected
         time_from(t5, f"POSE OPT {i}", args.debug)
     
+    # If found no valid pose, terminate
+    f_base = os.path.join(args.output_dir, "best")
+    if torch.isinf(best_loss):
+        print("\nFound no valid poses!")
+        logger.info("\nFound no valid poses!")
+        with open(f_base + ".csv", 'w', newline='') as csvfile:
+            writer = csv.writer(csvfile)
+            writer.writerow([str(float('nan'))]) # nan is code for found no valid poses
+        return
+    
     # Print best
     print(f"\nBest pose: {best_pose.cpu().detach().numpy()}     Loss: {best_loss.item()}")
     logger.info(f"\nBest pose: {best_pose.cpu().detach().numpy()}     Loss: {best_loss.item()}")
@@ -152,7 +161,6 @@ def main(args):
         logger.info(f"Metric: {best_metric.item()}")
     
     t6 = time.time()
-    f_base = os.path.join(args.output_dir, "best")
     # Save best pose as image
     save_proj_img(query_img_height//4, query_img_width//4, best_projected, os.path.join(args.output_dir, f_base + ".png"))
     # Save best pose as csv
@@ -289,6 +297,9 @@ def histogram_loss_all(query_img, init_Projected):
     blue_hist_query = np.histogram(query_img[:,:,2], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
     hist_loss = []
     for k in init_Projected:
+        if len(k) < args.min_vertex_count:
+            hist_loss.append(np.float64('inf'))
+            continue
         red_proj = k[:,2].cpu().detach().numpy()
         green_proj = k[:,3].cpu().detach().numpy()
         blue_proj = k[:,4].cpu().detach().numpy()
