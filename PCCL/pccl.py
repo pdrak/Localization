@@ -73,12 +73,12 @@ def main(args):
         init_Projected.append(projected)
     time_from(t3, "PROJECTIONS", args.debug)
 
-    # Calculate Histogram-loss for all initial poses
+    # Calculate Histogram loss for all initial poses
     t4 = time.time()
     hist_loss = histogram_loss_all(query_img, init_Projected)
     time_from(t4, "HISTOGRAMS", args.debug)
 
-    # Sort initial_poses by histogram-loss and pick the k-best  
+    # Sort initial_poses by histogram loss and pick the k-best  
     sorted_init_Projected = [x for _, x in sorted(zip(hist_loss, init_Projected), key=lambda x: x[0])][0:args.best_K]
     sorted_init_Poses = [x for _, x in sorted(zip(hist_loss, init_Poses), key=lambda x: x[0])][0:args.best_K]
     
@@ -99,7 +99,6 @@ def main(args):
         t5 = time.time()
         pose = sorted_init_Poses[i]
         pose.requires_grad_()
-        
         opt = torch.optim.Adam([pose], lr=args.lr)
         
         if args.scheduler == 'no':
@@ -120,6 +119,7 @@ def main(args):
             if len(projected) < args.min_vertex_count:
                 loss = torch.tensor(float('inf'), device=device)
                 break # abandon pose if its optimization got you to a sparse view
+            
             loss = sampling_loss(projected, query_img, query_img_aspect_ratio, args.sampl_mode, args.sampl_loss)
             loss.backward()
             opt.step()
@@ -142,7 +142,7 @@ def main(args):
             best_projected = projected
         time_from(t5, f"POSE OPT {i}", args.debug)
     
-    # If found no valid pose, terminate
+    # If found no valid poses, terminate
     f_base = os.path.join(args.output_dir, "best")
     if torch.isinf(best_loss):
         print("\nFound no valid poses!")
