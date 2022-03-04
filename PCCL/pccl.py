@@ -28,11 +28,11 @@ def main(args):
     init_Poses = create_initial_poses()
     time_from(t1, "INITIAL POSES", args.debug)
 
-    #if args.debug:
-    #    vertex = np.array([tuple(i) for i in init_Poses],
-    #        dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
-    #    el = PlyElement.describe(vertex, 'vertex')
-    #    PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses.ply"))
+    if args.save_init_poses:
+        vertex = np.array([tuple(i) for i in init_Poses],
+            dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
+        el = PlyElement.describe(vertex, 'vertex')
+        PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses.ply"))
 
     # Calculate Extrinsics for all initial poses
     t2 = time.time()
@@ -83,14 +83,14 @@ def main(args):
     sorted_init_Projected = [x for _, x in sorted(zip(hist_loss, init_Projected))][0:args.best_K]
     sorted_init_Poses = [x for _, x in sorted(zip(hist_loss, init_Poses))][0:args.best_K]
     
-    #if args.debug:
-    #    sorted_indices = range(len(init_Projected))
-    #    sorted_indices = [x for _, x in sorted(zip(hist_loss, sorted_indices))][0:args.best_K]
-    #    sorted_hist_loss = sorted(hist_loss)
-    #    for i, k, m, n in zip(sorted_indices, sorted_init_Projected, sorted_hist_loss, sorted_init_Poses):
-    #        print(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
-    #        logger.info(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
-    #        show_proj_img(query_img_height//4, query_img_width//4, k)
+    if args.show_best_histo:
+        sorted_indices = range(len(init_Projected))
+        sorted_indices = [x for _, x in sorted(zip(hist_loss, sorted_indices))][0:args.best_K]
+        sorted_hist_loss = sorted(hist_loss)
+        for i, k, m, n in zip(sorted_indices, sorted_init_Projected, sorted_hist_loss, sorted_init_Poses):
+            print(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
+            logger.info(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
+            show_proj_img(query_img_height//4, query_img_width//4, k)
 
     # Optimization
     best_loss = torch.tensor(float('inf'), device=device)
@@ -126,15 +126,15 @@ def main(args):
             if args.scheduler != 'no':
                 sch.step(metrics=loss) if args.scheduler == 'rop' else sch.step()
 
-            #if args.debug:
-            #    if j % 10 != 0: continue
-            #    print(f"\nPose: {i}     Itteration: {j}     Loss: {loss.item()}     Pose: {pose.cpu().detach().numpy()}")
-            #    logger.info(f"\nPose: {i}     Itteration: {j}     Loss: {loss.item()}     Pose: {pose.cpu().detach().numpy()}")
-            #    if args.query_img_poses:
-            #        metric = calculate_metrics(pose)
-            #        print(f"Metric: {metric.item()}")
-            #        logger.info(f"Metric: {metric.item()}")
-            #    show_proj_img(query_img_height//4, query_img_width//4, projected, wait=1)
+            if args.show_optimization:
+                if j % 10 != 0: continue
+                print(f"\nPose: {i}     Itteration: {j}     Loss: {loss.item()}     Pose: {pose.cpu().detach().numpy()}")
+                logger.info(f"\nPose: {i}     Itteration: {j}     Loss: {loss.item()}     Pose: {pose.cpu().detach().numpy()}")
+                if args.query_img_poses:
+                    metric = calculate_metrics(pose)
+                    print(f"Metric: {metric.item()}")
+                    logger.info(f"Metric: {metric.item()}")
+                show_proj_img(query_img_height//4, query_img_width//4, projected, wait=1)
         
         if loss < best_loss:
             best_loss = loss
@@ -169,7 +169,6 @@ def main(args):
             writer.writerow([str(best_metric.item())])
     time_from(t6, f"FILE SAVES", args.debug)
     
-    pass
 
 def create_initial_poses():
     room_exr = cv2.imread(args.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args.max_valid_depth)
@@ -319,8 +318,10 @@ def sampling_loss(projected, query_img, query_img_aspect_ratio, sampl_mode='bili
         loss = torch.norm(projected[:, 2:] - query_img_vectorized.permute(3,1,0,2).squeeze(), p=2, dim=1).mean()
     else:
         raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
-    #if args.debug:
-    #    show_grid_img(query_img.shape[0]//4, query_img.shape[1]//4, query_img_vectorized.squeeze().t(), projected)
+    
+    if args.show_query_sampling:
+        show_grid_img(query_img.shape[0]//4, query_img.shape[1]//4, query_img_vectorized.squeeze().t(), projected)
+        
     return loss
 
 def calculate_metrics(current_pose):
@@ -414,6 +415,10 @@ if __name__ == "__main__":
     parser.add_argument("--output_dir", required=True, help="path where to save output files")
     parser.add_argument("--seed", default=161053, type=int, help="rng seed")
     
+    parser.add_argument("--save_init_poses", action="store_true", help="flag to save initial poses into a .ply")
+    parser.add_argument("--show_best_histo", action="store_true", help="flag to show the K best poses after histogram loss")
+    parser.add_argument("--show_optimization", action="store_true", help="flag to view the optimization as it progresses")
+    parser.add_argument("--show_query_sampling", action="store_true", help="flag to show the sampled query image for loss calculation")
     parser.add_argument("--torch_device", default="cuda", help="[\'cpu\' \'cuda\' \'cuda:0\' etc...]")
     parser.add_argument("--room_ply", required=True, help="path of input room colored pointcloud")
     parser.add_argument("--room_exr", required=True, help="path of input room depth .exr")
@@ -432,7 +437,7 @@ if __name__ == "__main__":
     parser.add_argument("--init_T", default=20, type=int, help="initial number of translations to test")
     parser.add_argument("--better_distribution", action="store_true",
         help="flag to sample from a distribution that mitigates the effect of outwards diminishing points density.")
-    parser.add_argument("--init_max_attempts", default=500, type=int, help="max attempts to find init_T-feasible translations")
+    parser.add_argument("--init_max_attempts", default=400, type=int, help="max attempts to find init_T-feasible translations")
     parser.add_argument("--init_views_per_T", default=8, type=int,
         help="how many views to take around the yaw-axis of each translation \n(one view every 360/init_views_per_T degrees)")
     parser.add_argument("--best_K", default=10, type=int, help="first stage's best(histogram) number of poses to keep")
