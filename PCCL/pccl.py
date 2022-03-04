@@ -70,7 +70,8 @@ def main(args):
     init_Projected = []
     for Ext in Extrinsics:
         projected = projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min)
-        if len(projected) == 0: continue
+        if len(projected) < args.min_vertex_count:
+            continue
         init_Projected.append(projected)
     time_from(t3, "PROJECTIONS", args.debug)
 
@@ -118,8 +119,8 @@ def main(args):
             opt.zero_grad()
             Ext = calculate_Extrinsics(pose)
             projected = projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min)
-            if len(projected) == 0: continue
-            
+            if len(projected) < args.min_vertex_count:
+                continue
             loss = sampling_loss(projected, query_img, query_img_aspect_ratio, args.sampl_mode, args.sampl_loss)
             loss.backward()
             opt.step()
@@ -435,6 +436,8 @@ if __name__ == "__main__":
     parser.add_argument("--min_roll_deg", default=0, type=float, help="lean left-right")
     parser.add_argument("--max_roll_deg", default=45.0, type=float, help="lean left-right")
     parser.add_argument("--init_T", default=20, type=int, help="initial number of translations to test")
+    parser.add_argument("--min_vertex_count", default=1, type=int,
+        help="minimum number of pointcloud's vertices visible from this pose to be considered a valid pose")
     parser.add_argument("--better_distribution", action="store_true",
         help="flag to sample from a distribution that mitigates the effect of outwards diminishing points density.")
     parser.add_argument("--init_max_attempts", default=400, type=int, help="max attempts to find init_T-feasible translations")
