@@ -79,12 +79,12 @@ def main(args):
     time_from(t4, "HISTOGRAMS", args.debug)
 
     # Sort initial_poses by histogram loss and pick the k-best  
-    sorted_init_Projected = [x for _, x in sorted(zip(hist_loss, init_Projected), key=lambda x: x[0])][0:args.best_K]
-    sorted_init_Poses = [x for _, x in sorted(zip(hist_loss, init_Poses), key=lambda x: x[0])][0:args.best_K]
+    sorted_init_Projected = [x for _,x in sorted(zip(hist_loss, init_Projected), key=lambda y: y[0])][0:args.best_K]
+    sorted_init_Poses = [x for _,x in sorted(zip(hist_loss, init_Poses), key=lambda y: y[0])][0:args.best_K]
     
     if args.show_best_histo:
         sorted_indices = range(len(init_Projected))
-        sorted_indices = [x for _, x in sorted(zip(hist_loss, sorted_indices), key=lambda x: x[0])][0:args.best_K]
+        sorted_indices = [x for _,x in sorted(zip(hist_loss, sorted_indices), key=lambda y: y[0])][0:args.best_K]
         sorted_hist_loss = sorted(hist_loss)
         for i, k, m, n in zip(sorted_indices, sorted_init_Projected, sorted_hist_loss, sorted_init_Poses):
             print(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
@@ -314,7 +314,7 @@ def histogram_loss_all(query_img, init_Projected):
         hist_loss.append(rgb_hist_loss)
     return hist_loss
 
-def sampling_loss(projected, query_img, query_img_aspect_ratio, sampl_mode='bilinear', sampl_loss='L1'):
+def sampling_loss(projected, query_img, query_img_aspect_ratio, sampl_mode='bilinear', sampl_loss='L2'):
     x_pixels = projected[:,0]
     y_pixels = projected[:,1] * query_img_aspect_ratio
     query_img_vectorized = torch.nn.functional.grid_sample(
