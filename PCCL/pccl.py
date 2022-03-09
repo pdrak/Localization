@@ -23,9 +23,17 @@ import torch
 import csv
 
 def main(args):
+    # Open room .ply
+    room_ply = PlyData.read(args.room_ply)["vertex"]
+    room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
+    room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
+    
     # Create initial random poses
     t1 = time.time()
-    init_Poses = create_initial_poses()
+    if args.room_exr:
+        init_Poses = initial_poses_from_exr()
+    else:
+        init_Poses = initial_poses_from_pc(room_xyz)
     time_from(t1, "INITIAL POSES", args.debug)
 
     if args.save_init_poses:
@@ -62,10 +70,7 @@ def main(args):
 
     # Project pointcloud to all poses
     t3 = time.time()
-    room_ply = PlyData.read(args.room_ply)["vertex"]
-    room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
     room_xyz = torch.tensor(room_xyz, dtype=torch.float32, device=device)
-    room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
     room_rgb = torch.tensor(room_rgb, dtype=torch.uint8, device=device)
     init_Projected = []
     for Ext in Extrinsics:
@@ -178,9 +183,9 @@ def main(args):
         if args.query_img_poses:
             writer.writerow([str(best_metric.item())])
     time_from(t6, f"FILE SAVES", args.debug)
-    
+    pass
 
-def create_initial_poses():
+def initial_poses_from_exr():
     room_exr = cv2.imread(args.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args.max_valid_depth)
     img_h = room_exr.shape[0]
     img_w = room_exr.shape[1]
@@ -232,6 +237,60 @@ def create_initial_poses():
         count_T += 1
 
     # Second, create rotations
+    init_P = []
+    for k in Ts:
+        yaw_offset_deg = random.uniform(0, 360)
+        for m in range(args.init_views_per_T):
+            yaw = (m * 360.0 / args.init_views_per_T + yaw_offset_deg) % 360
+            yaw *= np.pi / 180.0
+            pitch = random.uniform(args.min_pitch_deg, args.max_pitch_deg) * (random.getrandbits(1) * 2 - 1)
+            pitch *= np.pi / 180.0
+            roll = random.uniform(args.min_roll_deg, args.max_roll_deg) * (random.getrandbits(1) * 2 - 1)
+            roll *= np.pi / 180.0
+            init_P.append([k[0], k[1], k[2], yaw, pitch, roll])
+            
+    init_P = torch.tensor(init_P, dtype=torch.float32, device=device)
+    return init_P
+
+def initial_poses_from_pc(room_xyz):
+    # Calculate room's bounding-box
+    bbox_x_min = room_xyz[0].min()
+    bbox_x_max = room_xyz[0].max()
+    bbox_y_min = room_xyz[1].min()
+    bbox_y_max = room_xyz[1].max()
+    bbox_z_min = room_xyz[2].min()
+    bbox_z_max = room_xyz[2].max()
+    
+    # Create translations Ts
+    Ts = [np.zeros(3)]
+    count_attempts = 0
+    count_T = 1
+    while True:
+        count_attempts += 1
+        if count_attempts >= args.init_max_attempts or count_T >= args.init_T:
+            if args.debug:
+                print("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
+                logger.info("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
+            break
+        
+        vertex = (
+            random.uniform(bbox_x_min, bbox_x_max),
+            np.clip(random.uniform(args.y_trans_min_m, args.y_trans_max_m) * (random.getrandbits(1) * 2 - 1), a_min=bbox_y_min, a_max=bbox_y_max),
+            random.uniform(bbox_z_min, bbox_z_max),
+        )
+        T = np.asarray(vertex)
+
+        discard_pose = False
+        for k in Ts:
+            if np.linalg.norm(T - k) < args.min_distance_between_poses_m:
+                discard_pose = True
+                break
+        if discard_pose: continue
+
+        Ts.append(T)
+        count_T += 1
+
+    # Create rotations
     init_P = []
     for k in Ts:
         yaw_offset_deg = random.uniform(0, 360)
@@ -434,12 +493,15 @@ if __name__ == "__main__":
     parser.add_argument("--show_query_sampling", action="store_true", help="flag to show the sampled query image for loss calculation")
     parser.add_argument("--torch_device", default="cuda", help="[\'cpu\' \'cuda\' \'cuda:0\' etc...]")
     parser.add_argument("--room_ply", required=True, help="path of input room colored pointcloud")
-    parser.add_argument("--room_exr", required=True, help="path of input room depth .exr")
+    parser.add_argument("--room_exr",
+        help="path of input room's depth .exr. If it exists, it calculates the initial poses by sampling pixels on this image instead of \
+        picking random locations inside the room pointcloud's bounding-box")
     parser.add_argument("--query_img", required=True, help="path of query perspective rgb image")
     parser.add_argument("--query_img_poses", help="path to .csv file containing the poses of the query images")
     parser.add_argument("--fov", required=True, type=float, help="query image's field of view (deg)")
-    parser.add_argument("--max_valid_depth", default=20.0, type=float, help="max valid value of input depth image (m)")
-    parser.add_argument("--min_distance_from_ray_end_m", default=1.0, type=float, help="")
+    parser.add_argument("--max_valid_depth", default=10.0, type=float,
+        help="max valid value of input depth image (in meters, valid only for creating initial poses with --room_exr)")
+    parser.add_argument("--min_distance_from_ray_end_m", default=1.0, type=float, help="valid only for creating initial poses with --room_exr")
     parser.add_argument("--min_distance_between_poses_m", default=1.0, type=float, help="")
     parser.add_argument("--y_trans_min_m", default=0.0, type=float, help="translation on the vertical (up) axis")
     parser.add_argument("--y_trans_max_m", default=1.0, type=float, help="translation on the vertical (up) axis")
@@ -448,10 +510,11 @@ if __name__ == "__main__":
     parser.add_argument("--min_roll_deg", default=0, type=float, help="lean left-right")
     parser.add_argument("--max_roll_deg", default=45.0, type=float, help="lean left-right")
     parser.add_argument("--init_T", default=20, type=int, help="initial number of translations to test")
-    parser.add_argument("--min_vertex_count", default=1, type=int,
+    parser.add_argument("--min_vertex_count", default=500, type=int,
         help="minimum number of pointcloud's vertices visible from this pose to be considered a valid pose")
     parser.add_argument("--better_distribution", action="store_true",
-        help="flag to sample from a distribution that mitigates the effect of outwards diminishing points density.")
+        help="flag to sample from a distribution that mitigates the effect of outwards diminishing points density. \
+        (valid only for creating initial poses with --room_exr)")
     parser.add_argument("--init_max_attempts", default=400, type=int, help="max attempts to find init_T-feasible translations")
     parser.add_argument("--init_views_per_T", default=8, type=int,
         help="how many views to take around the yaw-axis of each translation \n(one view every 360/init_views_per_T degrees)")
