@@ -87,8 +87,9 @@ def main(args):
         sorted_indices = [x for _,x in sorted(zip(hist_loss, sorted_indices), key=lambda y: y[0])][0:args.best_K]
         sorted_hist_loss = sorted(hist_loss)
         for i, k, m, n in zip(sorted_indices, sorted_init_Projected, sorted_hist_loss, sorted_init_Poses):
-            print(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
-            logger.info(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
+            if args.query_img_poses:
+                print(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
+                logger.info(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
             show_proj_img(query_img_height//4, query_img_width//4, k)
 
     # Optimization
