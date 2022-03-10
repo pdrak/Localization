@@ -23,17 +23,30 @@ import torch
 import csv
 
 def main(args):
-    # Open room .ply
+    # Open room .ply and query image
+    t0 = time.time()
     room_ply = PlyData.read(args.room_ply)["vertex"]
     room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
+    query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    time_from(t0, "OPEN PLY AND QUERY IMAGE", args.debug)
+    
+    # Calculate room's bounding-box
+    room_bbox = {
+        "x_min": room_xyz[0].min(),
+        "x_max": room_xyz[0].max(),
+        "y_min": room_xyz[1].min(),
+        "y_max": room_xyz[1].max(),
+        "z_min": room_xyz[2].min(),
+        "z_max": room_xyz[2].max()
+    }
     
     # Create initial random poses
     t1 = time.time()
     if args.room_exr:
         init_Poses = initial_poses_from_exr()
     else:
-        init_Poses = initial_poses_from_pc(room_xyz)
+        init_Poses = initial_poses_from_pc(room_bbox)
     time_from(t1, "INITIAL POSES", args.debug)
 
     if args.save_init_poses:
@@ -49,8 +62,7 @@ def main(args):
         Extrinsics.append(calculate_Extrinsics(k))
     time_from(t2, "EXTRINSICS", args.debug)
 
-    # Parse the query image and calculate sensor_plane_z and sensor limits
-    query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    # Calculate sensor_plane_z and sensor limits
     query_img = torch.tensor(query_img, dtype=torch.uint8, device=device)
     query_img_width = query_img.shape[1]
     query_img_height = query_img.shape[0]
@@ -183,10 +195,11 @@ def main(args):
         if args.query_img_poses:
             writer.writerow([str(best_metric.item())])
     time_from(t6, f"FILE SAVES", args.debug)
-    pass
+    
+    ### END OF MAIN
 
 def initial_poses_from_exr():
-    room_exr = cv2.imread(args.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args.max_valid_depth)
+    room_exr = cv2.imread(args.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args.max_valid_depth_m)
     img_h = room_exr.shape[0]
     img_w = room_exr.shape[1]
     sgrid = grid.create_spherical_grid(img_w)
@@ -208,7 +221,7 @@ def initial_poses_from_exr():
         if args.y_trans_max_m == 0:
             img_v = img_h//2
         max_depth_at_img_uv = room_exr[img_v][img_u]
-        depth_upper = max(0, max_depth_at_img_uv - args.min_distance_from_ray_end_m)
+        depth_upper = max(0, max_depth_at_img_uv - args.min_distance_from_end_m)
         depth_lower = min(max_depth_at_img_uv, args.min_distance_between_poses_m)
         if depth_lower > depth_upper: continue
         if args.better_distribution:
@@ -252,15 +265,7 @@ def initial_poses_from_exr():
     init_P = torch.tensor(init_P, dtype=torch.float32, device=device)
     return init_P
 
-def initial_poses_from_pc(room_xyz):
-    # Calculate room's bounding-box
-    bbox_x_min = room_xyz[0].min()
-    bbox_x_max = room_xyz[0].max()
-    bbox_y_min = room_xyz[1].min()
-    bbox_y_max = room_xyz[1].max()
-    bbox_z_min = room_xyz[2].min()
-    bbox_z_max = room_xyz[2].max()
-    
+def initial_poses_from_pc(room_bbox):
     # Create translations Ts
     Ts = [np.zeros(3)]
     count_attempts = 0
@@ -274,9 +279,10 @@ def initial_poses_from_pc(room_xyz):
             break
         
         vertex = (
-            random.uniform(bbox_x_min, bbox_x_max),
-            np.clip(random.uniform(args.y_trans_min_m, args.y_trans_max_m) * (random.getrandbits(1) * 2 - 1), a_min=bbox_y_min, a_max=bbox_y_max),
-            random.uniform(bbox_z_min, bbox_z_max),
+            random.uniform(room_bbox['x_min'] + args.min_distance_from_end_m, room_bbox['x_max'] - args.min_distance_from_end_m),
+            np.clip(random.uniform(args.y_trans_min_m, args.y_trans_max_m) * (random.getrandbits(1) * 2 - 1),
+                    a_min=room_bbox['y_min'], a_max=room_bbox['y_max']),
+            random.uniform(room_bbox['z_min'] + args.min_distance_from_end_m, room_bbox['z_max'] - args.min_distance_from_end_m),
         )
         T = np.asarray(vertex)
 
@@ -499,9 +505,10 @@ if __name__ == "__main__":
     parser.add_argument("--query_img", required=True, help="path of query perspective rgb image")
     parser.add_argument("--query_img_poses", help="path to .csv file containing the poses of the query images")
     parser.add_argument("--fov", required=True, type=float, help="query image's field of view (deg)")
-    parser.add_argument("--max_valid_depth", default=10.0, type=float,
+    parser.add_argument("--max_valid_depth_m", default=10.0, type=float,
         help="max valid value of input depth image (in meters, valid only for creating initial poses with --room_exr)")
-    parser.add_argument("--min_distance_from_ray_end_m", default=1.0, type=float, help="valid only for creating initial poses with --room_exr")
+    parser.add_argument("--min_distance_from_end_m", default=1.0, type=float, help="min distance from ray's end or bounding-box \
+        (for the bounding-box case, restrictions only apply for the XZ-axes)")
     parser.add_argument("--min_distance_between_poses_m", default=1.0, type=float, help="")
     parser.add_argument("--y_trans_min_m", default=0.0, type=float, help="translation on the vertical (up) axis")
     parser.add_argument("--y_trans_max_m", default=1.0, type=float, help="translation on the vertical (up) axis")
@@ -534,6 +541,6 @@ if __name__ == "__main__":
 
     print("\nSTART!\n\nArguments:{}".format(pprint.pformat(args.__dict__)))
     logger.info("\nSTART!\n\nArguments:{}".format(pprint.pformat(args.__dict__)))
-    t0 = time.time()
+    tt = time.time()
     main(args)
-    time_from(t0, "TOTAL")
+    time_from(tt, "TOTAL")
