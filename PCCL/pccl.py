@@ -508,16 +508,16 @@ if __name__ == "__main__":
     parser.add_argument("--max_valid_depth_m", default=10.0, type=float,
         help="max valid value of input depth image (in meters, valid only for creating initial poses with --room_exr)")
     parser.add_argument("--min_distance_from_end_m", default=1.0, type=float, help="min distance from ray's end or bounding-box \
-        (for the bounding-box case, restrictions only apply for the XZ-axes)")
+        (for the bounding-box case, it means along the X (left-right) and Z (forward-backwards) axes)")
     parser.add_argument("--min_distance_between_poses_m", default=1.0, type=float, help="")
-    parser.add_argument("--y_trans_min_m", default=0.0, type=float, help="translation on the vertical (up) axis")
-    parser.add_argument("--y_trans_max_m", default=1.0, type=float, help="translation on the vertical (up) axis")
+    parser.add_argument("--y_trans_min_m", default=0.0, type=float, help="minimum translation along the Y (up-down) axis")
+    parser.add_argument("--y_trans_max_m", default=1.0, type=float, help="maximum translation along the Y (up-down) axis")
     parser.add_argument("--min_pitch_deg", default=0, type=float, help="look up-down")
-    parser.add_argument("--max_pitch_deg", default=45.0, type=float, help="look up-down")
+    parser.add_argument("--max_pitch_deg", default=10.0, type=float, help="look up-down")
     parser.add_argument("--min_roll_deg", default=0, type=float, help="lean left-right")
-    parser.add_argument("--max_roll_deg", default=45.0, type=float, help="lean left-right")
+    parser.add_argument("--max_roll_deg", default=10.0, type=float, help="lean left-right")
     parser.add_argument("--init_T", default=20, type=int, help="initial number of translations to test")
-    parser.add_argument("--min_vertex_count", default=500, type=int,
+    parser.add_argument("--min_vertex_count", default=400, type=int,
         help="minimum number of pointcloud's vertices visible from this pose to be considered a valid pose")
     parser.add_argument("--better_distribution", action="store_true",
         help="flag to sample from a distribution that mitigates the effect of outwards diminishing points density. \
