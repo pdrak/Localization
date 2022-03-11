@@ -500,8 +500,8 @@ if __name__ == "__main__":
     parser.add_argument("--torch_device", default="cuda", help="[\'cpu\' \'cuda\' \'cuda:0\' etc...]")
     parser.add_argument("--room_ply", required=True, help="path of input room colored pointcloud")
     parser.add_argument("--room_exr",
-        help="path of input room's depth .exr. If it exists, it calculates the initial poses by sampling pixels on this image instead of \
-        picking random locations inside the room pointcloud's bounding-box")
+        help="path of input room's depth .exr. If it exists, it calculates the initial poses by sampling pixels on this image \
+        instead of picking random locations inside the room pointcloud's bounding-box")
     parser.add_argument("--query_img", required=True, help="path of query perspective rgb image")
     parser.add_argument("--query_img_poses", help="path to .csv file containing the poses of the query images")
     parser.add_argument("--fov", required=True, type=float, help="query image's field of view (deg)")
@@ -529,8 +529,11 @@ if __name__ == "__main__":
     parser.add_argument("--histo_bin_size", default=2, type=int, help="histogram's bin size")
     parser.add_argument("--itters", default=150, type=int, help="gradient-descend max itterations per pose")
     parser.add_argument("--lr", default=0.05, type=float, help="initial learning-rate")
-    parser.add_argument("--sampl_mode", default='bilinear', help="way of sampling float coordinates on the query image [\'bilinear\' \'bicubic\']")
+    parser.add_argument("--sampl_mode", default='bilinear',
+        help="way of sampling float coordinates on the query image [\'bilinear\' \'bicubic\']")
     parser.add_argument("--sampl_loss", default='L2', help="sampling loss type [\'L1\' \'L2\']")
+    parser.add_argument("--constrained_optimization", action="store_true",
+        help="flag to enforce optimized pose to fall inside the room's bounding-box")
     parser.add_argument("--scheduler", default='cos', help="scheduler type [\'no\' \'rop\' \'step\' \'cos\']")
 
     args = parser.parse_args()

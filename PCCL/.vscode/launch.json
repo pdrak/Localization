@@ -55,6 +55,7 @@
                 "--lr", "0.05",
                 "--sampl_mode", "bilinear",
                 "--sampl_loss", "L2",
+                //"--constrained_optimization",
                 "--scheduler", "cos",
             ]
         },
@@ -99,6 +100,7 @@
                 "--lr", "0.05",
                 "--sampl_mode", "bilinear",
                 "--sampl_loss", "L2",
+                //"--constrained_optimization",
                 "--scheduler", "cos",
             ]
         },
