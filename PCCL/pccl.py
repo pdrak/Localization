@@ -140,7 +140,7 @@ def main(args):
             
             if args.constrained_optimization:
                 loss = sampling_loss_constrained(\
-                    pose, room_bbox, projected, query_img, query_img_aspect_ratio, args.sampl_mode, args.sampl_loss)
+                    pose, room_bbox, projected, query_img, query_img_aspect_ratio, args.sampl_mode, args.sampl_loss, args.penalty_factor)
             else:
                 loss = sampling_loss(projected, query_img, query_img_aspect_ratio, args.sampl_mode, args.sampl_loss)
             loss.backward()
@@ -406,8 +406,54 @@ def sampling_loss(projected, query_img, query_img_aspect_ratio, sampl_mode='bili
         
     return loss
 
-def sampling_loss_constrained(pose, room_bbox, projected, query_img, query_img_aspect_ratio, sampl_mode, sampl_loss):
-    return 0
+def sampling_loss_constrained(
+    pose, room_bbox, projected, query_img, query_img_aspect_ratio, sampl_mode='bilinear', sampl_loss='L2', penalty_factor=1000):
+    x_pixels = projected[:,0]
+    y_pixels = projected[:,1] * query_img_aspect_ratio
+    query_img_vectorized = torch.nn.functional.grid_sample(
+        input = query_img.permute(2,0,1).unsqueeze(0).float(),
+        grid = torch.vstack((x_pixels, y_pixels)).permute(1,0).unsqueeze(0).unsqueeze(0),
+        padding_mode = 'border',
+        mode = sampl_mode,
+        align_corners = False
+    )
+    if sampl_loss == 'L1':
+        loss = torch.norm(projected[:, 2:] - query_img_vectorized.permute(3,1,0,2).squeeze(), p=1, dim=1).mean()
+    elif sampl_loss == 'L2':
+        loss = torch.norm(projected[:, 2:] - query_img_vectorized.permute(3,1,0,2).squeeze(), p=2, dim=1).mean()
+    else:
+        raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
+    
+    # penalize out of "soft" bounding-box (bbox - min_distance_from_end_m) and extreme rotations
+    loss += penalty_factor * torch.nn.functional.relu(
+        pose[0] - room_bbox['x_max'] + args.min_distance_from_end_m)
+    loss += penalty_factor * torch.nn.functional.relu(
+        room_bbox['x_min'] + args.min_distance_from_end_m - pose[0])
+    
+    loss += penalty_factor * torch.nn.functional.relu(
+        pose[2] - room_bbox['z_max'] + args.min_distance_from_end_m)
+    loss += penalty_factor * torch.nn.functional.relu(
+        room_bbox['z_min'] + args.min_distance_from_end_m - pose[2])
+    
+    loss += penalty_factor * torch.nn.functional.relu(
+        pose[1] - min(room_bbox['y_max'], args.y_trans_max_m))
+    loss += penalty_factor * torch.nn.functional.relu(
+        max(room_bbox['y_min'], -args.y_trans_max_m) - pose[1])
+    
+    loss += penalty_factor * torch.nn.functional.relu(
+        pose[4] - args.max_pitch_deg * np.pi / 180.0)
+    loss += penalty_factor * torch.nn.functional.relu(
+        -args.max_pitch_deg * np.pi / 180.0 - pose[4])
+    
+    loss += penalty_factor * torch.nn.functional.relu(
+        pose[5] - args.max_roll_deg * np.pi / 180.0)
+    loss += penalty_factor * torch.nn.functional.relu(
+        -args.max_roll_deg * np.pi / 180.0 - pose[5])
+    
+    if args.show_query_sampling:
+        show_grid_img(query_img.shape[0]//4, query_img.shape[1]//4, query_img_vectorized.squeeze().t(), projected)
+        
+    return loss
 
 def calculate_metrics(current_pose):
     with open(args.query_img_poses, "r") as poses_csv:
@@ -535,12 +581,14 @@ if __name__ == "__main__":
     parser.add_argument("--best_K", default=10, type=int, help="first stage's best(histogram) number of poses to keep")
     parser.add_argument("--histo_bin_size", default=2, type=int, help="histogram's bin size")
     parser.add_argument("--itters", default=150, type=int, help="gradient-descend max itterations per pose")
-    parser.add_argument("--lr", default=0.05, type=float, help="initial learning-rate")
+    parser.add_argument("--lr", default=0.06, type=float, help="initial learning-rate")
     parser.add_argument("--sampl_mode", default='bilinear',
         help="way of sampling float coordinates on the query image [\'bilinear\' \'bicubic\']")
     parser.add_argument("--sampl_loss", default='L2', help="sampling loss type [\'L1\' \'L2\']")
     parser.add_argument("--constrained_optimization", action="store_true",
         help="flag to enforce optimized pose to fall inside the room's bounding-box")
+    parser.add_argument("--penalty_factor", default=100000, type=float,
+        help="loss penalty factor for bounding-box and rotation constraints. Applies only for --constrained_optimization")
     parser.add_argument("--scheduler", default='cos', help="scheduler type [\'no\' \'rop\' \'step\' \'cos\']")
 
     args = parser.parse_args()
