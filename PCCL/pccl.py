@@ -138,7 +138,11 @@ def main(args):
                 loss = torch.tensor(float('inf'), device=device)
                 break # abandon pose if its optimization got you to a sparse view
             
-            loss = sampling_loss(projected, query_img, query_img_aspect_ratio, args.sampl_mode, args.sampl_loss)
+            if args.constrained_optimization:
+                loss = sampling_loss_constrained(\
+                    pose, room_bbox, projected, query_img, query_img_aspect_ratio, args.sampl_mode, args.sampl_loss)
+            else:
+                loss = sampling_loss(projected, query_img, query_img_aspect_ratio, args.sampl_mode, args.sampl_loss)
             loss.backward()
             opt.step()
             if args.scheduler != 'no':
@@ -402,10 +406,13 @@ def sampling_loss(projected, query_img, query_img_aspect_ratio, sampl_mode='bili
         
     return loss
 
+def sampling_loss_constrained(pose, room_bbox, projected, query_img, query_img_aspect_ratio, sampl_mode, sampl_loss):
+    return 0
+
 def calculate_metrics(current_pose):
     with open(args.query_img_poses, "r") as poses_csv:
         lines = poses_csv.readlines()
-    query_pose_index = int(args.query_img.split("\\")[-1].split("_")[0])
+    query_pose_index = int(args.query_img.replace("/","\\").split("\\")[-1].split("_")[0])
     line = lines[query_pose_index + 1].split(",")
     query_pose = [float(line[1]), float(line[2]), float(line[3]), float(line[4][:-1]), 0, 0]
     query_pose = torch.tensor(query_pose, device=device)
