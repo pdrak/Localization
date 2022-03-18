@@ -82,7 +82,7 @@ public class MainActivity extends AppCompatActivity {
                 // doStuff
                 Intent intentMain = new Intent(MainActivity.this ,
                         CameraActivity.class);
-                Log.d("Layout "," Switch ");
+                intentMain.putExtra(Intent.EXTRA_TEXT, loService.getText().toString());
                 startActivityForResult(intentMain, SECOND_ACTIVITY_REQUEST_CODE);
 
             }
@@ -111,15 +111,16 @@ public class MainActivity extends AppCompatActivity {
     public void writeJSON() throws JSONException {
         String[] filenameString = filepath.split("/");
         int idx = filenameString.length - 1;
-        //isURLString = imageServer.getText().toString();
-        isURLString = "195.251.117.103:5000";
+        isURLString = loService.getText().toString();
+        //isURLString = "195.251.117.103:5000";
+
         source.put("projectId", "BZsQU9BLBbC3SmdagFIV");
         source.put("sceneId", "ehqzFq5j7did6oNlyQyt");
-        inputs.put("color","http://" + isURLString + "/" + "panorama.jpg");
-        outputs.put("pcloud", "http://" + isURLString + "/save/u2215point_cloud.ply" );
-        outputs.put("mesh", "http://" + isURLString + "/save/mesh.obj");
-        outputs.put("depth", "http:/" + isURLString + "/save/depth.png");
-        outputs.put("depth_exr", "http://" + isURLString + "/save/depth_map_exr.exr");
+        inputs.put("color","http://" + isURLString + ":5000/" + "panorama.jpg");
+        outputs.put("pcloud", "http://" + isURLString + ":5000/save/u2215point_cloud.ply" );
+        outputs.put("mesh", "http://" + isURLString + ":5000/save/mesh.obj");
+        outputs.put("depth", "http:/" + isURLString + ":5000/save/depth.png");
+        outputs.put("depth_exr", "http://" + isURLString + ":5000/save/depth_map_exr.exr");
         json.put("Source",source);
         json.put("inputs",inputs);
         json.put("outputs",outputs);
@@ -161,7 +162,7 @@ public class MainActivity extends AppCompatActivity {
 
             try {
                 showToast("Running Depth Estimation Service");
-                URL url = new URL("http://195.251.117.103:8080/predictions/unet");
+                URL url = new URL("http://" + deService.getText().toString() + ":8080/predictions/unet");
                 urlConnection = (HttpURLConnection) url.openConnection();
 
                 urlConnection.setRequestMethod("POST");
@@ -221,7 +222,7 @@ public class MainActivity extends AppCompatActivity {
             String[] q = filepath.split("/");
             int idx = q.length - 1;
 
-            URL url = new URL("http://195.251.117.103:5500/panorama");
+            URL url = new URL("http://" + loService.getText().toString() + ":5500/panorama");
 
             connection = (HttpURLConnection) url.openConnection();
 
@@ -319,6 +320,7 @@ public class MainActivity extends AppCompatActivity {
 
                 // get String data from Intent
                 String returnString = returnIntent.getStringExtra(Intent.EXTRA_TEXT);
+                Log.d("Debugg", returnString);
 
                 try {
                     JSONObject jsonObj = new JSONObject(returnString);

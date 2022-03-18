@@ -342,7 +342,9 @@ public class CameraActivity extends AppCompatActivity {
 
             String filefield = "image";
 
-            URL url = new URL("http://195.251.117.103:5500/query");
+            Intent intent = getIntent();
+            String loserviceURL = intent.getStringExtra(Intent.EXTRA_TEXT);
+            URL url = new URL("http://" + loserviceURL + ":5500/query");
 
             connection = (HttpURLConnection) url.openConnection();
 
@@ -398,7 +400,7 @@ public class CameraActivity extends AppCompatActivity {
                 Log.d("Debugg", "Response" + response.toString());
                 JSONObject jObject = new JSONObject(response.toString());
                 Log.d("Debugg", "Response " + jObject.getString("Delta-x"));
-                Intent intent = new Intent(getBaseContext(), MainActivity.class);
+                //Intent intentss = new Intent(getBaseContext(), MainActivity.class);
                 intent.putExtra(intent.EXTRA_TEXT, jObject.toString());
                 setResult(RESULT_OK, intent);
                 finish();
