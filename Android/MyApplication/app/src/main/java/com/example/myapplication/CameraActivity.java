@@ -17,6 +17,8 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.ImageFormat;
 import android.graphics.Matrix;
 import android.graphics.Point;
@@ -49,7 +51,9 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.DataOutputStream;
@@ -304,9 +308,9 @@ public class CameraActivity extends AppCompatActivity {
 
         @Override
         public void onImageAvailable(ImageReader reader) {
-            mBackgroundHandler.post(new ImageSaver(reader.acquireNextImage(), file));
-//            AsyncK asyncK = new AsyncK();
-//            asyncK.execute(reader.acquireNextImage());
+            //mBackgroundHandler.post(new ImageSaver(reader.acquireNextImage(), file));
+            AsyncK asyncK = new AsyncK();
+            asyncK.execute(reader.acquireNextImage());
         }
     };
 
@@ -318,7 +322,6 @@ public class CameraActivity extends AppCompatActivity {
 
             try {
                 sendPerspective(image[0]);
-                localize(image[0]);
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -326,12 +329,9 @@ public class CameraActivity extends AppCompatActivity {
             return null;
         }
 
-        public void localize(Image img){
-
-        }
 
         public void sendPerspective(Image image) throws Exception{
-            showToast("Sending Perspective");
+            showToast("Sending query");
             HttpURLConnection connection = null;
             DataOutputStream outputStream = null;
             InputStream inputStream = null;
@@ -340,11 +340,9 @@ public class CameraActivity extends AppCompatActivity {
             String boundary =  "*****"+Long.toString(System.currentTimeMillis())+"*****";
             String lineEnd = "\r\n";
 
-            int maxBufferSize = 4*4000*3000;
-
             String filefield = "image";
 
-            URL url = new URL("http://195.251.117.246:5500/");
+            URL url = new URL("http://195.251.117.103:5500/query");
 
             connection = (HttpURLConnection) url.openConnection();
 
@@ -360,16 +358,17 @@ public class CameraActivity extends AppCompatActivity {
 //            connection.setRequestProperty("Authorization", "<insert your own Authorization e.g. Basic YWNjX>");
 
             outputStream = new DataOutputStream(connection.getOutputStream());
+
             outputStream.writeBytes(twoHyphens + boundary + lineEnd);
-            outputStream.writeBytes("Content-Disposition: form-data; name=\"" + filefield + "\"; filename=\"" + currentTime.toString() +"\"" + lineEnd);
+            outputStream.writeBytes("Content-Disposition: form-data; name=\"" + filefield + "\"; filename=\"" + "query.jpg" +"\"" + lineEnd);
             outputStream.writeBytes("Content-Type: image/jpeg" + lineEnd);
             outputStream.writeBytes("Content-Transfer-Encoding: binary" + lineEnd);
             outputStream.writeBytes(lineEnd);
 
-
             ByteBuffer buffer = image.getPlanes()[0].getBuffer();
             byte[] bytes = new byte[buffer.remaining()];
             buffer.get(bytes);
+
             outputStream.write(bytes);
 
             outputStream.writeBytes(lineEnd);
@@ -378,6 +377,8 @@ public class CameraActivity extends AppCompatActivity {
             inputStream = connection.getInputStream();
 
             int status = connection.getResponseCode();
+            String s = String.valueOf(status);
+
             if (status == HttpURLConnection.HTTP_OK) {
                 BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()));
                 StringBuffer response = new StringBuffer();
@@ -393,8 +394,17 @@ public class CameraActivity extends AppCompatActivity {
                 outputStream.flush();
                 outputStream.close();
 
+                showToast("" + s);
                 Log.d("Debugg", "Response" + response.toString());
-                showToast("Received R & T");
+                JSONObject jObject = new JSONObject(response.toString());
+                Log.d("Debugg", "Response " + jObject.getString("Delta-x"));
+                Intent intent = new Intent(getBaseContext(), MainActivity.class);
+                intent.putExtra(intent.EXTRA_TEXT, jObject.toString());
+                setResult(RESULT_OK, intent);
+                finish();
+            }else{
+                showToast("Sending image Failed");
+
             }
         }
 

@@ -1,5 +1,6 @@
 package com.example.myapplication;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -7,16 +8,17 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.AsyncTask;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.ParcelFileDescriptor;
 import android.provider.MediaStore;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.constraintlayout.core.motion.utils.Utils;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -40,6 +42,7 @@ import java.net.URL;
 
 public class MainActivity extends AppCompatActivity {
 
+    private static final int SECOND_ACTIVITY_REQUEST_CODE = 1;
     Button buttonSendJSON,buttonOpenCamera;
     EditText deService,loService,imageServer;
     String deURL,isURLString,filepath;
@@ -49,6 +52,7 @@ public class MainActivity extends AppCompatActivity {
     JSONObject source = new JSONObject();
     JSONObject inputs = new JSONObject();
     JSONObject outputs = new JSONObject();
+    int flat_panorama = 0;
 
 
 
@@ -56,8 +60,6 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.buttons_layout);
-
-
 
         requestFileIntent = new Intent(Intent.ACTION_PICK);
         requestFileIntent.setType("image/jpg");
@@ -67,12 +69,9 @@ public class MainActivity extends AppCompatActivity {
 
         deService = (EditText)findViewById(R.id.deService);
         loService = (EditText)findViewById(R.id.loService);
-        imageServer = (EditText)findViewById(R.id.isURL);
 
         buttonSendJSON.setOnClickListener(handler);
         buttonOpenCamera.setOnClickListener(handler);
-
-
     }
 
     View.OnClickListener handler = new View.OnClickListener(){
@@ -84,7 +83,7 @@ public class MainActivity extends AppCompatActivity {
                 Intent intentMain = new Intent(MainActivity.this ,
                         CameraActivity.class);
                 Log.d("Layout "," Switch ");
-                MainActivity.this.startActivity(intentMain);
+                startActivityForResult(intentMain, SECOND_ACTIVITY_REQUEST_CODE);
 
             }
 
@@ -113,10 +112,10 @@ public class MainActivity extends AppCompatActivity {
         String[] filenameString = filepath.split("/");
         int idx = filenameString.length - 1;
         //isURLString = imageServer.getText().toString();
-        isURLString = "195.251.117.246:5000";
+        isURLString = "195.251.117.103:5000";
         source.put("projectId", "BZsQU9BLBbC3SmdagFIV");
         source.put("sceneId", "ehqzFq5j7did6oNlyQyt");
-        inputs.put("color","http://" + isURLString + "/" + filenameString[idx]);
+        inputs.put("color","http://" + isURLString + "/" + "panorama.jpg");
         outputs.put("pcloud", "http://" + isURLString + "/save/u2215point_cloud.ply" );
         outputs.put("mesh", "http://" + isURLString + "/save/mesh.obj");
         outputs.put("depth", "http:/" + isURLString + "/save/depth.png");
@@ -143,10 +142,18 @@ public class MainActivity extends AppCompatActivity {
                 e.printStackTrace();
 
             }
+            try {
+                Thread.currentThread();
+                Thread.sleep(5000);
+            } catch (InterruptedException e) {
+                e.printStackTrace();
+            }
             sendJson();
 
             return null;
         }
+
+
 
         public void sendJson(){
             HttpURLConnection urlConnection = null;
@@ -154,7 +161,7 @@ public class MainActivity extends AppCompatActivity {
 
             try {
                 showToast("Running Depth Estimation Service");
-                URL url = new URL("http://195.251.117.246:8080/predictions/unet");
+                URL url = new URL("http://195.251.117.103:8080/predictions/unet");
                 urlConnection = (HttpURLConnection) url.openConnection();
 
                 urlConnection.setRequestMethod("POST");
@@ -214,7 +221,7 @@ public class MainActivity extends AppCompatActivity {
             String[] q = filepath.split("/");
             int idx = q.length - 1;
 
-            URL url = new URL("http://195.251.117.246:5500/");
+            URL url = new URL("http://195.251.117.103:5500/panorama");
 
             connection = (HttpURLConnection) url.openConnection();
 
@@ -230,24 +237,25 @@ public class MainActivity extends AppCompatActivity {
 //            connection.setRequestProperty("Authorization", "<insert your own Authorization e.g. Basic YWNjX>");
 
             outputStream = new DataOutputStream(connection.getOutputStream());
+
             outputStream.writeBytes(twoHyphens + boundary + lineEnd);
             outputStream.writeBytes("Content-Disposition: form-data; name=\"" + filefield + "\"; filename=\"" + q[idx] +"\"" + lineEnd);
             outputStream.writeBytes("Content-Type: image/jpeg" + lineEnd);
             outputStream.writeBytes("Content-Transfer-Encoding: binary" + lineEnd);
             outputStream.writeBytes(lineEnd);
 
-            FileInputStream fileInputStream = new FileInputStream(inputPFD.getFileDescriptor());
+            FileInputStream fileoutputStream = new FileInputStream(inputPFD.getFileDescriptor());
 
-            bytesAvailable = fileInputStream.available();
+            bytesAvailable = fileoutputStream.available();
             bufferSize = Math.min(bytesAvailable, maxBufferSize);
             buffer = new byte[bufferSize];
 
-            bytesRead = fileInputStream.read(buffer, 0, bufferSize);
+            bytesRead = fileoutputStream.read(buffer, 0, bufferSize);
             while(bytesRead > 0) {
                 outputStream.write(buffer, 0, bufferSize);
-                bytesAvailable = fileInputStream.available();
+                bytesAvailable = fileoutputStream.available();
                 bufferSize = Math.min(bytesAvailable, maxBufferSize);
-                bytesRead = fileInputStream.read(buffer, 0, bufferSize);
+                bytesRead = fileoutputStream.read(buffer, 0, bufferSize);
             }
 
             outputStream.writeBytes(lineEnd);
@@ -256,6 +264,8 @@ public class MainActivity extends AppCompatActivity {
             inputStream = connection.getInputStream();
 
             int status = connection.getResponseCode();
+            String s = String.valueOf(status);
+
             if (status == HttpURLConnection.HTTP_OK) {
                 BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()));
                 StringBuffer response = new StringBuffer();
@@ -268,12 +278,16 @@ public class MainActivity extends AppCompatActivity {
 
                 inputStream.close();
                 connection.disconnect();
-                fileInputStream.close();
+                fileoutputStream.close();
                 outputStream.flush();
                 outputStream.close();
 
-                showToast("Is Sent");
+                showToast("" + s);
                 Log.d("Debugg", "Response" + response.toString());
+                flat_panorama = 1;
+            }else{
+                showToast("Sending image Failed");
+
             }
         }
 
@@ -296,42 +310,69 @@ public class MainActivity extends AppCompatActivity {
         startActivityForResult(requestFileIntent, 0);
     }
 
+    @SuppressLint("SetTextI18n")
     @Override
     public void onActivityResult(int requestCode, int resultCode,
                                  Intent returnIntent) {
-        // If the selection didn't work
-        super.onActivityResult(requestCode, resultCode, returnIntent);
-        if (resultCode != RESULT_OK) {
-            // Exit without doing anything else
-            return;
-        } else {
-            // Get the file's content URI from the incoming Intent
-            Uri returnUri = returnIntent.getData();
-            /*
-             * Try to open the file for "read" access using the
-             * returned URI. If the file isn't found, write to the
-             * error log and return.
-             */
-            filepath = getRealPathFromURI(this,returnUri);
+        if (requestCode == SECOND_ACTIVITY_REQUEST_CODE) {
+            if (resultCode == RESULT_OK) {
+
+                // get String data from Intent
+                String returnString = returnIntent.getStringExtra(Intent.EXTRA_TEXT);
+
+                try {
+                    JSONObject jsonObj = new JSONObject(returnString);
+                    TextView all = (TextView) findViewById(R.id.textView7);
+                    Log.d("Debugg", returnString);
+
+                    all.setText("Deltax = "+jsonObj.getString("Delta-x")
+                            + "\nDeltay = "+jsonObj.getString("Delta-y")
+                            + "\nDeltaz = "+jsonObj.getString("Delta-z")
+                            + "\nyaw = "+jsonObj.getString("yaw")
+                            + "\npitch = "+jsonObj.getString("pitch")
+                            + "\nroll = "+jsonObj.getString("roll"));
+                } catch (JSONException e) {
+                    e.printStackTrace();
+                }
 
 
-            Log.d("File", filepath + "");
-            try {
-                /*
-                 * Get the content resolver instance for this context, and use it
-                 * to get a ParcelFileDescriptor for the file.
-                 */
-                inputPFD = getContentResolver().openFileDescriptor(returnUri, "r");
-            } catch (FileNotFoundException e) {
-                e.printStackTrace();
-                Log.e("MainActivity", "File not found.");
-                return;
+
             }
-            // Get a regular file descriptor for the file
-            FileDescriptor fd = inputPFD.getFileDescriptor();
+        } else {
+            // If the selection didn't work
+            super.onActivityResult(requestCode, resultCode, returnIntent);
+            if (resultCode != RESULT_OK) {
+                // Exit without doing anything else
+                return;
+            } else {
+                // Get the file's content URI from the incoming Intent
+                Uri returnUri = returnIntent.getData();
+                /*
+                 * Try to open the file for "read" access using the
+                 * returned URI. If the file isn't found, write to the
+                 * error log and return.
+                 */
+                filepath = getRealPathFromURI(this, returnUri);
 
-            AsyncT asyncT = new AsyncT();
-            asyncT.execute();
+
+                Log.d("File", filepath + "");
+                try {
+                    /*
+                     * Get the content resolver instance for this context, and use it
+                     * to get a ParcelFileDescriptor for the file.
+                     */
+                    inputPFD = getContentResolver().openFileDescriptor(returnUri, "r");
+                } catch (FileNotFoundException e) {
+                    e.printStackTrace();
+                    Log.e("MainActivity", "File not found.");
+                    return;
+                }
+                // Get a regular file descriptor for the file
+                FileDescriptor fd = inputPFD.getFileDescriptor();
+
+                AsyncT asyncT = new AsyncT();
+                asyncT.execute();
+            }
         }
     }
 
