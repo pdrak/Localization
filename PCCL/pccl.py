@@ -593,7 +593,7 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
     if args.output_dir: mkdir(args.output_dir)
-    if args.torch_device: device = torch.device(args.torch_device)
+    device = torch.device("cpu") if not torch.cuda.is_available() else torch.device(args.torch_device)
     random.seed(args.seed)
     logger = setup_logger(name = "logger", save_dir = args.output_dir, filename = script_name + ".log")
 
