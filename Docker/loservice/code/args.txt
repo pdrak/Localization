@@ -28,7 +28,7 @@
 --best_K 10
 --histo_bin_size 4
 --itters 150
---lr 0.06
+--lr 0.05
 --sampl_mode bilinear
 --sampl_loss L2
 --constrained_optimization

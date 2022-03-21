@@ -476,6 +476,7 @@ def show_proj_img(img_h, img_w, filtered_proj, wait=0):
         img[y_pixel][x_pixel][0] = k[2]
         img[y_pixel][x_pixel][1] = k[3]
         img[y_pixel][x_pixel][2] = k[4]
+    img = cv2.dilate(img, np.ones((5,5), np.uint8))
     cv2.imshow("show_proj_img(...)", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
     cv2.waitKey(wait)
 
@@ -498,6 +499,7 @@ def show_grid_img(img_h, img_w, query_grid, projected, wait=0):
         img[y_pixel][x_pixel][1] = k[1]
         img[y_pixel][x_pixel][2] = k[2]
         count +=1
+    img = cv2.dilate(img, np.ones((5,5), np.uint8))
     cv2.imshow("show_grid_img(...)", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
     cv2.waitKey(wait)
 
@@ -512,6 +514,7 @@ def save_proj_img(img_h, img_w, filtered_proj, path):
         img[y_pixel][x_pixel][0] = k[2]
         img[y_pixel][x_pixel][1] = k[3]
         img[y_pixel][x_pixel][2] = k[4]
+    img = cv2.dilate(img, np.ones((5,5), np.uint8))
     cv2.imwrite(path, cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
 
 def time_from(start_time, description, debug=True):
