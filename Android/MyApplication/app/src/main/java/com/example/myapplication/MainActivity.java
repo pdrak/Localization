@@ -2,12 +2,18 @@ package com.example.myapplication;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.AsyncTask;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.ParcelFileDescriptor;
 import android.provider.MediaStore;
@@ -15,10 +21,17 @@ import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+
+import com.android.volley.RequestQueue;
+import com.android.volley.Response;
+import com.android.volley.VolleyError;
+import com.android.volley.toolbox.ImageRequest;
+import com.android.volley.toolbox.Volley;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -30,14 +43,18 @@ import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 
 
 public class MainActivity extends AppCompatActivity {
@@ -145,7 +162,7 @@ public class MainActivity extends AppCompatActivity {
             }
             try {
                 Thread.currentThread();
-                Thread.sleep(5000);
+                Thread.sleep(8000);
             } catch (InterruptedException e) {
                 e.printStackTrace();
             }
@@ -311,6 +328,71 @@ public class MainActivity extends AppCompatActivity {
         startActivityForResult(requestFileIntent, 0);
     }
 
+    Void get_img(){
+        String githubEndpoint = "http://" + loService.getText().toString() + ":5500/best";
+        Log.d("Debugg", githubEndpoint);
+        RequestQueue requestQueue;
+        ImageButton imageButton;
+        imageButton = (ImageButton) findViewById(R.id.imageButton);
+        ImageRequest request = new ImageRequest(githubEndpoint,
+                new Response.Listener<Bitmap>() {
+                    @Override
+                    public void onResponse(Bitmap bitmap) {
+                        imageButton.setImageBitmap(bitmap);
+                        boolean saved;
+                        OutputStream fos;
+
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            ContentResolver resolver = MainActivity.this.getContentResolver();
+                            ContentValues contentValues = new ContentValues();
+                            contentValues.put(MediaStore.MediaColumns.DISPLAY_NAME, "best");
+                            contentValues.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
+                            contentValues.put(MediaStore.MediaColumns.RELATIVE_PATH, "DCIM/");
+                            Uri imageUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues);
+                            try {
+                                fos = resolver.openOutputStream(imageUri);
+                                saved = bitmap.compress(Bitmap.CompressFormat.PNG, 100, fos);
+                                fos.flush();
+                                fos.close();
+                            } catch (FileNotFoundException e) {
+                                e.printStackTrace();
+                            } catch (IOException e) {
+                                e.printStackTrace();
+                            }
+                        } else {
+                            String imagesDir = Environment.getExternalStoragePublicDirectory(
+                                    Environment.DIRECTORY_DCIM).toString() + File.separator;
+
+                            File file = new File(imagesDir);
+
+                            if (!file.exists()) {
+                                file.mkdir();
+                            }
+
+                            File image = new File(imagesDir, "best" + ".png");
+                            try {
+                                fos = new FileOutputStream(image);
+                            } catch (FileNotFoundException e) {
+                                e.printStackTrace();
+                            }
+
+                        }
+                    }
+                }, 0, 0, null,
+                new Response.ErrorListener() {
+                    public void onErrorResponse(VolleyError error) {
+                        //mImageView.setImageResource(R.drawable.image_load_error);
+                    }
+                });
+        // Access the RequestQueue through your singleton class.
+        requestQueue = Volley.newRequestQueue(MainActivity.this);
+        requestQueue.add(request);
+
+
+
+        return null;
+    }
+
     @SuppressLint("SetTextI18n")
     @Override
     public void onActivityResult(int requestCode, int resultCode,
@@ -336,6 +418,8 @@ public class MainActivity extends AppCompatActivity {
                 } catch (JSONException e) {
                     e.printStackTrace();
                 }
+
+                get_img();
 
 
 

@@ -56,27 +56,26 @@
 
     <TextView
         android:id="@+id/textView7"
-        android:layout_width="210dp"
+        android:layout_width="156dp"
         android:layout_height="231dp"
         android:text="TextView"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintRight_toLeftOf="@+id/imageButton"
         app:layout_constraintEnd_toStartOf="@+id/imageButton"
         app:layout_constraintHorizontal_bias="0.5"
+        app:layout_constraintRight_toLeftOf="@+id/imageButton"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/button_open_camera" />
 
     <ImageButton
         android:id="@+id/imageButton"
-        android:layout_width="103dp"
-        android:layout_height="93dp"
+        android:layout_width="196dp"
+        android:layout_height="100dp"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintHorizontal_bias="0.5"
         app:layout_constraintStart_toEndOf="@+id/textView7"
-        tools:layout_editor_absoluteY="627dp"
-        tools:srcCompat="@tools:sample/backgrounds/scenic"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/button_open_camera"/>
+        app:layout_constraintTop_toBottomOf="@+id/button_open_camera"
+        tools:srcCompat="@tools:sample/backgrounds/scenic" />
 
 
 </androidx.constraintlayout.widget.ConstraintLayout>
