@@ -309,8 +309,10 @@ public class CameraActivity extends AppCompatActivity {
         @Override
         public void onImageAvailable(ImageReader reader) {
             //mBackgroundHandler.post(new ImageSaver(reader.acquireNextImage(), file));
+            buttonTakePicture.setEnabled(false);
             AsyncK asyncK = new AsyncK();
             asyncK.execute(reader.acquireNextImage());
+            
         }
     };
 
@@ -382,6 +384,7 @@ public class CameraActivity extends AppCompatActivity {
             String s = String.valueOf(status);
 
             if (status == HttpURLConnection.HTTP_OK) {
+
                 BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()));
                 StringBuffer response = new StringBuffer();
                 String inputLine;
