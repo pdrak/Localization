@@ -1,4 +1,4 @@
-package com.example.myapplication;
+package com.example.localizationatlantis;
 
 import static android.hardware.camera2.CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES;
 import static android.hardware.camera2.CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS;
@@ -17,8 +17,6 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.ImageFormat;
 import android.graphics.Matrix;
 import android.graphics.Point;
@@ -43,22 +41,17 @@ import android.os.HandlerThread;
 import android.util.Log;
 import android.util.Size;
 import android.util.SparseIntArray;
-import android.view.LayoutInflater;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.Toast;
 
-import org.json.JSONArray;
-import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.DataOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -71,7 +64,6 @@ import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.Date;
 import java.util.List;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -236,13 +228,13 @@ public class CameraActivity extends AppCompatActivity {
                     continue;
                 }
 
-                Log.d("Camera map", "" + map.toString());
+                Log.d("Debugg", "" + map.toString());
 
                 // For still image captures, we use the largest available size.
                 Size largest = Collections.max(
                         Arrays.asList(map.getOutputSizes(ImageFormat.JPEG)),
                         new CompareSizesByArea());
-                mImageReader = ImageReader.newInstance(largest.getWidth(), largest.getHeight(),
+                mImageReader = ImageReader.newInstance(1920, 1080,
                         ImageFormat.JPEG, /*maxImages*/2);
                 mImageReader.setOnImageAvailableListener(
                         mOnImageAvailableListener, mBackgroundHandler);
@@ -346,7 +338,7 @@ public class CameraActivity extends AppCompatActivity {
 
             Intent intent = getIntent();
             String loserviceURL = intent.getStringExtra(Intent.EXTRA_TEXT);
-            URL url = new URL("http://" + loserviceURL + ":5500/query");
+            URL url = new URL("http://" + loserviceURL + "/query");
 
             connection = (HttpURLConnection) url.openConnection();
 

@@ -1,11 +1,10 @@
-package com.example.myapplication;
+package com.example.localizationatlantis;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
-import android.content.ContextWrapper;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Bitmap;
@@ -14,7 +13,6 @@ import android.os.AsyncTask;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
-import android.os.Handler;
 import android.os.ParcelFileDescriptor;
 import android.provider.MediaStore;
 import android.util.Log;
@@ -51,18 +49,15 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.net.HttpURLConnection;
-import java.net.MalformedURLException;
 import java.net.URL;
-import java.text.SimpleDateFormat;
-import java.util.Date;
 
 
 public class MainActivity extends AppCompatActivity {
 
     private static final int SECOND_ACTIVITY_REQUEST_CODE = 1;
     Button buttonSendJSON,buttonOpenCamera;
-    EditText deService,loService,imageServer;
-    String deURL,isURLString,filepath;
+    EditText deService,loService,imageServer,loPort,isPort,dePort;
+    String deURL,isURLString,filepath,loPortString,isPortString;
     private Intent requestFileIntent;
     private ParcelFileDescriptor inputPFD;
     JSONObject json = new JSONObject();
@@ -87,6 +82,11 @@ public class MainActivity extends AppCompatActivity {
         deService = (EditText)findViewById(R.id.deService);
         loService = (EditText)findViewById(R.id.loService);
 
+
+        loPort = (EditText)findViewById(R.id.portLO);
+        isPort = (EditText)findViewById(R.id.portImage);
+        dePort = (EditText)findViewById(R.id.portDE);
+
         buttonSendJSON.setOnClickListener(handler);
         buttonOpenCamera.setOnClickListener(handler);
     }
@@ -99,7 +99,7 @@ public class MainActivity extends AppCompatActivity {
                 // doStuff
                 Intent intentMain = new Intent(MainActivity.this ,
                         CameraActivity.class);
-                intentMain.putExtra(Intent.EXTRA_TEXT, loService.getText().toString());
+                intentMain.putExtra(Intent.EXTRA_TEXT, loService.getText().toString() + ":" + loPort.getText().toString());
                 startActivityForResult(intentMain, SECOND_ACTIVITY_REQUEST_CODE);
 
             }
@@ -129,20 +129,23 @@ public class MainActivity extends AppCompatActivity {
         String[] filenameString = filepath.split("/");
         int idx = filenameString.length - 1;
         isURLString = loService.getText().toString();
+        isPortString = isPort.getText().toString();
         //isURLString = "195.251.117.103:5000";
 
         source.put("projectId", "BZsQU9BLBbC3SmdagFIV");
         source.put("sceneId", "ehqzFq5j7did6oNlyQyt");
-        inputs.put("color","http://" + isURLString + ":5000/" + "panorama.jpg");
-        outputs.put("pcloud", "http://" + isURLString + ":5000/save/u2215point_cloud.ply" );
-        outputs.put("mesh", "http://" + isURLString + ":5000/save/mesh.obj");
-        outputs.put("depth", "http:/" + isURLString + ":5000/save/depth.png");
-        outputs.put("depth_exr", "http://" + isURLString + ":5000/save/depth_map_exr.exr");
+        inputs.put("color","http://" + isURLString + ":" + isPortString + "/panorama.jpg");
+        outputs.put("pcloud", "http://" + isURLString + ":" + isPortString + "/save/u2215point_cloud.ply" );
+        outputs.put("mesh", "http://" + isURLString + ":" + isPortString + "/save/mesh.obj");
+        outputs.put("depth", "http:/" + isURLString + ":" + isPortString + "/save/depth.png");
+        outputs.put("depth_exr", "http://" + isURLString + ":" + isPortString + "/save/depth_map_exr.exr");
         json.put("Source",source);
         json.put("inputs",inputs);
         json.put("outputs",outputs);
         Log.d("Debugg", "" + json.toString());
     }
+
+
 
     class AsyncT extends AsyncTask<String, Void , String> {
         @Override
@@ -160,12 +163,7 @@ public class MainActivity extends AppCompatActivity {
                 e.printStackTrace();
 
             }
-            try {
-                Thread.currentThread();
-                Thread.sleep(8000);
-            } catch (InterruptedException e) {
-                e.printStackTrace();
-            }
+
             sendJson();
 
             return null;
@@ -179,7 +177,7 @@ public class MainActivity extends AppCompatActivity {
 
             try {
                 showToast("Running Depth Estimation Service");
-                URL url = new URL("http://" + deService.getText().toString() + ":8080/predictions/unet");
+                URL url = new URL("http://" + deService.getText().toString() + ":" + dePort.getText().toString() + "/predictions/unet");
                 urlConnection = (HttpURLConnection) url.openConnection();
 
                 urlConnection.setRequestMethod("POST");
@@ -239,7 +237,7 @@ public class MainActivity extends AppCompatActivity {
             String[] q = filepath.split("/");
             int idx = q.length - 1;
 
-            URL url = new URL("http://" + loService.getText().toString() + ":5500/panorama");
+            URL url = new URL("http://" + loService.getText().toString() + ":" + loPort.getText().toString() + "/panorama");
 
             connection = (HttpURLConnection) url.openConnection();
 
@@ -302,7 +300,6 @@ public class MainActivity extends AppCompatActivity {
 
                 showToast("" + s);
                 Log.d("Debugg", "Response" + response.toString());
-                flat_panorama = 1;
             }else{
                 showToast("Sending image Failed");
 

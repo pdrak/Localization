@@ -4,21 +4,20 @@ from configargparse import ArgumentParser
 from fastapi import FastAPI, File, Header, Request, UploadFile
 import uvicorn
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
 
 app = FastAPI()
 
-@app.get("/")
+@app.get("/best")
 def nothing():
-    return {"message": "nothing"}
+    return FileResponse("best.png")
 
 @app.post("/panorama")
 async def create_panorama(request: Request, image: UploadFile=File(...)):
     #imageserver = ".\\panorama_server.py"
     #cmd = ("C:\\venv\\Servers\\Scripts\\activate.bat && cd C:\\Users\\dim.pattas\\Python_code\\Visual_Studio_Code\\fastapi &&\
     #    python " + imageserver + " C:\\Users\\dim.pattas\\Python_code\\Visual_Studio_Code\\fastapi\\panorama.jpg")
-    cmd = ("python panorama_server.py panorama.jpg")
-    process = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=None, shell=True)
+    
     with open("panorama.jpg", 'wb') as out_file:
         content = await image.read()  # async read
         out_file.write(content)  # async write
@@ -49,6 +48,9 @@ async def create_panorama(request: Request, image: UploadFile=File(...)):
 
 
 if __name__ == "__main__":
+    cmd = ("python panorama_server.py panorama.jpg")
+    process = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=None, shell=True)
+
     uvicorn.run(
     "orchestrator:app",
     host="0.0.0.0",

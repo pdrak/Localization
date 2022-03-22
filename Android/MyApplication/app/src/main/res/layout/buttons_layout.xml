@@ -13,9 +13,19 @@
         android:text="Open camera"
         app:layout_constraintBottom_toTopOf="@+id/textView7"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.5"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/button_send_JSON" />
+
+    <EditText
+        android:id="@+id/portImage"
+        android:layout_width="140dp"
+        android:layout_height="43dp"
+        android:hint="IS Port"
+        app:layout_constraintBottom_toTopOf="@+id/button_send_JSON"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.5"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/portLO" />
 
     <Button
         android:id="@+id/button_send_JSON"
@@ -26,39 +36,63 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintHorizontal_bias="0.5"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/loService" />
+        app:layout_constraintTop_toBottomOf="@+id/portImage" />
 
     <EditText
         android:id="@+id/deService"
-        android:layout_width="243dp"
-
-        android:layout_height="50dp"
+        android:layout_width="140dp"
+        android:layout_height="43dp"
         android:hint="DEservice URL"
         android:inputType="text"
         app:layout_constraintBottom_toTopOf="@+id/loService"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toStartOf="@+id/portDE"
         app:layout_constraintHorizontal_bias="0.5"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
     <EditText
-        android:id="@+id/loService"
-        android:layout_width="243dp"
+        android:id="@+id/portDE"
+        android:layout_width="140dp"
+        android:layout_height="43dp"
+        android:hint="DEservice Port"
+        android:inputType="text"
+        app:layout_constraintBottom_toTopOf="@+id/portLO"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.5"
+        app:layout_constraintStart_toEndOf="@+id/deService"
+        app:layout_constraintTop_toTopOf="parent" />
 
-        android:layout_height="50dp"
+    <EditText
+        android:id="@+id/loService"
+        android:layout_width="140dp"
+        android:layout_height="43dp"
         android:hint="LOservice URL"
         android:inputType="text"
-        app:layout_constraintBottom_toTopOf="@+id/button_send_JSON"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toTopOf="@+id/portImage"
+        app:layout_constraintEnd_toStartOf="@+id/portLO"
         app:layout_constraintHorizontal_bias="0.5"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/deService" />
+
+    <EditText
+        android:id="@+id/portLO"
+        android:layout_width="140dp"
+        android:layout_height="43dp"
+        android:hint="LOservice Port"
+        android:inputType="text"
+        app:layout_constraintBottom_toTopOf="@+id/portImage"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.5"
+        app:layout_constraintStart_toEndOf="@+id/loService"
+        app:layout_constraintTop_toBottomOf="@+id/portDE" />
 
     <TextView
         android:id="@+id/textView7"
         android:layout_width="156dp"
         android:layout_height="231dp"
-        android:text="TextView"
+        android:freezesText="true"
+        android:hint=" Delta-x = Nan \n\n Delta-y = Nan \n\n Delta-z = Nan
+        \n\n yaw = Nan \n\n pitch = Nan \n\n roll = Nan"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toStartOf="@+id/imageButton"
         app:layout_constraintHorizontal_bias="0.5"
@@ -68,8 +102,8 @@
 
     <ImageButton
         android:id="@+id/imageButton"
-        android:layout_width="196dp"
-        android:layout_height="100dp"
+        android:layout_width="160dp"
+        android:layout_height="90dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintHorizontal_bias="0.5"
