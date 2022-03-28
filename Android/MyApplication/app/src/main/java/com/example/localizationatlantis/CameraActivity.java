@@ -36,6 +36,7 @@ import android.media.Image;
 import android.media.ImageReader;
 import android.os.AsyncTask;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.util.Log;
@@ -49,9 +50,12 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -315,6 +319,7 @@ public class CameraActivity extends AppCompatActivity {
 
 
             try {
+                sendArgs();
                 sendPerspective(image[0]);
             } catch (Exception e) {
                 e.printStackTrace();
@@ -323,6 +328,96 @@ public class CameraActivity extends AppCompatActivity {
             return null;
         }
 
+        public void sendArgs(){
+            showToast("Sending query");
+            HttpURLConnection connection = null;
+            DataOutputStream outputStream = null;
+            InputStream inputStream = null;
+
+            String twoHyphens = "--";
+            String boundary =  "*****"+Long.toString(System.currentTimeMillis())+"*****";
+            String lineEnd = "\r\n";
+
+            String filefield = "in_file";
+
+            Intent intent = getIntent();
+            String loserviceURL = intent.getStringExtra(Intent.EXTRA_TEXT);
+
+            try {
+                URL url = new URL("http://" + loserviceURL + "/args");
+
+                connection = (HttpURLConnection) url.openConnection();
+
+                connection.setDoInput(true);
+                connection.setDoOutput(true);
+                connection.setUseCaches(false);
+                connection.setDoInput(true);
+
+                connection.setRequestMethod("POST");
+                connection.setRequestProperty("Connection", "Keep-Alive");
+//            connection.setRequestProperty("User-Agent", "Android Multipart HTTP Client 1.0");
+                connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+//            connection.setRequestProperty("Authorization", "<insert your own Authorization e.g. Basic YWNjX>");
+
+                outputStream = new DataOutputStream(connection.getOutputStream());
+
+                outputStream.writeBytes(twoHyphens + boundary + lineEnd);
+                outputStream.writeBytes("Content-Disposition: form-data; name=\"" + filefield + "\"; filename=\"" + "args.txt" + "\"" + lineEnd);
+                outputStream.writeBytes("Content-Type: in_file/txt" + lineEnd);
+                outputStream.writeBytes("Content-Transfer-Encoding: binary" + lineEnd);
+                outputStream.writeBytes(lineEnd);
+
+
+                File file = new File(Environment.getExternalStorageDirectory().toString() + "/pccl/" + "args.txt");
+                Log.d("Debugg", "path is" + Environment.getExternalStorageDirectory().toString() + "/pccl/" + "args.txt" );
+
+                byte[] tempBuf = new byte[1000000];
+                int byteRead;
+                ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+                BufferedInputStream bufferedInputStream = new BufferedInputStream(new FileInputStream(file));
+                while ((byteRead = bufferedInputStream.read(tempBuf)) != -1) {
+                    byteArrayOutputStream.write(tempBuf, 0, byteRead);
+                }
+                bufferedInputStream.close();
+
+                Log.d("Debugg", "reading" + byteArrayOutputStream.toByteArray());
+
+                outputStream.write(byteArrayOutputStream.toByteArray());
+
+                outputStream.writeBytes(lineEnd);
+                outputStream.writeBytes(twoHyphens + boundary + twoHyphens + lineEnd);
+
+                inputStream = connection.getInputStream();
+
+                int status = connection.getResponseCode();
+                String s = String.valueOf(status);
+
+
+            if (status == HttpURLConnection.HTTP_OK) {
+
+                BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()));
+                StringBuffer response = new StringBuffer();
+                String inputLine;
+
+
+                while ((inputLine = in.readLine()) != null) {
+                    response.append(inputLine);
+                }
+
+                inputStream.close();
+                connection.disconnect();
+                outputStream.flush();
+                outputStream.close();
+
+
+            }else{
+                showToast("Sending image Failed");
+
+            }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
 
         public void sendPerspective(Image image) throws Exception{
             showToast("Sending query");

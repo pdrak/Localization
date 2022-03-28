@@ -1,5 +1,6 @@
 package com.example.localizationatlantis;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ContentResolver;
@@ -24,6 +25,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
 
 import com.android.volley.RequestQueue;
 import com.android.volley.Response;
@@ -89,6 +91,13 @@ public class MainActivity extends AppCompatActivity {
 
         buttonSendJSON.setOnClickListener(handler);
         buttonOpenCamera.setOnClickListener(handler);
+
+        ActivityCompat.requestPermissions( this,
+                new String[]{
+                        Manifest.permission.READ_EXTERNAL_STORAGE,
+                        Manifest.permission.MANAGE_EXTERNAL_STORAGE
+                }, 1
+        );
     }
 
     View.OnClickListener handler = new View.OnClickListener(){
