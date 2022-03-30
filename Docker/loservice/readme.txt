@@ -29,6 +29,12 @@ with header "Content-Type: application/json".
 Note that the json must be exactly like the example apart from the <loservice_host_machine_ip>.
 Returns status 200 on success.
 
+****Send arguments to service (optional):
+POST an args.txt file
+to http://<loservice_host_machine_ip>:5500/args
+with key "in_file".
+Returns status 200 on success.
+
 ****Send Send the query image:
 POST a jpg/png file
 to http://<loservice_host_machine_ip>:5500/query
