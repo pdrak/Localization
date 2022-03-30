@@ -58,15 +58,14 @@ public class MainActivity extends AppCompatActivity {
 
     private static final int SECOND_ACTIVITY_REQUEST_CODE = 1;
     Button buttonSendJSON,buttonOpenCamera;
-    EditText deService,loService,imageServer,loPort,isPort,dePort;
-    String deURL,isURLString,filepath,loPortString,isPortString;
+    EditText deService,loService,loPort,isPort,dePort;
+    String isURLString,filepath,isPortString;
     private Intent requestFileIntent;
     private ParcelFileDescriptor inputPFD;
     JSONObject json = new JSONObject();
     JSONObject source = new JSONObject();
     JSONObject inputs = new JSONObject();
     JSONObject outputs = new JSONObject();
-    int flat_panorama = 0;
 
 
 
@@ -75,16 +74,18 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.buttons_layout);
 
+        //This Intent is used to request an image file from another program
         requestFileIntent = new Intent(Intent.ACTION_PICK);
         requestFileIntent.setType("image/jpg");
 
         buttonSendJSON = (Button)findViewById(R.id.button_send_JSON);
         buttonOpenCamera = (Button)findViewById(R.id.button_open_camera);
 
+        //The 2 services are separate, and might be in 2 different IPs
         deService = (EditText)findViewById(R.id.deService);
         loService = (EditText)findViewById(R.id.loService);
 
-
+        //the loservice runs an imageserver(isPort) that the deservice communicates with
         loPort = (EditText)findViewById(R.id.portLO);
         isPort = (EditText)findViewById(R.id.portImage);
         dePort = (EditText)findViewById(R.id.portDE);
@@ -92,6 +93,7 @@ public class MainActivity extends AppCompatActivity {
         buttonSendJSON.setOnClickListener(handler);
         buttonOpenCamera.setOnClickListener(handler);
 
+        //I found this is necessary in order to read files such as args.txt from Internal_storage
         ActivityCompat.requestPermissions( this,
                 new String[]{
                         Manifest.permission.READ_EXTERNAL_STORAGE,
@@ -104,129 +106,115 @@ public class MainActivity extends AppCompatActivity {
 
         public void onClick(View v) {
 
+            //When this button is pressed, another app will appear in order to select the 360 panorama that user wishes to create a 3D point cloud from
+            if(v==buttonSendJSON){
+                showToast("Select 360 image");
+                requestFile();
+            }
+
+            //When this button is pressed go to CameraActivity, which opens the camera in order to capture a perspective image
+            //Along with the intent some value such as loservice IP and port are passed in order to be used by the CameraActivity
             if(v==buttonOpenCamera){
-                // doStuff
                 Intent intentMain = new Intent(MainActivity.this ,
                         CameraActivity.class);
                 intentMain.putExtra(Intent.EXTRA_TEXT, loService.getText().toString() + ":" + loPort.getText().toString());
                 startActivityForResult(intentMain, SECOND_ACTIVITY_REQUEST_CODE);
-
-            }
-
-            if(v==buttonSendJSON){
-                showToast("Select 360 image");
-                requestFile();
-
             }
         }
     };
 
-    private void showToast(final String text) {
-        final Activity activity = this;
-        if (activity != null) {
-            activity.runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    Toast.makeText(activity, text, Toast.LENGTH_SHORT).show();
+    //This function simply requests an image file from another app, when completed onActivityResult is being called.
+    protected void requestFile() {
+        startActivityForResult(requestFileIntent, 0);
+    }
+
+    //onActivityResult is being called on 2 occasions,1) where returning with image file from another app
+    // and 2) when returning from CameraActivity with json response that holds the camera's pose
+    @SuppressLint("SetTextI18n")
+    @Override
+    public void onActivityResult(int requestCode, int resultCode,
+                                 Intent returnIntent) {
+        //This if is for when returning from CameraActivity
+        if (requestCode == SECOND_ACTIVITY_REQUEST_CODE) {
+            if (resultCode == RESULT_OK) {
+
+                // get String data from Intent, This hold the json response
+                String returnString = returnIntent.getStringExtra(Intent.EXTRA_TEXT);
+
+                try {
+                    JSONObject jsonObj = new JSONObject(returnString);
+                    TextView all = (TextView) findViewById(R.id.textView7);
+
+                    all.setText("Deltax = "+jsonObj.getString("Delta-x")
+                            + "\nDeltay = "+jsonObj.getString("Delta-y")
+                            + "\nDeltaz = "+jsonObj.getString("Delta-z")
+                            + "\nyaw = "+jsonObj.getString("yaw")
+                            + "\npitch = "+jsonObj.getString("pitch")
+                            + "\nroll = "+jsonObj.getString("roll"));
+                } catch (JSONException e) {
+                    e.printStackTrace();
                 }
-            });
+                get_img();
+            }
+        //Else is called when returning with the 360 panorama image
+        } else {
+            // If the selection didn't work
+            super.onActivityResult(requestCode, resultCode, returnIntent);
+            if (resultCode != RESULT_OK) {
+                // Exit without doing anything else
+                return;
+            } else {
+                // Get the file's content URI from the incoming Intent
+                Uri returnUri = returnIntent.getData();
+                /*
+                 * Try to open the file for "read" access using the
+                 * returned URI. If the file isn't found, write to the
+                 * error log and return.
+                 */
+                filepath = getRealPathFromURI(this, returnUri);
+
+                try {
+                    /*
+                     * Get the content resolver instance for this context, and use it
+                     * to get a ParcelFileDescriptor for the file.
+                     */
+                    inputPFD = getContentResolver().openFileDescriptor(returnUri, "r");
+                } catch (FileNotFoundException e) {
+                    e.printStackTrace();
+                    Log.e("MainActivity", "File not found.");
+                    return;
+                }
+                // If everything went well then call async to send http requests to server
+
+                AsyncT asyncT = new AsyncT();
+                asyncT.execute();
+            }
         }
     }
 
-
-    public void writeJSON() throws JSONException {
-        String[] filenameString = filepath.split("/");
-        int idx = filenameString.length - 1;
-        isURLString = loService.getText().toString();
-        isPortString = isPort.getText().toString();
-        //isURLString = "195.251.117.103:5000";
-
-        source.put("projectId", "BZsQU9BLBbC3SmdagFIV");
-        source.put("sceneId", "ehqzFq5j7did6oNlyQyt");
-        inputs.put("color","http://" + isURLString + ":" + isPortString + "/panorama.jpg");
-        outputs.put("pcloud", "http://" + isURLString + ":" + isPortString + "/save/u2215point_cloud.ply" );
-        outputs.put("mesh", "http://" + isURLString + ":" + isPortString + "/save/mesh.obj");
-        outputs.put("depth", "http:/" + isURLString + ":" + isPortString + "/save/depth.png");
-        outputs.put("depth_exr", "http://" + isURLString + ":" + isPortString + "/save/depth_map_exr.exr");
-        json.put("Source",source);
-        json.put("inputs",inputs);
-        json.put("outputs",outputs);
-        Log.d("Debugg", "" + json.toString());
-    }
-
-
-
+    // 1) firstly postImage() is send to the loservice in order to save the image locally
+    // 2) writeJSON() writes a json based on the IPs and Ports given
+    // This Json is necessary in order to start the deservice
+    // 3) sendJson() sends a post request with the json in order to start the deservice
+    // The 360 panorama is first send to loservice, because deservice is going to request it from the loservice
     class AsyncT extends AsyncTask<String, Void , String> {
         @Override
         protected String doInBackground(String... params) {
 
-
             try{
                 postImage();
-            } catch(Exception e){
-
-            }
-            try {
                 writeJSON();
             } catch (JSONException e) {
                 e.printStackTrace();
-
+            } catch (Exception e) {
+                e.printStackTrace();
             }
-
             sendJson();
-
             return null;
         }
 
-
-
-        public void sendJson(){
-            HttpURLConnection urlConnection = null;
-            String data = "";
-
-            try {
-                showToast("Running Depth Estimation Service");
-                URL url = new URL("http://" + deService.getText().toString() + ":" + dePort.getText().toString() + "/predictions/unet");
-                urlConnection = (HttpURLConnection) url.openConnection();
-
-                urlConnection.setRequestMethod("POST");
-                urlConnection.setRequestProperty("Content-Type", "application/json");
-                urlConnection.setDoOutput(true);
-                //urlConnection.setFixedLengthStreamingMode(10000);
-
-                Writer writer = new BufferedWriter(new OutputStreamWriter(urlConnection.getOutputStream()));
-                writer.write(json.toString());
-                writer.close();
-
-                InputStream in;
-                int status = urlConnection.getResponseCode();
-
-                if (status != HttpURLConnection.HTTP_OK)  {
-                    in = urlConnection.getErrorStream();
-                }
-                else  {
-                    in = urlConnection.getInputStream();
-                }
-                InputStreamReader inputStreamReader = new InputStreamReader(in);
-
-                int inputStreamData = inputStreamReader.read();
-                while (inputStreamData != -1) {
-                    char current = (char) inputStreamData;
-                    inputStreamData = inputStreamReader.read();
-                    data += current;
-                }
-                Log.d("Debugg", "Response" + data);
-                showToast("Point Cloud has been created");
-
-            } catch (IOException e) {
-                e.printStackTrace();
-            } finally {
-                if (urlConnection != null) {
-                    urlConnection.disconnect();
-                }
-            }
-        }
-
+        //inputPFD holds the 360 panorama
+        //Sends a post request to the loservice in order to save the 360 locally
         public void postImage() throws Exception{
             showToast("Sending 360");
             HttpURLConnection connection = null;
@@ -241,7 +229,7 @@ public class MainActivity extends AppCompatActivity {
             byte[] buffer;
             int maxBufferSize = 4*4000*3000;
 
-            String filefield = "image";
+            String fileField = "image";
 
             String[] q = filepath.split("/");
             int idx = q.length - 1;
@@ -264,11 +252,13 @@ public class MainActivity extends AppCompatActivity {
             outputStream = new DataOutputStream(connection.getOutputStream());
 
             outputStream.writeBytes(twoHyphens + boundary + lineEnd);
-            outputStream.writeBytes("Content-Disposition: form-data; name=\"" + filefield + "\"; filename=\"" + q[idx] +"\"" + lineEnd);
+            outputStream.writeBytes("Content-Disposition: form-data; name=\"" + fileField + "\"; filename=\"" + q[idx] +"\"" + lineEnd);
             outputStream.writeBytes("Content-Type: image/jpeg" + lineEnd);
             outputStream.writeBytes("Content-Transfer-Encoding: binary" + lineEnd);
             outputStream.writeBytes(lineEnd);
 
+
+            //Here the 360 panorama is being written out to outputStream
             FileInputStream fileoutputStream = new FileInputStream(inputPFD.getFileDescriptor());
 
             bytesAvailable = fileoutputStream.available();
@@ -291,11 +281,11 @@ public class MainActivity extends AppCompatActivity {
             int status = connection.getResponseCode();
             String s = String.valueOf(status);
 
+            //Here we are reading the response
             if (status == HttpURLConnection.HTTP_OK) {
                 BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()));
                 StringBuffer response = new StringBuffer();
                 String inputLine;
-
 
                 while ((inputLine = in.readLine()) != null) {
                     response.append(inputLine);
@@ -308,35 +298,85 @@ public class MainActivity extends AppCompatActivity {
                 outputStream.close();
 
                 showToast("" + s);
-                Log.d("Debugg", "Response" + response.toString());
             }else{
                 showToast("Sending image Failed");
-
             }
         }
 
+        public void writeJSON() throws JSONException {
+            isURLString = loService.getText().toString();
+            isPortString = isPort.getText().toString();
 
+            source.put("projectId", "BZsQU9BLBbC3SmdagFIV");
+            source.put("sceneId", "ehqzFq5j7did6oNlyQyt");
+            inputs.put("color","http://" + isURLString + ":" + isPortString + "/panorama.jpg");
+            outputs.put("pcloud", "http://" + isURLString + ":" + isPortString + "/save/u2215point_cloud.ply" );
+            outputs.put("mesh", "http://" + isURLString + ":" + isPortString + "/save/mesh.obj");
+            outputs.put("depth", "http:/" + isURLString + ":" + isPortString + "/save/depth.png");
+            outputs.put("depth_exr", "http://" + isURLString + ":" + isPortString + "/save/depth_map_exr.exr");
+            json.put("Source",source);
+            json.put("inputs",inputs);
+            json.put("outputs",outputs);
+            //Log.d("Debugg", "" + json.toString());
+        }
+
+        public void sendJson(){
+            HttpURLConnection urlConnection = null;
+            String data = "";
+            try {
+                showToast("Running Depth Estimation Service");
+                URL url = new URL("http://" + deService.getText().toString() + ":" + dePort.getText().toString() + "/predictions/unet");
+                urlConnection = (HttpURLConnection) url.openConnection();
+
+                urlConnection.setRequestMethod("POST");
+                urlConnection.setRequestProperty("Content-Type", "application/json");
+                urlConnection.setDoOutput(true);
+
+                Writer writer = new BufferedWriter(new OutputStreamWriter(urlConnection.getOutputStream()));
+                writer.write(json.toString());
+                writer.close();
+
+                InputStream in;
+                int status = urlConnection.getResponseCode();
+
+                if (status != HttpURLConnection.HTTP_OK)  {
+                    in = urlConnection.getErrorStream();
+                    showToast("Point Cloud has been created");
+                }
+                else  {
+                    in = urlConnection.getInputStream();
+                    showToast("Communication with deservice failed");
+                }
+                InputStreamReader inputStreamReader = new InputStreamReader(in);
+
+                int inputStreamData = inputStreamReader.read();
+                while (inputStreamData != -1) {
+                    char current = (char) inputStreamData;
+                    inputStreamData = inputStreamReader.read();
+                    data += current;
+                }
+
+            } catch (IOException e) {
+                e.printStackTrace();
+            } finally {
+                if (urlConnection != null) {
+                    urlConnection.disconnect();
+                }
+            }
+        }
 
         @Override
         protected void onPostExecute(String s) {
             super.onPostExecute(s);
-
         }
-
     }
 
-    protected void requestFile() {
-        /**
-         * When the user requests a file, send an Intent to the
-         * server app.
-         * files.
-         */
-        startActivityForResult(requestFileIntent, 0);
-    }
-
+    // When returning from CameraActivity with the suggested Camera pose,
+    // This function sends a GET request in order to receive an image of what the camera sees in the 3D point cloud,
+    // this helps the user to verify whether or not localization was successful
+    // In this function this image is being displayed on an image button and also saved locally.
     Void get_img(){
         String githubEndpoint = "http://" + loService.getText().toString() + ":5500/best";
-        Log.d("Debugg", githubEndpoint);
         RequestQueue requestQueue;
         ImageButton imageButton;
         imageButton = (ImageButton) findViewById(R.id.imageButton);
@@ -381,7 +421,6 @@ public class MainActivity extends AppCompatActivity {
                             } catch (FileNotFoundException e) {
                                 e.printStackTrace();
                             }
-
                         }
                     }
                 }, 0, 0, null,
@@ -393,80 +432,21 @@ public class MainActivity extends AppCompatActivity {
         // Access the RequestQueue through your singleton class.
         requestQueue = Volley.newRequestQueue(MainActivity.this);
         requestQueue.add(request);
-
-
-
         return null;
     }
 
-    @SuppressLint("SetTextI18n")
-    @Override
-    public void onActivityResult(int requestCode, int resultCode,
-                                 Intent returnIntent) {
-        if (requestCode == SECOND_ACTIVITY_REQUEST_CODE) {
-            if (resultCode == RESULT_OK) {
-
-                // get String data from Intent
-                String returnString = returnIntent.getStringExtra(Intent.EXTRA_TEXT);
-                Log.d("Debugg", returnString);
-
-                try {
-                    JSONObject jsonObj = new JSONObject(returnString);
-                    TextView all = (TextView) findViewById(R.id.textView7);
-                    Log.d("Debugg", returnString);
-
-                    all.setText("Deltax = "+jsonObj.getString("Delta-x")
-                            + "\nDeltay = "+jsonObj.getString("Delta-y")
-                            + "\nDeltaz = "+jsonObj.getString("Delta-z")
-                            + "\nyaw = "+jsonObj.getString("yaw")
-                            + "\npitch = "+jsonObj.getString("pitch")
-                            + "\nroll = "+jsonObj.getString("roll"));
-                } catch (JSONException e) {
-                    e.printStackTrace();
+    private void showToast(final String text) {
+        final Activity activity = this;
+        if (activity != null) {
+            activity.runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Toast.makeText(activity, text, Toast.LENGTH_SHORT).show();
                 }
-
-                get_img();
-
-
-
-            }
-        } else {
-            // If the selection didn't work
-            super.onActivityResult(requestCode, resultCode, returnIntent);
-            if (resultCode != RESULT_OK) {
-                // Exit without doing anything else
-                return;
-            } else {
-                // Get the file's content URI from the incoming Intent
-                Uri returnUri = returnIntent.getData();
-                /*
-                 * Try to open the file for "read" access using the
-                 * returned URI. If the file isn't found, write to the
-                 * error log and return.
-                 */
-                filepath = getRealPathFromURI(this, returnUri);
-
-
-                Log.d("File", filepath + "");
-                try {
-                    /*
-                     * Get the content resolver instance for this context, and use it
-                     * to get a ParcelFileDescriptor for the file.
-                     */
-                    inputPFD = getContentResolver().openFileDescriptor(returnUri, "r");
-                } catch (FileNotFoundException e) {
-                    e.printStackTrace();
-                    Log.e("MainActivity", "File not found.");
-                    return;
-                }
-                // Get a regular file descriptor for the file
-                FileDescriptor fd = inputPFD.getFileDescriptor();
-
-                AsyncT asyncT = new AsyncT();
-                asyncT.execute();
-            }
+            });
         }
     }
+
 
     public String getRealPathFromURI(Context context, Uri contentUri) {
         Cursor cursor = null;

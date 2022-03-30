@@ -74,8 +74,8 @@ import java.util.concurrent.TimeUnit;
 
 public class CameraActivity extends AppCompatActivity {
 
-
     private static final SparseIntArray ORIENTATIONS = new SparseIntArray();
+    private static final int REQUEST_CAMERA_PERMISSION = 1;
 
     static{
         ORIENTATIONS.append(Surface.ROTATION_0,90);
@@ -83,8 +83,6 @@ public class CameraActivity extends AppCompatActivity {
         ORIENTATIONS.append(Surface.ROTATION_180,270);
         ORIENTATIONS.append(Surface.ROTATION_270,180);
     }
-    private static final int REQUEST_CAMERA_PERMISSION = 1;
-
 
     Button buttonTakePicture;
     TextureView textureView;
@@ -93,7 +91,6 @@ public class CameraActivity extends AppCompatActivity {
     CameraCaptureSession mCaptureSession;
     CaptureRequest captureRequest;
     CaptureRequest.Builder captureRequestBuilder;
-
     private Size mPreviewSize;
     static File file;
     Handler mBackgroundHandler;
@@ -101,7 +98,6 @@ public class CameraActivity extends AppCompatActivity {
     ImageReader mImageReader;
     private int mSensorOrientation;
     Long currentTime;
-
     Semaphore mCameraOpenCloseLock = new Semaphore(1);
 
     private static final int MAX_PREVIEW_WIDTH = 1920;
@@ -113,26 +109,17 @@ public class CameraActivity extends AppCompatActivity {
     private static final int STATE_WAITING_NON_PRECAPTURE = 3;
     private static final int STATE_PICTURE_TAKEN = 4;
 
-    //Localization parameters
-    double field_of_view = 84.0;
-    String pointCloudFilePath = "";
-    String exrFilePath = "";
-
-
-
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        Log.d("Layout","It is on Create");
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-
         textureView = (TextureView) findViewById(R.id.texture);
-
 
         buttonTakePicture = (Button)findViewById(R.id.button_take_picture);
 
+        //When this button is pressed a perspective picture is taken
+        //When successfully captured mOnImageAvailableListener is being called
         buttonTakePicture.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -215,11 +202,6 @@ public class CameraActivity extends AppCompatActivity {
                 CameraCharacteristics characteristics
                         = manager.getCameraCharacteristics(cameraId);
 
-                Log.d("Debugg", "" + Arrays.toString(characteristics.get(LENS_INFO_AVAILABLE_APERTURES)));
-                Log.d("Debugg", "" + Arrays.toString(characteristics.get(LENS_INFO_AVAILABLE_FOCAL_LENGTHS)));
-                Log.d("Debugg", "" + characteristics.get(SENSOR_INFO_PHYSICAL_SIZE));
-                Log.d("Debugg", "" + characteristics.get(SENSOR_INFO_SENSITIVITY_RANGE));
-
                 // We don't use a front facing camera in this sample.
                 Integer facing = characteristics.get(CameraCharacteristics.LENS_FACING);
                 if (facing != null && facing == CameraCharacteristics.LENS_FACING_FRONT) {
@@ -232,8 +214,6 @@ public class CameraActivity extends AppCompatActivity {
                     continue;
                 }
 
-                Log.d("Debugg", "" + map.toString());
-
                 // For still image captures, we use the largest available size.
                 Size largest = Collections.max(
                         Arrays.asList(map.getOutputSizes(ImageFormat.JPEG)),
@@ -244,7 +224,6 @@ public class CameraActivity extends AppCompatActivity {
                         mOnImageAvailableListener, mBackgroundHandler);
 
                 int displayRotation = this.getWindowManager().getDefaultDisplay().getRotation();
-                //noinspection ConstantConditions
                 mSensorOrientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION);
                 boolean swappedDimensions = false;
                 switch (displayRotation) {
@@ -261,7 +240,6 @@ public class CameraActivity extends AppCompatActivity {
                         }
                         break;
                     default:
-                        Log.e("TAG", "Display rotation is invalid: " + displayRotation);
                 }
 
                 Point displaySize = new Point();
@@ -287,7 +265,6 @@ public class CameraActivity extends AppCompatActivity {
                         maxPreviewHeight, largest);
 
                 mCameraId = cameraId;
-                Log.d("Camera Device", "" + mPreviewSize + " " + mCameraId);
                 return;
             }
         } catch (CameraAccessException e) {
@@ -299,16 +276,15 @@ public class CameraActivity extends AppCompatActivity {
         }
     }
 
+    //On this function async is being called in order to send the perspective image to the loserivce in order to be processed by the pccl
     private final ImageReader.OnImageAvailableListener mOnImageAvailableListener
             = new ImageReader.OnImageAvailableListener() {
-
         @Override
         public void onImageAvailable(ImageReader reader) {
             //mBackgroundHandler.post(new ImageSaver(reader.acquireNextImage(), file));
             buttonTakePicture.setEnabled(false);
             AsyncK asyncK = new AsyncK();
             asyncK.execute(reader.acquireNextImage());
-            
         }
     };
 
@@ -316,20 +292,20 @@ public class CameraActivity extends AppCompatActivity {
 
         @Override
         protected String doInBackground(Image... image) {
-
-
             try {
                 sendArgs();
                 sendPerspective(image[0]);
             } catch (Exception e) {
                 e.printStackTrace();
             }
-
             return null;
         }
 
+        //On the root there should exist a folder named pccl which contains a args.txt with the arguments that the users wants the pccl on the loservice to run
+        //Remember to create it on your own
+        //This txt file is to be edited by whichever app the user wishes
         public void sendArgs(){
-            showToast("Sending query");
+            showToast("Sending Args");
             HttpURLConnection connection = null;
             DataOutputStream outputStream = null;
             InputStream inputStream = null;
@@ -367,9 +343,7 @@ public class CameraActivity extends AppCompatActivity {
                 outputStream.writeBytes("Content-Transfer-Encoding: binary" + lineEnd);
                 outputStream.writeBytes(lineEnd);
 
-
                 File file = new File(Environment.getExternalStorageDirectory().toString() + "/pccl/" + "args.txt");
-                Log.d("Debugg", "path is" + Environment.getExternalStorageDirectory().toString() + "/pccl/" + "args.txt" );
 
                 byte[] tempBuf = new byte[1000000];
                 int byteRead;
@@ -379,8 +353,6 @@ public class CameraActivity extends AppCompatActivity {
                     byteArrayOutputStream.write(tempBuf, 0, byteRead);
                 }
                 bufferedInputStream.close();
-
-                Log.d("Debugg", "reading" + byteArrayOutputStream.toByteArray());
 
                 outputStream.write(byteArrayOutputStream.toByteArray());
 
@@ -392,33 +364,28 @@ public class CameraActivity extends AppCompatActivity {
                 int status = connection.getResponseCode();
                 String s = String.valueOf(status);
 
-
             if (status == HttpURLConnection.HTTP_OK) {
-
                 BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()));
                 StringBuffer response = new StringBuffer();
                 String inputLine;
 
-
                 while ((inputLine = in.readLine()) != null) {
                     response.append(inputLine);
                 }
-
                 inputStream.close();
                 connection.disconnect();
                 outputStream.flush();
                 outputStream.close();
-
-
             }else{
                 showToast("Sending image Failed");
-
             }
             } catch (Exception e) {
                 e.printStackTrace();
             }
         }
 
+        //This function sends the perspective image that was captured to the loservice
+        //loserivce when successfully runned with return a json containing the camera's pose with the specific keys
         public void sendPerspective(Image image) throws Exception{
             showToast("Sending query");
             HttpURLConnection connection = null;
@@ -475,37 +442,28 @@ public class CameraActivity extends AppCompatActivity {
                 BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()));
                 StringBuffer response = new StringBuffer();
                 String inputLine;
-
-
                 while ((inputLine = in.readLine()) != null) {
                     response.append(inputLine);
                 }
-
                 inputStream.close();
                 connection.disconnect();
                 outputStream.flush();
                 outputStream.close();
 
                 showToast("" + s);
-                Log.d("Debugg", "Response" + response.toString());
                 JSONObject jObject = new JSONObject(response.toString());
-                Log.d("Debugg", "Response " + jObject.getString("Delta-x"));
-                //Intent intentss = new Intent(getBaseContext(), MainActivity.class);
+
+                //This intent passes the json and starts the MainActivity on the onActivityResult
                 intent.putExtra(intent.EXTRA_TEXT, jObject.toString());
                 setResult(RESULT_OK, intent);
                 finish();
             }else{
                 showToast("Sending image Failed");
-
             }
         }
-
-
-
     }
 
     static class CompareSizesByArea implements Comparator<Size> {
-
         @Override
         public int compare(Size lhs, Size rhs) {
             // We cast here to ensure the multiplications won't overflow
@@ -516,7 +474,6 @@ public class CameraActivity extends AppCompatActivity {
 
     private static Size chooseOptimalSize(Size[] choices, int textureViewWidth,
                                           int textureViewHeight, int maxWidth, int maxHeight, Size aspectRatio) {
-
         // Collect the supported resolutions that are at least as big as the preview Surface
         List<Size> bigEnough = new ArrayList<>();
         // Collect the supported resolutions that are smaller than the preview Surface
@@ -838,7 +795,6 @@ public class CameraActivity extends AppCompatActivity {
     }
 
     //Camera Permissions
-
     private void requestCameraPermission() {
         if (ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.CAMERA)) {
             new AlertDialog.Builder(CameraActivity.this)
