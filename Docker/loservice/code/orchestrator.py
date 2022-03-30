@@ -53,7 +53,9 @@ async def create_panorama(request: Request, image: UploadFile=File(...)):
     json_compatible_item_data = jsonable_encoder(dictionary)
     return JSONResponse(content=json_compatible_item_data)
 
-
+#First initiate a subprocess which runs the imageServer, deservice is going to communicate with this server
+#Then start this orchstrator server
+#If it not being done this way, then there might be pipeline problem such as deservice trying to communicate with the imageServer which is not running yet
 if __name__ == "__main__":
     cmd = ("python panorama_server.py panorama.jpg")
     process = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=None, shell=True)
