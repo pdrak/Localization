@@ -12,6 +12,13 @@ app = FastAPI()
 def nothing():
     return FileResponse("best.png")
 
+@app.post("/args")
+async def post_endpoint(in_file: UploadFile=File(...)):
+    with open("args.txt", 'wb') as out_file:
+        content = await in_file.read()  # async read
+        out_file.write(content)  # async write
+    return {"saved the args.txt"}
+
 @app.post("/panorama")
 async def create_panorama(request: Request, image: UploadFile=File(...)):
     #imageserver = ".\\panorama_server.py"
