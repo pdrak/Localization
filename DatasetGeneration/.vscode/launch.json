@@ -94,5 +94,36 @@
                 "--lowram",
             ]
         },
+        {
+            "name": "random_poses_inside_pc_dim",
+            "type": "python",
+            "request": "launch",
+            "program": "${file}",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--output_dir", ".\\",
+                "--seed", "8237",
+                "--room_ply", "D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\iPadscans\\room\\mesh.ply",
+                //"--room_exr", "D:\\dimpattas\\Datasets\\M3D\\1LXtFkjw3qL_48\\1LXtFkjw3qL_48_spherical_1_depth_center_0.exr",
+                "--init_max_attempts", "1000",
+                "--init_T", "300",
+                "--init_views_per_T", "8",
+                "--max_valid_depth_m", "8.0",
+                "--min_distance_from_end_m", "1.5",
+                "--min_distance_between_poses_m", "1",
+                "--y_trans_min_m", "1",
+                "--y_trans_max_m", "1",
+                "--y_trans_ceiling", "1",
+                "--min_pitch_deg", "0",
+                "--max_pitch_deg", "10",
+                "--min_roll_deg", "0",
+                "--max_roll_deg", "10",
+                "--debug", 
+                "--torch_device", "cuda",
+                "--export_ply",
+                "--better_distribution",
+            ]
+        },
     ]
 }
