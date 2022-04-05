@@ -560,7 +560,6 @@ if __name__ == "__main__":
         instead of picking random locations inside the room pointcloud's bounding-box")
     parser.add_argument("--query_img", required=True, help="path of query perspective rgb image")
     parser.add_argument("--query_img_poses", help="path to .csv file containing the poses of the query images")
-    parser.add_argument("--fov", required=True, type=float, help="query image's field of view (deg)")
     parser.add_argument("--max_valid_depth_m", default=10.0, type=float,
         help="max valid value of input depth image (in meters, valid only for creating initial poses with --room_exr)")
     parser.add_argument("--min_distance_from_end_m", default=1.0, type=float, help="min distance from ray's end or bounding-box \
