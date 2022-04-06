@@ -85,7 +85,7 @@ if __name__ == "__main__":
                 args.height,
                 args.camera,
             )
-            cmd += "--raw"
+            cmd += " --raw"
 
             pbar.set_description("Building: " + input_file)
             pbar.refresh()

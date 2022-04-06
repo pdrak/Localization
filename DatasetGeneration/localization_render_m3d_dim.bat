@@ -1,4 +1,4 @@
-python C:\Users\dim.pattas\Python_code\GitHub\Localization\DatasetGeneration\localization_outer.py ^
+python C:\Users\dim.pattas\Python_code\GitHub\Localization\DatasetGeneration\localization_outer_m3d.py ^
  --render_script C:\Users\dim.pattas\Python_code\GitHub\Localization\DatasetGeneration\Blender\localization_render.py ^
  --blender C:\Users\dim.pattas\Desktop\blender.lnk ^
  --output_path D:\dimpattas\Datasets\M3D\1LXtFkjw3qL_100 ^
