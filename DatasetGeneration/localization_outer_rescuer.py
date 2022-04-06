@@ -50,7 +50,9 @@ if __name__ == "__main__":
         for i in pbar:
             building = building_folders[i]
 
-            if len(glob.glob(os.path.join(args.output_path, building, "*emission*"))) > 0:
+            if len(glob.glob(os.path.join(args.output_path, building, "*emission*"))) \
+                + len(glob.glob(os.path.join(args.output_path, building, "*depth*"))) \
+                > 0:
                 print(building + " allready processed for this mode(" + str(args.mode) + "). Skipping...")
                 continue
             

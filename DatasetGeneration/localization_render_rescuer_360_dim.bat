@@ -1,4 +1,4 @@
-python C:\Users\dim.pattas\Python_code\GitHub\Localization\DatasetGeneration\localization_outer.py ^
+python C:\Users\dim.pattas\Python_code\GitHub\Localization\DatasetGeneration\localization_outer_rescuer.py ^
  --render_script C:\Users\dim.pattas\Python_code\GitHub\Localization\DatasetGeneration\Blender\localization_render.py ^
  --blender C:\Users\dim.pattas\Desktop\blender.lnk ^
  --output_path D:\dimpattas\rescuer_point_cloud\iPadscans\iPadscans ^

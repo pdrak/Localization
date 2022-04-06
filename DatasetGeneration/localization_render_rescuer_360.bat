@@ -1,4 +1,4 @@
-python C:\Users\petros.drakoulis\Git\Localization\DatasetGeneration\localization_outer.py ^
+python C:\Users\petros.drakoulis\Git\Localization\DatasetGeneration\localization_outer_rescuer.py ^
  --render_script C:\Users\petros.drakoulis\Git\Localization\DatasetGeneration\Blender\localization_render_rescuer.py ^
  --blender C:\Users\petros.drakoulis\Desktop\blender.lnk ^
  --output_path D:\Drakoulis\Local\Datasets\iPad_scans\renders ^
