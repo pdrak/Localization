@@ -134,9 +134,9 @@ def main(args):
     f_base = os.path.join(args.output_dir, "random_poses")
     with open(f_base + ".csv", 'w', newline='') as csvfile:
         writer = csv.writer(csvfile)
-        writer.writerow(["image","x","y","z","yaw"])
+        writer.writerow(["scanid","x","y","z","yaw"])
         for k in init_P:
-            writer.writerow(["iPadscans_0" , str(k[0]) , str(k[1]) , str(k[2]) , str(k[3])])
+            writer.writerow(["<scanid>" , str(k[0]) , str(k[1]) , str(k[2]) , str(k[3])])
         writer.writerow(" ")
 
     if(args.export_ply):
