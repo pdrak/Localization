@@ -6,7 +6,7 @@ python C:\Users\dim.pattas\Python_code\GitHub\Localization\DatasetGeneration\loc
  --scans_path D:\dimpattas\Datasets\M3D\scans ^
  --labels_path C:\Users\dim.pattas\Python_code\GitHub\Localization\DatasetGeneration\M3D\Labels360V.json ^
  --poses D:\dimpattas\Datasets\M3D\1LXtFkjw3qL_108\108_query_img_poses_dim.csv ^
- --samples 64 ^
+ --samples 16 ^
  --device_id 0 ^
  --width 1920 ^
  --height 1080 ^

@@ -4,7 +4,7 @@ python C:\Users\petros.drakoulis\Git\Localization\DatasetGeneration\localization
  --output_path D:\Drakoulis\Local\Datasets\iPad_scans\renders ^
  --scans_path D:\Drakoulis\Local\Datasets\iPad_scans\scans ^
  --poses D:\Drakoulis\Local\Datasets\iPad_scans\poses_picked.csv ^
- --samples 64 ^
+ --samples 16 ^
  --device_id 0 ^
  --width 5376 ^
  --height 2688 ^

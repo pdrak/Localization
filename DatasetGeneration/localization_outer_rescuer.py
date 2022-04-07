@@ -35,7 +35,7 @@ if __name__ == "__main__":
     parser.add_argument('--camera', help='Camera type that will be used to render content.', \
         default='perspective', choices=['spherical', 'perspective'])
     parser.add_argument("--samples", type=int, help="number of samples per rendering opperation", \
-        default=64)
+        default=16)
     parser.add_argument("--device_id", type=int, help="GPU id to use", \
         default=0)
     parser.add_argument("--lowram", action="store_true", default=False, help="flag to render only buildings with < 4.5M vertices, suitable for 16GB machines")

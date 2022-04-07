@@ -100,7 +100,7 @@ def parse_arguments(args):
     parser.add_argument('--poses', help='File containing the poses to render',\
         default="C:\\Users\\dim.pattas\\Python_code\\GitHub\\Localization\\DatasetGeneration\\M3D\\random_poses_dim.csv")
         #default="D:\\Drakoulis\\Local\\Datasets\\M3D\\random_poses.csv")
-    parser.add_argument('--samples', help='Number of samples to be used when ray-tracing.', type=int, default=64)
+    parser.add_argument('--samples', help='Number of samples to be used when ray-tracing.', type=int, default=16)
     parser.add_argument('--emission', help='Light emission value.', type=float, default=255.0)
     parser.add_argument('--device_type', help='Compute device.', default='GPU', choices=['CPU', 'GPU'])
     parser.add_argument('--device_id', help='Compute device ID.', default=0)

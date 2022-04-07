@@ -59,7 +59,7 @@
                 "--scans_path", "D:\\Drakoulis\\Local\\Datasets\\M3D\\scans",
                 "--labels_path", "C:\\Users\\petros.drakoulis\\Git\\Localization\\DatasetGeneration\\M3D\\Labels360V.json",
                 "--poses", "C:\\Users\\petros.drakoulis\\Git\\Localization\\DatasetGeneration\\M3D\\random_poses.csv",
-                "--samples", "64",
+                "--samples", "16",
                 "--device_id", "0",
                 "--width", "1920",
                 "--height", "1080",
@@ -84,7 +84,7 @@
                 "--scans_path", "D:\\dimpattas\\Datasets\\M3D\\scans",
                 "--labels_path", "C:\\Users\\dim.pattas\\Python_code\\GitHub\\Localization\\DatasetGeneration\\M3D\\Labels360V.json",
                 "--poses", "D:\\dimpattas\\Datasets\\M3D\\1LXtFkjw3qL_48\\queries_48.csv",
-                "--samples", "64",
+                "--samples", "16",
                 "--device_id", "0",
                 "--width", "1920",
                 "--height", "1080",
@@ -169,7 +169,7 @@
                 "--output_path", "D:\\Drakoulis\\Local\\Datasets\\iPad_scans\\renders",
                 "--scans_path", "D:\\Drakoulis\\Local\\Datasets\\iPad_scans\\scans",
                 "--poses", "D:\\Drakoulis\\Local\\Datasets\\iPad_scans\\poses_picked.csv",
-                "--samples", "64",
+                "--samples", "16",
                 "--device_id", "0",
                 "--width", "5376",
                 "--height", "2688",
@@ -185,18 +185,25 @@
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
-                "--render_script", "C:\\Users\\dim.pattas\\Python_code\\GitHub\\Localization\\DatasetGeneration\\Blender\\localization_render.py",
+                "--render_script", "C:\\Users\\dim.pattas\\Python_code\\GitHub\\Localization\\DatasetGeneration\\Blender\\localization_render_rescuer.py",
                 "--blender", "C:\\Users\\dimpattas\\Desktop\\blender.lnk",
                 "--output_path", "D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\renders",
                 "--scans_path", "D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\scans",
                 "--poses", "D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\poses_picked.csv",
-                "--samples", "64",
+                "--samples", "16",
                 "--device_id", "0",
                 "--width", "5376",
                 "--height", "2688",
                 "--camera", "spherical",
                 "--lowram",
             ]
+        },
+        {
+            "name": "Python: Attach",
+            "type": "python",
+            "request": "attach",
+            "port": 5678, // or the one you used in the blender addon
+            "host": "localhost"
         },
     ]
 }

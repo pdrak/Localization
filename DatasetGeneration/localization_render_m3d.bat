@@ -6,7 +6,7 @@ python C:\Users\petros.drakoulis\Git\Localization\DatasetGeneration\localization
  --scans_path D:\Drakoulis\Local\Datasets\M3D\scans ^
  --labels_path C:\Users\petros.drakoulis\Git\Localization\DatasetGeneration\M3D\Labels360V.json ^
  --poses C:\Users\petros.drakoulis\Git\Localization\DatasetGeneration\M3D\random_poses.csv ^
- --samples 64 ^
+ --samples 16 ^
  --device_id 0 ^
  --width 1920 ^
  --height 1080 ^

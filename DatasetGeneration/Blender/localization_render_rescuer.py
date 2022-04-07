@@ -68,32 +68,29 @@ def parse_arguments(args):
     parser = argparse.ArgumentParser()
     parser.add_argument('-v','--verbose', help='Log script flow details.', default=False, action='store_true')
     parser.add_argument('--input_file', help='File containing the 3D scene to be imported', \
-        default="D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\0\\scans\\textured.obj")
+        default="D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\scans\\0\\textured.obj")
         #default="D:\\Drakoulis\\Local\\Datasets\\M3D\\scans\\1LXtFkjw3qL\\1LXtFkjw3qL\\matterport_mesh\\b94039b4eb8947bdb9ff5719d9173eae\\b94039b4eb8947bdb9ff5719d9173eae.obj")
     parser.add_argument('--output_path', help='The path where the rendered output will be saved at.',\
-        default="D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\0\\renders")
+        default="D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\renders")
         #default="D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_0")
     parser.add_argument('--scans_path', help='',\
-        default="D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\0\\scans")
+        default="D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\scans")
         #default="D:\\Drakoulis\\Local\\Datasets\\M3D\\scans")
     parser.add_argument('--poses', help='File containing the poses to render',\
-        default="D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\0\\poses_picked.csv")
+        default="D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\poses_picked.csv")
         #default="D:\\Drakoulis\\Local\\Datasets\\M3D\\random_poses.csv")
     parser.add_argument('--dataset', help='Which dataset this sample belongs to.', \
         default='matterport3d', \
-        choices=['matterport3d'])
-    parser.add_argument('--samples', help='Number of samples to be used when ray-tracing.', type=int, default=64)
+        choices=['matterport3d']) #WE HACKED THE MATTERPORT 3D MODULE TO ACCEPT OUR RESCUER SCANS
+    parser.add_argument('--samples', help='Number of samples to be used when ray-tracing.', type=int, default=16)
     parser.add_argument('--emission', help='Light emission value.', type=float, default=255.0)
     parser.add_argument('--device_type', help='Compute device.', default='GPU', choices=['CPU', 'GPU'])
     parser.add_argument('--device_id', help='Compute device ID.', default=0)
     parser.add_argument('--width', help='Rendered images width.', default=1024, type=int)
     parser.add_argument('--height', help='Rendered images width.', default=512, type=int)
-    parser.add_argument('--fov', help='Rendering camera field of view.', default=84.0, type=float)
     primary_render_group = parser.add_mutually_exclusive_group()
     primary_render_group.add_argument('-r','--raw', help='Render and save emission image.', default=True, action='store_true')
     parser.add_argument('-d','--depth', help='Render and save depth map.', default=True, action='store_true')
-    parser.add_argument('-l','--labels', help='Render and save label map.', default=False, action='store_true')
-    parser.add_argument('-f','--flow', help='Render and save optical flow map.', default=False, action='store_true')
     primary_render_group.add_argument('-n','--normals', help='Render and save rendered normals.', default=False, action='store_true')
     parser.add_argument('--normal_map', help='Render and save normal map.', default=False, action='store_true')
     parser.add_argument('--positions', help='Position types to render, accepts one of [center, right, left, up, down].', \
@@ -121,12 +118,14 @@ if __name__ == "__main__":
 
     dataset = get_dataset(args.dataset)
     dataset.import_model(args.input_file)        
-    base_filename = args.input_file.split("\\")[-4]
+    base_filename = args.input_file.split("\\")[-2]
 
-    render_engine = engine.Cycles28(args.device_type, args.device_id,
-                                    args.samples, args.depth, args.normals or args.normal_map,
-                                    args.labels, args.raw, args.flow,
-                                    )
+    render_engine = engine.Cycles28(device_type = args.device_type, device_id = args.device_id,
+                                    samples = args.samples,
+                                    depth_pass = args.depth,
+                                    normal_pass = args.normals or args.normal_map,
+                                    raw_pass = args.raw)
+
     nodes, links, compositor = render_engine.get_scene_nodes()
 
     output_nodes = []
@@ -158,7 +157,7 @@ if __name__ == "__main__":
     camera_pos_index = 0
     it = get_rendering_targets_generator(args.poses, args.scans_path)
     for target in it:
-        camera = render_engine.get_camera(args.camera, args.width, args.height, args.fov)
+        camera = render_engine.get_camera(args.camera, args.width, args.height)
         dataset.set_render_settings()
         camera.rotation_mode = "XYZ"
         
