@@ -21,6 +21,7 @@ import cartesian
 from plyfile import PlyData, PlyElement
 import torch
 import csv
+import torchvision.transforms.functional as fn
 
 def main(args):
     # Open room .ply and query image
@@ -29,6 +30,10 @@ def main(args):
     room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
     query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    query_img = torch.tensor(query_img, dtype=torch.uint8, device=device)
+    query_img_width = query_img.shape[1]
+    query_img_height = query_img.shape[0]
+    query_img_aspect_ratio = query_img_width / query_img_height
     time_from(t0, "OPEN PLY AND QUERY IMAGE", args.debug)
     
     # Calculate room's bounding-box
@@ -61,32 +66,14 @@ def main(args):
     for k in init_Poses:
         Extrinsics.append(calculate_Extrinsics(k))
     time_from(t2, "EXTRINSICS", args.debug)
-
-    # Calculate sensor_plane_z and sensor limits
-    query_img = torch.tensor(query_img, dtype=torch.uint8, device=device)
-    query_img_width = query_img.shape[1]
-    query_img_height = query_img.shape[0]
-    query_img_aspect_ratio = query_img_width / query_img_height
-    sensor_plane_z = 1 / np.tan(args.fov * 0.5 * np.pi / 180.0)
-    sensor_x_max = 1.0
-    sensor_x_min = -sensor_x_max
-    sensor_y_max = 1 / query_img_aspect_ratio
-    sensor_y_min = -sensor_y_max
-
-    # Calculate Intrinsics 
-    Intr = np.zeros((3,4))
-    Intr[0][0] = sensor_plane_z
-    Intr[1][1] = sensor_plane_z
-    Intr[2][2] = 1
-    Intr = torch.tensor(Intr, dtype=torch.float32, device=device)
-
+    
     # Project pointcloud to all poses
     t3 = time.time()
     room_xyz = torch.tensor(room_xyz, dtype=torch.float32, device=device)
     room_rgb = torch.tensor(room_rgb, dtype=torch.uint8, device=device)
     init_Projected = []
     for Ext in Extrinsics:
-        projected = projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min)
+        projected = projection(Ext, query_img_width, query_img_height, query_img_aspect_ratio, room_xyz, room_rgb, args.rendering_downsample)
         init_Projected.append(projected)
     time_from(t3, "PROJECTIONS", args.debug)
 
@@ -107,7 +94,7 @@ def main(args):
             if args.query_img_poses:
                 print(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
                 logger.info(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
-            show_proj_img(query_img_height//4, query_img_width//4, k)
+            show_proj_img(k)
 
     # Optimization
     best_loss = torch.tensor(float('inf'), device=device)
@@ -351,14 +338,15 @@ def calculate_Extrinsics(k):
     Ext_inv = torch.linalg.inv(Ext)
     return Ext_inv
 
-def projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min):
+def projection(Ext, query_img_width, query_img_height, query_img_aspect_ratio, room_xyz, room_rgb, rendering_downsample):
     Xformed_pc = torch.matmul(Ext, room_xyz)
-    all_proj = (torch.matmul(Intr, Xformed_pc) / (torch.abs(Xformed_pc[2]) + torch.finfo(torch.float32).eps)).t()
-    # filter everything out of sensor
-    filter = (all_proj[:,2]>0) &\
-        (all_proj[:,0]<=sensor_x_max) & (all_proj[:,0]>=sensor_x_min) &\
-        (all_proj[:,1]<=sensor_y_max) & (all_proj[:,1]>=sensor_y_min)
-    return torch.cat((all_proj[filter][:,0:2], room_rgb[filter]), dim=1)
+    all_proj_x = (query_img_width / (2 * np.pi)) * torch.atan(torch.div(Xformed_pc[1], Xformed_pc[0])) * query_img_aspect_ratio + 0.5 * query_img_width
+    all_proj_y = (query_img_height / np.pi) * torch.atan(torch.div(Xformed_pc[2], torch.sqrt(torch.pow(Xformed_pc[0], 2) + torch.pow(Xformed_pc[1], 2)))) + 0.5 * query_img_height
+    #img = torch.zeros((source_h, source_w, 3), dtype=torch.uint8, device=device)
+    #img[projected[:,1].long(), projected[:,0].long(), 0:3] = projected[:,2:5].to(img.dtype)
+    #img = fn.resize(img.permute(2,0,1), size=[source_h / rendering_downsample, source_w / rendering_downsample]).permute(1,2,0)
+    #all_proj_depth = torch.norm(Xformed_pc[0:3], p=2, dim=0).unsqueeze(1)
+    return torch.cat((all_proj_x.unsqueeze(1), all_proj_y.unsqueeze(1), room_rgb), dim=1)
 
 def histogram_loss_all(query_img, init_Projected):
     query_img = query_img.cpu().numpy() # in torch 1.10 we will use torch.histogram
@@ -465,19 +453,11 @@ def calculate_metrics(current_pose):
     L2 = torch.norm(current_pose[0:3] - query_pose[0:3], p=2)
     return L2
 
-def show_proj_img(img_h, img_w, filtered_proj, wait=0):
-    filtered_proj = filtered_proj.cpu().detach().numpy()
-    img_w_half = img_w//2 - 0.5
-    img_h_half = img_h//2 - 0.5
-    img = np.zeros((img_h, img_w, 3), dtype='uint8')
-    for k in filtered_proj:
-        x_pixel = ((k[0] * img_w_half) + img_w_half).astype(int)
-        y_pixel = ((k[1] * img_w_half) + img_h_half).astype(int)
-        img[y_pixel][x_pixel][0] = k[2]
-        img[y_pixel][x_pixel][1] = k[3]
-        img[y_pixel][x_pixel][2] = k[4]
-    img = cv2.dilate(img, np.ones((5,5), np.uint8))
-    cv2.imshow("show_proj_img(...)", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
+def show_proj_img(projected, wait=0):
+    ############
+    projected = projected.cpu().detach().numpy()
+    #img = cv2.dilate(img, np.ones((3,3), np.uint8))
+    cv2.imshow("show_proj_img(...)", mat=cv2.cvtColor(projected, cv2.COLOR_RGB2BGR))
     cv2.waitKey(wait)
 
 def show_grid_img(img_h, img_w, query_grid, projected, wait=0):
@@ -592,6 +572,8 @@ if __name__ == "__main__":
     parser.add_argument("--penalty_factor", default=100000, type=float,
         help="loss penalty factor for bounding-box and rotation constraints. Applies only for --constrained_optimization")
     parser.add_argument("--scheduler", default='cos', help="scheduler type [\'no\' \'rop\' \'step\' \'cos\']")
+    parser.add_argument("--rendering_downsample", default=4, type=float,
+        help="internal projections will be done in a smaller than query image's resolution")
 
     args = parser.parse_args()
     if args.output_dir: mkdir(args.output_dir)
