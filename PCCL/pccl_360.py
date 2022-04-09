@@ -49,7 +49,7 @@ def main(args):
     # Create initial random poses
     t1 = time.time()
     if args.room_exr:
-        init_Poses = initial_poses_from_exr()
+        init_Poses = initial_poses_from_exr(room_bbox)
     else:
         init_Poses = initial_poses_from_pc(room_bbox)
     time_from(t1, "INITIAL POSES", args.debug)
@@ -187,9 +187,8 @@ def main(args):
             writer.writerow([str(best_metric.item())])
     time_from(t6, f"FILE SAVES", args.debug)
     
-    ### END OF MAIN
 
-def initial_poses_from_exr():
+def initial_poses_from_exr(room_bbox):
     room_exr = cv2.imread(args.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args.max_valid_depth_m)
     img_h = room_exr.shape[0]
     img_w = room_exr.shape[1]
@@ -209,8 +208,6 @@ def initial_poses_from_exr():
         
         img_u = int(random.uniform(0, img_w))
         img_v = int(random.uniform(0, img_h))
-        if args.y_trans_max_m == 0:
-            img_v = img_h//2
         max_depth_at_img_uv = room_exr[img_v][img_u]
         depth_upper = max(0, max_depth_at_img_uv - args.min_distance_from_end_m)
         depth_lower = min(max_depth_at_img_uv, args.min_distance_between_poses_m)
@@ -228,7 +225,8 @@ def initial_poses_from_exr():
         )
         T = np.asarray(vertex)
 
-        if abs(T[1]) < args.y_trans_min_m or abs(T[1]) > args.y_trans_max_m: continue
+        if T[1] > room_bbox['y_max'] - args.min_dist_from_ceiling_m or T[1] < room_bbox['y_min'] + args.min_dist_from_floor_m:
+            continue
 
         discard_pose = False
         for k in Ts:
@@ -256,6 +254,7 @@ def initial_poses_from_exr():
     init_P = torch.tensor(init_P, dtype=torch.float32, device=device)
     return init_P
 
+
 def initial_poses_from_pc(room_bbox):
     # Create translations Ts
     Ts = [np.zeros(3)]
@@ -271,8 +270,7 @@ def initial_poses_from_pc(room_bbox):
         
         vertex = (
             random.uniform(room_bbox['x_min'] + args.min_distance_from_end_m, room_bbox['x_max'] - args.min_distance_from_end_m),
-            np.clip(random.uniform(args.y_trans_min_m, args.y_trans_max_m) * (random.getrandbits(1) * 2 - 1),
-                    a_min=room_bbox['y_min'], a_max=room_bbox['y_max']),
+            random.uniform(room_bbox['y_min'] + args.min_dist_from_floor_m, room_bbox['y_max'] - args.min_dist_from_ceiling_m),
             random.uniform(room_bbox['z_min'] + args.min_distance_from_end_m, room_bbox['z_max'] - args.min_distance_from_end_m),
         )
         T = np.asarray(vertex)
@@ -302,6 +300,7 @@ def initial_poses_from_pc(room_bbox):
             
     init_P = torch.tensor(init_P, dtype=torch.float32, device=device)
     return init_P
+
 
 def calculate_Extrinsics(k):
     # https://en.wikipedia.org/wiki/Rotation_matrix (α=roll_rad|z, β=yaw_rad|y, γ=pitch_rad|x) and just use the Inverse of it
@@ -338,6 +337,7 @@ def calculate_Extrinsics(k):
     Ext_inv = torch.linalg.inv(Ext)
     return Ext_inv
 
+
 def projection(Ext, query_img_width, query_img_height, query_img_aspect_ratio, room_xyz, room_rgb, rendering_downsample):
     Xformed_pc = torch.matmul(Ext, room_xyz)
     all_proj_x = (query_img_width / (2 * np.pi)) * torch.atan(torch.div(Xformed_pc[1], Xformed_pc[0])) * query_img_aspect_ratio + 0.5 * query_img_width
@@ -347,6 +347,7 @@ def projection(Ext, query_img_width, query_img_height, query_img_aspect_ratio, r
     #img = fn.resize(img.permute(2,0,1), size=[source_h / rendering_downsample, source_w / rendering_downsample]).permute(1,2,0)
     #all_proj_depth = torch.norm(Xformed_pc[0:3], p=2, dim=0).unsqueeze(1)
     return torch.cat((all_proj_x.unsqueeze(1), all_proj_y.unsqueeze(1), room_rgb), dim=1)
+
 
 def histogram_loss_all(query_img, init_Projected):
     query_img = query_img.cpu().numpy() # in torch 1.10 we will use torch.histogram
@@ -372,6 +373,7 @@ def histogram_loss_all(query_img, init_Projected):
         hist_loss.append(rgb_hist_loss)
     return hist_loss
 
+
 def sampling_loss(projected, query_img, query_img_aspect_ratio, sampl_mode='bilinear', sampl_loss='L2'):
     x_pixels = projected[:,0]
     y_pixels = projected[:,1] * query_img_aspect_ratio
@@ -393,6 +395,7 @@ def sampling_loss(projected, query_img, query_img_aspect_ratio, sampl_mode='bili
         show_grid_img(query_img.shape[0]//4, query_img.shape[1]//4, query_img_vectorized.squeeze().t(), projected)
         
     return loss
+
 
 def sampling_loss_constrained(
     pose, room_bbox, projected, query_img, query_img_aspect_ratio, sampl_mode='bilinear', sampl_loss='L2', penalty_factor=1000):
@@ -424,9 +427,9 @@ def sampling_loss_constrained(
         room_bbox['z_min'] + args.min_distance_from_end_m - pose[2])
     
     loss += penalty_factor * torch.nn.functional.relu(
-        pose[1] - min(room_bbox['y_max'], args.y_trans_max_m))
+        pose[1] - room_bbox['y_max'] + args.min_dist_from_ceiling_m)
     loss += penalty_factor * torch.nn.functional.relu(
-        max(room_bbox['y_min'], -args.y_trans_max_m) - pose[1])
+        room_bbox['y_min'] + args.min_dist_from_floor_m - pose[1])
     
     loss += penalty_factor * torch.nn.functional.relu(
         pose[4] - args.max_pitch_deg * np.pi / 180.0)
@@ -443,6 +446,7 @@ def sampling_loss_constrained(
         
     return loss
 
+
 def calculate_metrics(current_pose):
     with open(args.query_img_poses, "r") as poses_csv:
         lines = poses_csv.readlines()
@@ -453,12 +457,14 @@ def calculate_metrics(current_pose):
     L2 = torch.norm(current_pose[0:3] - query_pose[0:3], p=2)
     return L2
 
+
 def show_proj_img(projected, wait=0):
     ############
     projected = projected.cpu().detach().numpy()
     #img = cv2.dilate(img, np.ones((3,3), np.uint8))
     cv2.imshow("show_proj_img(...)", mat=cv2.cvtColor(projected, cv2.COLOR_RGB2BGR))
     cv2.waitKey(wait)
+
 
 def show_grid_img(img_h, img_w, query_grid, projected, wait=0):
     '''
@@ -483,6 +489,7 @@ def show_grid_img(img_h, img_w, query_grid, projected, wait=0):
     cv2.imshow("show_grid_img(...)", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
     cv2.waitKey(wait)
 
+
 def save_proj_img(img_h, img_w, filtered_proj, path):
     filtered_proj = filtered_proj.cpu().detach().numpy()
     img_w_half = img_w//2 - 0.5
@@ -497,6 +504,7 @@ def save_proj_img(img_h, img_w, filtered_proj, path):
     img = cv2.dilate(img, np.ones((5,5), np.uint8))
     cv2.imwrite(path, cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
 
+
 def time_from(start_time, description, debug=True):
     end_time = time.time() - start_time
     delta_str = str(datetime.timedelta(seconds=int(end_time)))
@@ -504,11 +512,13 @@ def time_from(start_time, description, debug=True):
         print("\n" + description + ": " + delta_str)
         logger.info("\n" + description + ": " + delta_str)
 
+
 def mkdir(path:str):
     try:
         os.makedirs(path)
     except OSError as e:
         if e.errno != errno.EEXIST: raise ValueError("Invalid output path!")
+
 
 def setup_logger(name:str, save_dir:str, filename:str):
     logger = logging.getLogger(name)
@@ -520,6 +530,7 @@ def setup_logger(name:str, save_dir:str, filename:str):
         fh.setFormatter(formatter)
         logger.addHandler(fh)
     return logger
+
 
 if __name__ == "__main__":
     script_name = os.path.basename(__file__)
@@ -545,8 +556,8 @@ if __name__ == "__main__":
     parser.add_argument("--min_distance_from_end_m", default=1.0, type=float, help="min distance from ray's end or bounding-box \
         (for the bounding-box case, it means along the X (left-right) and Z (forward-backwards) axes)")
     parser.add_argument("--min_distance_between_poses_m", default=1.0, type=float, help="")
-    parser.add_argument("--y_trans_min_m", default=0.0, type=float, help="minimum translation along the Y (up-down) axis")
-    parser.add_argument("--y_trans_max_m", default=1.0, type=float, help="maximum translation along the Y (up-down) axis")
+    parser.add_argument("--min_dist_from_floor_m", default=1.0, type=float, help="minimum acceptable distance from floor")
+    parser.add_argument("--min_dist_from_ceiling_m", default=1.0, type=float, help="minimum acceptable distance from ceiling")
     parser.add_argument("--min_pitch_deg", default=0, type=float, help="look up-down")
     parser.add_argument("--max_pitch_deg", default=10.0, type=float, help="look up-down")
     parser.add_argument("--min_roll_deg", default=0, type=float, help="lean left-right")

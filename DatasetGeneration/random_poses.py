@@ -108,8 +108,6 @@ def main(args):
                     
                     img_u = int(random.uniform(0, img_w))
                     img_v = int(random.uniform(0, img_h))
-                    if args.y_trans_max_m == 0:
-                        img_v = img_h//2
                     max_depth_at_img_uv = room_exr[img_v][img_u]
                     depth_upper = max(0, max_depth_at_img_uv - args.min_distance_from_end_m)
                     depth_lower = min(max_depth_at_img_uv, args.min_distance_between_poses_m)
@@ -127,7 +125,8 @@ def main(args):
                     )
                     T = np.asarray(vertex)
             
-                    if abs(T[1]) < args.y_trans_min_m or abs(T[1]) > args.y_trans_max_m: continue
+                    if T[1] > room_bbox['y_max'] - args.min_dist_from_ceiling or T[1] < room_bbox['y_min'] + args.min_dist_from_floor:
+						continue
             
                     discard_pose = False
                     for k in Ts:
@@ -189,12 +188,8 @@ if __name__ == "__main__":
     parser.add_argument("--min_distance_from_end_m", default=1.0, type=float, help="min distance from ray's end or bounding-box \
         (for the bounding-box case, it means along the X (left-right) and Z (forward-backwards) axes)")
     parser.add_argument("--min_distance_between_poses_m", default=1.0, type=float, help="")
-    parser.add_argument("--y_trans_min_m", default=0.0, type=float, help="minimum translation along the Y (up-down) axis. \
-        Valid only for creating initial poses with --room_exr")
-    parser.add_argument("--y_trans_max_m", default=1.0, type=float, help="maximum translation along the Y (up-down) axis. \
-        Valid only for creating initial poses with --room_exr")
-    parser.add_argument("--min_dist_from_floor", default=0.5, type=float, help="minimum distance from floor")
-    parser.add_argument("--min_dist_from_ceiling", default=0.5, type=float, help="minimum distance from ceiling")
+    parser.add_argument("--min_dist_from_floor", default=1.0, type=float, help="minimum distance from floor")
+    parser.add_argument("--min_dist_from_ceiling", default=1.0, type=float, help="minimum distance from ceiling")
     parser.add_argument("--min_pitch_deg", default=0, type=float, help="look up-down")
     parser.add_argument("--max_pitch_deg", default=10.0, type=float, help="look up-down")
     parser.add_argument("--min_roll_deg", default=0, type=float, help="lean left-right")
