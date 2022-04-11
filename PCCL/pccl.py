@@ -595,7 +595,7 @@ if __name__ == "__main__":
     parser.add_argument("--best_K", default=10, type=int, help="first stage's best(histogram) number of poses to keep")
     parser.add_argument("--histo_bin_size", default=2, type=int, help="histogram's bin size")
     parser.add_argument("--itters", default=150, type=int, help="gradient-descend max itterations per pose")
-    parser.add_argument("--lr", default=0.06, type=float, help="initial learning-rate")
+    parser.add_argument("--lr", default=0.05, type=float, help="initial learning-rate")
     parser.add_argument("--sampl_mode", default='bilinear',
         help="way of sampling float coordinates on the query image [\'bilinear\' \'bicubic\']")
     parser.add_argument("--sampl_loss", default='L2', help="sampling loss type [\'L1\' \'L2\']")

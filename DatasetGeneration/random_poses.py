@@ -11,6 +11,7 @@ import grid
 import cartesian
 import glob
 import tqdm
+import torch
 
 def main(args):
     f_base = os.path.join(args.output_dir, "random_poses")
@@ -53,7 +54,7 @@ def main(args):
                     
                     vertex = (
                         random.uniform(room_bbox['x_min'] + args.min_distance_from_end_m, room_bbox['x_max'] - args.min_distance_from_end_m),
-                        random.uniform(room_bbox['y_min'] + args.min_dist_from_floor, room_bbox['y_max'] - args.min_dist_from_ceiling),
+                        random.uniform(room_bbox['y_min'] + args.min_dist_from_floor_m, room_bbox['y_max'] - args.min_dist_from_ceiling_m),
                         random.uniform(room_bbox['z_min'] + args.min_distance_from_end_m, room_bbox['z_max'] - args.min_distance_from_end_m),
                     )
                     T = np.asarray(vertex)
@@ -94,6 +95,17 @@ def main(args):
                 img_w = room_exr.shape[1]
                 sgrid = grid.create_spherical_grid(img_w)
             
+                # recreate 3d by exr
+                room_xyz = cartesian.coords_3d(sgrid, torch.from_numpy(room_exr).clip(0, args.max_valid_depth_m))
+                room_bbox = {
+                    "x_min": room_xyz[0,0,:,:].min(),
+                    "x_max": room_xyz[0,0,:,:].max(),
+                    "y_min": room_xyz[0,1,:,:].min(),
+                    "y_max": room_xyz[0,1,:,:].max(),
+                    "z_min": room_xyz[0,2,:,:].min(),
+                    "z_max": room_xyz[0,2,:,:].max()
+                }
+            
                 # First, create translations Ts
                 Ts = [np.zeros(3)]
                 count_attempts = 0
@@ -125,8 +137,7 @@ def main(args):
                     )
                     T = np.asarray(vertex)
             
-                    if T[1] > room_bbox['y_max'] - args.min_dist_from_ceiling or T[1] < room_bbox['y_min'] + args.min_dist_from_floor:
-						continue
+                    if T[1] > room_bbox['y_max'] - args.min_dist_from_ceiling_m or T[1] < room_bbox['y_min'] + args.min_dist_from_floor_m: continue
             
                     discard_pose = False
                     for k in Ts:
@@ -175,7 +186,7 @@ if __name__ == "__main__":
     parser = ArgumentParser(description = script_name)
     parser.add_argument("--output_dir", required=True, help="path where to save output files")
     parser.add_argument("--seed", default=161053, type=int, help="rng seed")
-    parser.add_argument("--glob_room_ply", required=True, help="path of input room colored pointcloud")
+    parser.add_argument("--glob_room_ply", help="path of input room colored pointcloud")
     parser.add_argument("--glob_room_exr",
         help="path of input room's depth .exr. If it exists, it calculates the initial poses by sampling pixels on this image \
         instead of picking random locations inside the room pointcloud's bounding-box")
@@ -188,8 +199,8 @@ if __name__ == "__main__":
     parser.add_argument("--min_distance_from_end_m", default=1.0, type=float, help="min distance from ray's end or bounding-box \
         (for the bounding-box case, it means along the X (left-right) and Z (forward-backwards) axes)")
     parser.add_argument("--min_distance_between_poses_m", default=1.0, type=float, help="")
-    parser.add_argument("--min_dist_from_floor", default=1.0, type=float, help="minimum distance from floor")
-    parser.add_argument("--min_dist_from_ceiling", default=1.0, type=float, help="minimum distance from ceiling")
+    parser.add_argument("--min_dist_from_floor_m", default=1.0, type=float, help="minimum distance from floor")
+    parser.add_argument("--min_dist_from_ceiling_m", default=1.0, type=float, help="minimum distance from ceiling")
     parser.add_argument("--min_pitch_deg", default=0, type=float, help="look up-down")
     parser.add_argument("--max_pitch_deg", default=10.0, type=float, help="look up-down")
     parser.add_argument("--min_roll_deg", default=0, type=float, help="lean left-right")
