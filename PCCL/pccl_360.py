@@ -22,19 +22,22 @@ from plyfile import PlyData, PlyElement
 import torch
 import csv
 import torchvision.transforms.functional as fn
+from PIL import Image
 
 def main(args):
     # Open room .ply and query image
     t0 = time.time()
     room_ply = PlyData.read(args.room_ply)["vertex"]
+    query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    time_from(t0, "OPEN PLY AND QUERY IMAGE", args.debug)
     room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
-    query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    aspect_ratio = query_img.shape[1] / query_img.shape[0]
+    width = args.rendering_width
+    height = int(args.rendering_width/aspect_ratio)
+    aspect_ratio = width / height
+    query_img = cv2.resize(query_img, (width, height), interpolation=cv2.INTER_LANCZOS4)
     query_img = torch.tensor(query_img, dtype=torch.uint8, device=device)
-    query_img_width = query_img.shape[1]
-    query_img_height = query_img.shape[0]
-    query_img_aspect_ratio = query_img_width / query_img_height
-    time_from(t0, "OPEN PLY AND QUERY IMAGE", args.debug)
     
     # Calculate room's bounding-box
     room_bbox = {
@@ -73,8 +76,7 @@ def main(args):
     room_rgb = torch.tensor(room_rgb, dtype=torch.uint8, device=device)
     init_Projected = []
     for Ext in Extrinsics:
-        projected = projection(Ext, query_img_width, query_img_height, query_img_aspect_ratio, room_xyz, room_rgb, args.rendering_downsample)
-        init_Projected.append(projected)
+        init_Projected.append(projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb))
     time_from(t3, "PROJECTIONS", args.debug)
 
     # Calculate Histogram loss for all initial poses
@@ -338,15 +340,19 @@ def calculate_Extrinsics(k):
     return Ext_inv
 
 
-def projection(Ext, query_img_width, query_img_height, query_img_aspect_ratio, room_xyz, room_rgb, rendering_downsample):
+def projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb):
     Xformed_pc = torch.matmul(Ext, room_xyz)
-    all_proj_x = (query_img_width / (2 * np.pi)) * torch.atan(torch.div(Xformed_pc[1], Xformed_pc[0])) * query_img_aspect_ratio + 0.5 * query_img_width
-    all_proj_y = (query_img_height / np.pi) * torch.atan(torch.div(Xformed_pc[2], torch.sqrt(torch.pow(Xformed_pc[0], 2) + torch.pow(Xformed_pc[1], 2)))) + 0.5 * query_img_height
-    #img = torch.zeros((source_h, source_w, 3), dtype=torch.uint8, device=device)
-    #img[projected[:,1].long(), projected[:,0].long(), 0:3] = projected[:,2:5].to(img.dtype)
-    #img = fn.resize(img.permute(2,0,1), size=[source_h / rendering_downsample, source_w / rendering_downsample]).permute(1,2,0)
+    all_proj_x = (width / (2 * np.pi)) * torch.atan(torch.div(Xformed_pc[1], Xformed_pc[0])) * aspect_ratio + 0.5 * width
+    all_proj_y = (height / np.pi) * torch.atan(torch.div(Xformed_pc[2], torch.sqrt(torch.pow(Xformed_pc[0], 2) + torch.pow(Xformed_pc[1], 2)))) + 0.5 * height
+    all_proj_depth = torch.abs(Xformed_pc[2]) # USE IT TO DO Z FIGHTING !!!!
     #all_proj_depth = torch.norm(Xformed_pc[0:3], p=2, dim=0).unsqueeze(1)
-    return torch.cat((all_proj_x.unsqueeze(1), all_proj_y.unsqueeze(1), room_rgb), dim=1)
+    rasterized = torch.zeros((height, width, 3), dtype=torch.uint8, device=device)
+    rasterized[all_proj_y.long(), all_proj_x.long(), :] = room_rgb[:]
+    if args.show_projections:
+        rasterized_cpu = rasterized.cpu().detach().numpy()
+        cv2.imshow("--show_projections", cv2.cvtColor(rasterized_cpu, cv2.COLOR_RGB2BGR))
+        cv2.waitKey(0)
+    return rasterized
 
 
 def histogram_loss_all(query_img, init_Projected):
@@ -541,9 +547,9 @@ if __name__ == "__main__":
     parser.add_argument("--seed", default=161053, type=int, help="rng seed")
     
     parser.add_argument("--save_init_poses", action="store_true", help="flag to save initial poses into a .ply")
+    parser.add_argument("--show_projections", action="store_true", help="flag to show the rasterized pointcloud projections")
     parser.add_argument("--show_best_histo", action="store_true", help="flag to show the K best poses after histogram loss")
     parser.add_argument("--show_optimization", action="store_true", help="flag to view the optimization as it progresses")
-    parser.add_argument("--show_query_sampling", action="store_true", help="flag to show the sampled query image for loss calculation")
     parser.add_argument("--torch_device", default="cuda", help="[\'cpu\' \'cuda\' \'cuda:0\' etc...]")
     parser.add_argument("--room_ply", required=True, help="path of input room colored pointcloud")
     parser.add_argument("--room_exr",
@@ -583,8 +589,8 @@ if __name__ == "__main__":
     parser.add_argument("--penalty_factor", default=100000, type=float,
         help="loss penalty factor for bounding-box and rotation constraints. Applies only for --constrained_optimization")
     parser.add_argument("--scheduler", default='cos', help="scheduler type [\'no\' \'rop\' \'step\' \'cos\']")
-    parser.add_argument("--rendering_downsample", default=4, type=float,
-        help="internal projections will be done in a smaller than query image's resolution")
+    parser.add_argument("--rendering_width", default=512, type=int,
+        help="rasterization / rendering opperations will be done in this resolution across the pipeline")
 
     args = parser.parse_args()
     if args.output_dir: mkdir(args.output_dir)
