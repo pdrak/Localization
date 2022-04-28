@@ -76,7 +76,7 @@ def main(args):
     room_rgb = torch.tensor(room_rgb, dtype=torch.uint8, device=device)
     init_Projected = []
     for Ext in Extrinsics:
-        init_Projected.append(projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, args.axis, args.stride))
+        init_Projected.append(projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, args.axis, args.depth_test, args.stride))
     time_from(t3, "PROJECTIONS", args.debug)
 
     # Calculate Histogram loss for all initial poses
@@ -96,7 +96,7 @@ def main(args):
             if args.query_img_poses:
                 print(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
                 logger.info(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
-            show_proj_img(k)
+            show_rasterized(k, "--show_best_histo")
 
     # Optimization
     best_loss = torch.tensor(float('inf'), device=device)
@@ -122,7 +122,7 @@ def main(args):
         for j in range(args.itters):
             opt.zero_grad()
             Ext = calculate_Extrinsics(pose)
-            projected = projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, args.axis, args.stride)
+            projected = projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, args.axis, args.depth_test, args.stride)
             if len(projected) < args.min_vertex_count:
                 loss = torch.tensor(float('inf'), device=device)
                 break # abandon pose if its optimization got you to a sparse view
@@ -341,67 +341,78 @@ def calculate_Extrinsics(k):
 
 
 # axis = tupple containing the X,Y,Z correspondences with signs (e.g. 3,-1,-2) 
-def projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, axis=[3,1,2], stride=16):
+def projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, axis=[3,1,2], depth_test=False, stride=16):
     Xformed_pc = torch.matmul(Ext, room_xyz)
     X = Xformed_pc[abs(axis[0])-1] * torch.sign(torch.tensor(axis[0]))
     Y = Xformed_pc[abs(axis[1])-1] * torch.sign(torch.tensor(axis[1]))
     Z = Xformed_pc[abs(axis[2])-1] * torch.sign(torch.tensor(axis[2]))
     
-    all_proj_x = (width / (2 * np.pi)) * torch.atan(torch.div(Y, X)) * aspect_ratio + 0.5 * width
-    all_proj_y = (height / np.pi) * torch.atan(torch.div(Z, torch.sqrt(torch.pow(X, 2) + torch.pow(Y, 2)))) + 0.5 * height
+    all_proj_x = torch.clamp(
+        torch.where(X >= 0,
+            (width / (4 * np.pi)) * torch.atan(torch.div(Y, X)) * aspect_ratio + 0.25 * width,
+            (width / (4 * np.pi)) * torch.atan(torch.div(Y, X)) * aspect_ratio + 0.75 * width),
+        min=0, max=width-1)
+    all_proj_y = torch.clamp(
+        (height / np.pi) * torch.atan(torch.div(Z, torch.sqrt(torch.pow(X, 2) + torch.pow(Y, 2)))) + 0.5 * height,
+        min=0, max=height-1)
     all_proj_z = torch.norm(Xformed_pc[0:3], p=2, dim=0)
     
-    #rasterized[all_proj_y.long(), all_proj_x.long(), :] = room_rgb[:] # without z-fighting
-    
-    if width % stride + height % stride != 0:
-        raise ValueError("Stride should be a divisor of both height and width!")
-    
     rasterized = torch.zeros((height, width, 3), dtype=torch.uint8, device=device)
-    # aux must be Vertices x Width x Height. It is too big, so we process it in smaller chunks using stride.
-    for y in range(0, height, height//stride):
-        for x in range(0, width, width//stride):
-            # find the vertices that are projected in this chunk.
-            in_chunk = (all_proj_y.long() >= y) & (all_proj_y.long() < y + height//stride) & \
-                (all_proj_x.long() >= x) & (all_proj_x.long() < x + width//stride)
-            aux = torch.full((in_chunk.sum().item(), height//stride, width//stride), np.inf, dtype=torch.float32, device=device)
-            # aux is N(chunk) x Width x Height where the N index acts as the vertex position/id in the original all_proj and room_rgb arrays.
-            aux[torch.arange(in_chunk.sum().item()), all_proj_y[in_chunk].long() - y, all_proj_x[in_chunk].long() - x] = all_proj_z[in_chunk]
-            if aux.shape[0] == 0:
-                continue # if no vertices are projected in this chunk
-            # aux is initialized with inf, enabling argmin to return position/id of the smallest distance
-            occupied = aux.amin(dim=0) != np.inf # amin returns min value
-            occupied_indices = torch.argmin(aux, dim=0) # argmin returns min position/id
-            # paint the chunk
-            rasterized[y:y+height//stride, x:x+width//stride, :][occupied, :] = room_rgb[in_chunk, :][occupied_indices[occupied], :]
+    if not depth_test:
+        rasterized[all_proj_y.long(), all_proj_x.long()] = room_rgb
+    else:
+        # aux must be Vertices x Width x Height. It is too big, so we process it in smaller chunks using stride.
+        if width % stride + height % stride != 0:
+            raise ValueError("Stride should be a divisor of both height and width!")
+        for y in range(0, height, height//stride):
+            for x in range(0, width, width//stride):
+                # find the vertices that are projected in this chunk.
+                in_chunk = (all_proj_y >= y) & (all_proj_y < y + height//stride) & (all_proj_x >= x) & (all_proj_x < x + width//stride)
+                aux = torch.full((in_chunk.sum().item(), height//stride, width//stride), np.inf, dtype=torch.float32, device=device)
+                # aux is N(in chunk, so offset is needed) x Width x Height. N index acts as the vertex position/id in the original all_proj and room_rgb arrays.
+                aux[torch.arange(in_chunk.sum().item()), all_proj_y[in_chunk].long() - y, all_proj_x[in_chunk].long() - x] = all_proj_z[in_chunk]
+                if aux.shape[0] == 0:
+                    continue # if no vertices are projected in this chunk
+                # aux is initialized with inf, enabling argmin to return position/id of the smallest distance
+                occupied = aux.amin(dim=0) != np.inf # amin returns min value
+                occupied_indices = torch.argmin(aux, dim=0) # argmin returns min position/id
+                # paint the chunk
+                rasterized[y:y+height//stride, x:x+width//stride, :][occupied, :] = room_rgb[in_chunk, :][occupied_indices[occupied], :]
     
     if args.show_projections:
-        rasterized_cpu = rasterized.cpu().detach().numpy()
-        cv2.imshow("--show_projections", cv2.cvtColor(rasterized_cpu, cv2.COLOR_RGB2BGR))
-        cv2.waitKey(0)
+        show_rasterized(rasterized, "--show_projections")
+        
     return rasterized
 
 
+def show_rasterized(rasterized, name="", wait=0):
+    rasterized_cpu = rasterized.cpu().detach().numpy()
+    cv2.imshow(name, cv2.cvtColor(rasterized_cpu, cv2.COLOR_RGB2BGR))
+    cv2.waitKey(wait)
+    
+
 def histogram_loss_all(query_img, init_Projected):
     query_img = query_img.cpu().numpy() # in torch 1.10 we will use torch.histogram
-    red_hist_query = np.histogram(query_img[:,:,0], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
     green_hist_query = np.histogram(query_img[:,:,1], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
-    blue_hist_query = np.histogram(query_img[:,:,2], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+    #red_hist_query = np.histogram(query_img[:,:,0], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+    #blue_hist_query = np.histogram(query_img[:,:,2], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+    
     hist_loss = []
     for k in init_Projected:
         if len(k) < args.min_vertex_count:
             hist_loss.append(np.float64('inf'))
             continue
-        red_proj = k[:,2].cpu().detach().numpy()
         green_proj = k[:,3].cpu().detach().numpy()
-        blue_proj = k[:,4].cpu().detach().numpy()
-        red_hist_proj = np.histogram(red_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
         green_hist_proj = np.histogram(green_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
-        blue_hist_proj = np.histogram(blue_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+        #red_proj = k[:,2].cpu().detach().numpy()
+        #red_hist_proj = np.histogram(red_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+        #blue_proj = k[:,4].cpu().detach().numpy()
+        #blue_hist_proj = np.histogram(blue_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
     
-        red_hist_loss = abs(red_hist_query - red_hist_proj).sum()
         green_hist_loss = abs(green_hist_query - green_hist_proj).sum()
-        blue_hist_loss = abs(blue_hist_query - blue_hist_proj).sum()
-        rgb_hist_loss = red_hist_loss + green_hist_loss + blue_hist_loss
+        #red_hist_loss = abs(red_hist_query - red_hist_proj).sum()
+        #blue_hist_loss = abs(blue_hist_query - blue_hist_proj).sum()
+        rgb_hist_loss = green_hist_loss #+ red_hist_loss + blue_hist_loss
         hist_loss.append(rgb_hist_loss)
     return hist_loss
 
@@ -490,39 +501,7 @@ def calculate_metrics(current_pose):
     return L2
 
 
-def show_proj_img(projected, wait=0):
-    ############
-    projected = projected.cpu().detach().numpy()
-    #img = cv2.dilate(img, np.ones((3,3), np.uint8))
-    cv2.imshow("show_proj_img(...)", mat=cv2.cvtColor(projected, cv2.COLOR_RGB2BGR))
-    cv2.waitKey(wait)
-
-
-def show_grid_img(img_h, img_w, query_grid, projected, wait=0):
-    '''
-    The positions of pixels that is being used for sampling in the gridiified query
-    Is the same as the positions of pixels from the projected image
-    Meaning that structures of black pixels will remain the same in the gridified query
-    And also various textures will also "seem" to remain the same as the textures from the projected image
-    '''
-    img_w_half = img_w//2 - 0.5
-    img_h_half = img_h//2 - 0.5
-    img = np.zeros((img_h, img_w, 3), dtype='uint8')
-    projected = projected.cpu().detach().numpy()
-    count = 0
-    for k in query_grid:
-        x_pixel = ((projected[count,0] * img_w_half) + img_w_half).astype(int)
-        y_pixel = ((projected[count,1] * img_w_half) + img_h_half).astype(int)
-        img[y_pixel][x_pixel][0] = k[0]
-        img[y_pixel][x_pixel][1] = k[1]
-        img[y_pixel][x_pixel][2] = k[2]
-        count +=1
-    img = cv2.dilate(img, np.ones((5,5), np.uint8))
-    cv2.imshow("show_grid_img(...)", mat=cv2.cvtColor(img,cv2.COLOR_RGB2BGR))
-    cv2.waitKey(wait)
-
-
-def save_proj_img(img_h, img_w, filtered_proj, path):
+def save_rasterized(rasterized, path):
     filtered_proj = filtered_proj.cpu().detach().numpy()
     img_w_half = img_w//2 - 0.5
     img_h_half = img_h//2 - 0.5
@@ -591,9 +570,9 @@ if __name__ == "__main__":
     parser.add_argument("--min_dist_from_floor_m", default=1.0, type=float, help="minimum acceptable distance from floor")
     parser.add_argument("--min_dist_from_ceiling_m", default=1.0, type=float, help="minimum acceptable distance from ceiling")
     parser.add_argument("--min_pitch_deg", default=0, type=float, help="look up-down")
-    parser.add_argument("--max_pitch_deg", default=10.0, type=float, help="look up-down")
+    parser.add_argument("--max_pitch_deg", default=8.0, type=float, help="look up-down")
     parser.add_argument("--min_roll_deg", default=0, type=float, help="lean left-right")
-    parser.add_argument("--max_roll_deg", default=10.0, type=float, help="lean left-right")
+    parser.add_argument("--max_roll_deg", default=8.0, type=float, help="lean left-right")
     parser.add_argument("--init_T", default=20, type=int, help="initial number of translations to test")
     parser.add_argument("--min_vertex_count", default=400, type=int,
         help="minimum number of pointcloud's vertices visible from this pose to be considered a valid pose")
@@ -619,8 +598,9 @@ if __name__ == "__main__":
         help="rasterization / rendering opperations will be done in this resolution across the pipeline")
     parser.add_argument("--axis", nargs=3, default=[3,1,2], type=int,
         help="list containing the X,Y,Z correspondences with signs (e.g. 3 -1 -2)")
-    parser.add_argument("--stride", default=16, type=int,
-        help="Used in projection to process small chunks of the pointcloud in parallel. It must be a divisor of both width and height.")
+    parser.add_argument("--depth_test", action="store_true", help="flag to perform depth testing in projection.")
+    parser.add_argument("--stride", default=16, type=int, help="Used in projection to process small chunks of the pointcloud in parallel. \
+        It must be a divisor of both width and height. (valid only for --depth_test")
 
     args = parser.parse_args()
     if args.output_dir: mkdir(args.output_dir)
