@@ -2,6 +2,13 @@
     X = Right axis
     Y = Up axis
     Z = Forward axis
+
+
+
+    Ipad:
+    X = left 
+    Y = up 
+    Z = forward 
 '''
 import os
 import errno
@@ -342,8 +349,8 @@ def calculate_Extrinsics(k):
 
 def projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb):
     Xformed_pc = torch.matmul(Ext, room_xyz)
-    all_proj_x = (width / (2 * np.pi)) * torch.atan(torch.div(Xformed_pc[1], Xformed_pc[0])) * aspect_ratio + 0.5 * width
-    all_proj_y = (height / np.pi) * torch.atan(torch.div(Xformed_pc[2], torch.sqrt(torch.pow(Xformed_pc[0], 2) + torch.pow(Xformed_pc[1], 2)))) + 0.5 * height
+    all_proj_x = (width / (2 * np.pi)) * torch.atan(torch.div(-Xformed_pc[2], Xformed_pc[0])) * aspect_ratio + 0.5 * width
+    all_proj_y = (height / np.pi) * torch.atan(torch.div(-Xformed_pc[1], torch.sqrt(torch.pow(Xformed_pc[0], 2) + torch.pow(Xformed_pc[2], 2)))) + 0.5 * height
     all_proj_depth = torch.abs(Xformed_pc[2]) # USE IT TO DO Z FIGHTING !!!!
     #all_proj_depth = torch.norm(Xformed_pc[0:3], p=2, dim=0).unsqueeze(1)
     rasterized = torch.zeros((height, width, 3), dtype=torch.uint8, device=device)
