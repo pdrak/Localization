@@ -76,7 +76,7 @@ def main(args):
     room_rgb = torch.tensor(room_rgb, dtype=torch.uint8, device=device)
     init_Projected = []
     for Ext in Extrinsics:
-        init_Projected.append(projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb))
+        init_Projected.append(projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, args.axis, args.stride))
     time_from(t3, "PROJECTIONS", args.debug)
 
     # Calculate Histogram loss for all initial poses
@@ -122,7 +122,7 @@ def main(args):
         for j in range(args.itters):
             opt.zero_grad()
             Ext = calculate_Extrinsics(pose)
-            projected = projection(Ext, room_xyz, Intr, room_rgb, sensor_x_max, sensor_x_min, sensor_y_max, sensor_y_min)
+            projected = projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, args.axis, args.stride)
             if len(projected) < args.min_vertex_count:
                 loss = torch.tensor(float('inf'), device=device)
                 break # abandon pose if its optimization got you to a sparse view
@@ -340,14 +340,40 @@ def calculate_Extrinsics(k):
     return Ext_inv
 
 
-def projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb):
+# axis = tupple containing the X,Y,Z correspondences with signs (e.g. 3,-1,-2) 
+def projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, axis=[3,1,2], stride=16):
     Xformed_pc = torch.matmul(Ext, room_xyz)
-    all_proj_x = (width / (2 * np.pi)) * torch.atan(torch.div(Xformed_pc[1], Xformed_pc[0])) * aspect_ratio + 0.5 * width
-    all_proj_y = (height / np.pi) * torch.atan(torch.div(Xformed_pc[2], torch.sqrt(torch.pow(Xformed_pc[0], 2) + torch.pow(Xformed_pc[1], 2)))) + 0.5 * height
-    all_proj_depth = torch.abs(Xformed_pc[2]) # USE IT TO DO Z FIGHTING !!!!
-    #all_proj_depth = torch.norm(Xformed_pc[0:3], p=2, dim=0).unsqueeze(1)
+    X = Xformed_pc[abs(axis[0])-1] * torch.sign(torch.tensor(axis[0]))
+    Y = Xformed_pc[abs(axis[1])-1] * torch.sign(torch.tensor(axis[1]))
+    Z = Xformed_pc[abs(axis[2])-1] * torch.sign(torch.tensor(axis[2]))
+    
+    all_proj_x = (width / (2 * np.pi)) * torch.atan(torch.div(Y, X)) * aspect_ratio + 0.5 * width
+    all_proj_y = (height / np.pi) * torch.atan(torch.div(Z, torch.sqrt(torch.pow(X, 2) + torch.pow(Y, 2)))) + 0.5 * height
+    all_proj_z = torch.norm(Xformed_pc[0:3], p=2, dim=0)
+    
+    #rasterized[all_proj_y.long(), all_proj_x.long(), :] = room_rgb[:] # without z-fighting
+    
+    if width % stride + height % stride != 0:
+        raise ValueError("Stride should be a divisor of both height and width!")
+    
     rasterized = torch.zeros((height, width, 3), dtype=torch.uint8, device=device)
-    rasterized[all_proj_y.long(), all_proj_x.long(), :] = room_rgb[:]
+    # aux must be Vertices x Width x Height. It is too big, so we process it in smaller chunks using stride.
+    for y in range(0, height, height//stride):
+        for x in range(0, width, width//stride):
+            # find the vertices that are projected in this chunk.
+            in_chunk = (all_proj_y.long() >= y) & (all_proj_y.long() < y + height//stride) & \
+                (all_proj_x.long() >= x) & (all_proj_x.long() < x + width//stride)
+            aux = torch.full((in_chunk.sum().item(), height//stride, width//stride), np.inf, dtype=torch.float32, device=device)
+            # aux is N(chunk) x Width x Height where the N index acts as the vertex position/id in the original all_proj and room_rgb arrays.
+            aux[torch.arange(in_chunk.sum().item()), all_proj_y[in_chunk].long() - y, all_proj_x[in_chunk].long() - x] = all_proj_z[in_chunk]
+            if aux.shape[0] == 0:
+                continue # if no vertices are projected in this chunk
+            # aux is initialized with inf, enabling argmin to return position/id of the smallest distance
+            occupied = aux.amin(dim=0) != np.inf # amin returns min value
+            occupied_indices = torch.argmin(aux, dim=0) # argmin returns min position/id
+            # paint the chunk
+            rasterized[y:y+height//stride, x:x+width//stride, :][occupied, :] = room_rgb[in_chunk, :][occupied_indices[occupied], :]
+    
     if args.show_projections:
         rasterized_cpu = rasterized.cpu().detach().numpy()
         cv2.imshow("--show_projections", cv2.cvtColor(rasterized_cpu, cv2.COLOR_RGB2BGR))
@@ -580,7 +606,7 @@ if __name__ == "__main__":
     parser.add_argument("--best_K", default=10, type=int, help="first stage's best(histogram) number of poses to keep")
     parser.add_argument("--histo_bin_size", default=2, type=int, help="histogram's bin size")
     parser.add_argument("--itters", default=150, type=int, help="gradient-descend max itterations per pose")
-    parser.add_argument("--lr", default=0.06, type=float, help="initial learning-rate")
+    parser.add_argument("--lr", default=0.05, type=float, help="initial learning-rate")
     parser.add_argument("--sampl_mode", default='bilinear',
         help="way of sampling float coordinates on the query image [\'bilinear\' \'bicubic\']")
     parser.add_argument("--sampl_loss", default='L2', help="sampling loss type [\'L1\' \'L2\']")
@@ -591,6 +617,10 @@ if __name__ == "__main__":
     parser.add_argument("--scheduler", default='cos', help="scheduler type [\'no\' \'rop\' \'step\' \'cos\']")
     parser.add_argument("--rendering_width", default=512, type=int,
         help="rasterization / rendering opperations will be done in this resolution across the pipeline")
+    parser.add_argument("--axis", nargs=3, default=[3,1,2], type=int,
+        help="list containing the X,Y,Z correspondences with signs (e.g. 3 -1 -2)")
+    parser.add_argument("--stride", default=16, type=int,
+        help="Used in projection to process small chunks of the pointcloud in parallel. It must be a divisor of both width and height.")
 
     args = parser.parse_args()
     if args.output_dir: mkdir(args.output_dir)
