@@ -130,11 +130,10 @@ def main(args):
             if projected[:,:,1].count_nonzero() < args.min_vertex_count:
                 loss = torch.tensor(float('inf'), device=device)
                 break # abandon pose if its optimization got you to a sparse view
-            
             if args.constrained_optimization:
-                loss = sampling_loss_constrained(pose, room_bbox, projected, query_img, query_img_aspect_ratio, args.sampl_mode, args.sampl_loss, args.penalty_factor)
+                loss = sampling_loss_constrained(pose, room_bbox, projected, query_img, args.sampl_mode, args.sampl_loss, args.penalty_factor)
             else:
-                loss = sampling_loss(projected, query_img, query_img_aspect_ratio, args.sampl_mode, args.sampl_loss)
+                loss = sampling_loss(projected, query_img, args.sampl_mode, args.sampl_loss)
             loss.backward()
             opt.step()
             if args.scheduler != 'no':
@@ -343,8 +342,8 @@ def calculate_Extrinsics(k):
     return Ext_inv
 
 
-# axis = tupple containing the X,Y,Z correspondences with signs (e.g. 3,-1,-2) 
 def projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, axis=[3,1,2], depth_test=False, stride=16):
+# axis = tupple containing the X,Y,Z correspondences with signs (e.g. 3,-1,-2) 
     Xformed_pc = torch.matmul(Ext, room_xyz)
     X = Xformed_pc[abs(axis[0])-1] * torch.sign(torch.tensor(axis[0]))
     Y = Xformed_pc[abs(axis[1])-1] * torch.sign(torch.tensor(axis[1]))
@@ -423,7 +422,7 @@ def histogram_loss_all(query_img, init_Projected, full_histo=False):
     return hist_losses
 
 
-def sampling_loss(projected, query_img, query_img_aspect_ratio, sampl_mode='bilinear', sampl_loss='L2'):
+def sampling_loss(projected, query_img, sampl_mode='bilinear', sampl_loss='L2'):
     x_pixels = projected[:,0]
     y_pixels = projected[:,1] * query_img_aspect_ratio
     query_img_vectorized = torch.nn.functional.grid_sample(
@@ -438,16 +437,11 @@ def sampling_loss(projected, query_img, query_img_aspect_ratio, sampl_mode='bili
     elif sampl_loss == 'L2':
         loss = torch.norm(projected[:, 2:] - query_img_vectorized.permute(3,1,0,2).squeeze(), p=2, dim=1).mean()
     else:
-        raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
-    
-    if args.show_query_sampling:
-        show_grid_img(query_img.shape[0]//4, query_img.shape[1]//4, query_img_vectorized.squeeze().t(), projected)
-        
+        raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")    
     return loss
 
 
-def sampling_loss_constrained(
-    pose, room_bbox, projected, query_img, query_img_aspect_ratio, sampl_mode='bilinear', sampl_loss='L2', penalty_factor=1000):
+def sampling_loss_constrained(pose, room_bbox, projected, query_img, sampl_mode='bilinear', sampl_loss='L2', penalty_factor=1000):
     x_pixels = projected[:,0]
     y_pixels = projected[:,1] * query_img_aspect_ratio
     query_img_vectorized = torch.nn.functional.grid_sample(
@@ -489,10 +483,6 @@ def sampling_loss_constrained(
         pose[5] - args.max_roll_deg * np.pi / 180.0)
     loss += penalty_factor * torch.nn.functional.relu(
         -args.max_roll_deg * np.pi / 180.0 - pose[5])
-    
-    if args.show_query_sampling:
-        show_grid_img(query_img.shape[0]//4, query_img.shape[1]//4, query_img_vectorized.squeeze().t(), projected)
-        
     return loss
 
 
