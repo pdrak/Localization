@@ -131,9 +131,9 @@ def main(args):
                 loss = torch.tensor(float('inf'), device=device)
                 break # abandon pose if its optimization got you to a sparse view
             if args.constrained_optimization:
-                loss = sampling_loss_constrained(pose, room_bbox, projected, query_img, args.sampl_mode, args.sampl_loss, args.penalty_factor)
+                loss = sampling_loss_constrained(pose, room_bbox, projected, query_img, args.sampl_loss, args.penalty_factor)
             else:
-                loss = sampling_loss(projected, query_img, args.sampl_mode, args.sampl_loss)
+                loss = sampling_loss(projected, query_img, args.sampl_loss)
             loss.backward()
             opt.step()
             if args.scheduler != 'no':
@@ -422,39 +422,21 @@ def histogram_loss_all(query_img, init_Projected, full_histo=False):
     return hist_losses
 
 
-def sampling_loss(projected, query_img, sampl_mode='bilinear', sampl_loss='L2'):
-    x_pixels = projected[:,0]
-    y_pixels = projected[:,1] * query_img_aspect_ratio
-    query_img_vectorized = torch.nn.functional.grid_sample(
-        input = query_img.permute(2,0,1).unsqueeze(0).float(),
-        grid = torch.vstack((x_pixels, y_pixels)).permute(1,0).unsqueeze(0).unsqueeze(0),
-        padding_mode = 'border',
-        mode = sampl_mode,
-        align_corners = False
-    )
+def sampling_loss(projected, query_img, sampl_loss='L2'):
     if sampl_loss == 'L1':
-        loss = torch.norm(projected[:, 2:] - query_img_vectorized.permute(3,1,0,2).squeeze(), p=1, dim=1).mean()
+        loss = torch.norm(projected.float() - query_img.float(), p=1, dim=2).mean()
     elif sampl_loss == 'L2':
-        loss = torch.norm(projected[:, 2:] - query_img_vectorized.permute(3,1,0,2).squeeze(), p=2, dim=1).mean()
+        loss = torch.norm(projected.float() - query_img.float(), p=2, dim=2).mean()
     else:
         raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")    
     return loss
 
 
-def sampling_loss_constrained(pose, room_bbox, projected, query_img, sampl_mode='bilinear', sampl_loss='L2', penalty_factor=1000):
-    x_pixels = projected[:,0]
-    y_pixels = projected[:,1] * query_img_aspect_ratio
-    query_img_vectorized = torch.nn.functional.grid_sample(
-        input = query_img.permute(2,0,1).unsqueeze(0).float(),
-        grid = torch.vstack((x_pixels, y_pixels)).permute(1,0).unsqueeze(0).unsqueeze(0),
-        padding_mode = 'border',
-        mode = sampl_mode,
-        align_corners = False
-    )
+def sampling_loss_constrained(pose, room_bbox, projected, query_img, sampl_loss='L2', penalty_factor=1000):
     if sampl_loss == 'L1':
-        loss = torch.norm(projected[:, 2:] - query_img_vectorized.permute(3,1,0,2).squeeze(), p=1, dim=1).mean()
+        loss = torch.norm(projected.float() - query_img.float(), p=1, dim=2).mean()
     elif sampl_loss == 'L2':
-        loss = torch.norm(projected[:, 2:] - query_img_vectorized.permute(3,1,0,2).squeeze(), p=2, dim=1).mean()
+        loss = torch.norm(projected.float() - query_img.float(), p=2, dim=2).mean()
     else:
         raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
     
@@ -574,8 +556,6 @@ if __name__ == "__main__":
     parser.add_argument("--histo_bin_size", default=2, type=int, help="histogram's bin size")
     parser.add_argument("--itters", default=150, type=int, help="gradient-descend max itterations per pose")
     parser.add_argument("--lr", default=0.05, type=float, help="initial learning-rate")
-    parser.add_argument("--sampl_mode", default='bilinear',
-        help="way of sampling float coordinates on the query image [\'bilinear\' \'bicubic\']")
     parser.add_argument("--sampl_loss", default='L2', help="sampling loss type [\'L1\' \'L2\']")
     parser.add_argument("--constrained_optimization", action="store_true",
         help="flag to enforce optimized pose to fall inside the room's bounding-box")
