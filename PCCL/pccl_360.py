@@ -30,6 +30,7 @@ def main(args):
     room_ply = PlyData.read(args.room_ply)["vertex"]
     query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
     time_from(t0, "OPEN PLY AND QUERY IMAGE", args.debug)
+    
     room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
     aspect_ratio = query_img.shape[1] / query_img.shape[0]
@@ -38,7 +39,6 @@ def main(args):
     aspect_ratio = width / height
     query_img = cv2.resize(query_img, (width, height), interpolation=cv2.INTER_LANCZOS4)
     query_img = torch.tensor(query_img, dtype=torch.uint8, device=device)
-    
     # Calculate room's bounding-box
     room_bbox = {
         "x_min": room_xyz[0].min(),
@@ -63,48 +63,52 @@ def main(args):
         el = PlyElement.describe(vertex, 'vertex')
         PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses.ply"))
 
-    # Calculate Extrinsics for all initial poses
-    t2 = time.time()
-    Extrinsics = []
-    for k in init_Poses:
-        Extrinsics.append(calculate_Extrinsics(k))
-    time_from(t2, "EXTRINSICS", args.debug)
-    
-    # Project pointcloud to all poses
-    t3 = time.time()
     room_xyz = torch.tensor(room_xyz, dtype=torch.float32, device=device)
     room_rgb = torch.tensor(room_rgb, dtype=torch.uint8, device=device)
-    init_Projected = []
-    for Ext in Extrinsics:
-        init_Projected.append(projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, args.axis, args.depth_test, args.stride))
-    time_from(t3, "PROJECTIONS", args.debug)
 
-    # Calculate Histogram loss for all initial poses
-    t4 = time.time()
-    hist_loss = histogram_loss_all(query_img, init_Projected)
-    time_from(t4, "HISTOGRAMS", args.debug)
+    if not args.skip_histo:
+        # Calculate Extrinsics for all initial poses
+        init_Extrinsics = []
+        for k in init_Poses:
+            init_Extrinsics.append(calculate_Extrinsics(k))
 
-    # Sort initial_poses by histogram loss and pick the k-best  
-    sorted_init_Projected = [x for _,x in sorted(zip(hist_loss, init_Projected), key=lambda y: y[0])][0:args.best_K]
-    sorted_init_Poses = [x for _,x in sorted(zip(hist_loss, init_Poses), key=lambda y: y[0])][0:args.best_K]
-    
-    if args.show_best_histo:
-        sorted_indices = range(len(init_Projected))
-        sorted_indices = [x for _,x in sorted(zip(hist_loss, sorted_indices), key=lambda y: y[0])][0:args.best_K]
-        sorted_hist_loss = sorted(hist_loss)
-        for i, k, m, n in zip(sorted_indices, sorted_init_Projected, sorted_hist_loss, sorted_init_Poses):
-            if args.query_img_poses:
-                print(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
-                logger.info(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
-            show_rasterized(k, "--show_best_histo")
+        # Project pointcloud to all poses
+        t3 = time.time()
+        init_Projected = []
+        for Ext in init_Extrinsics:
+            projected = projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, args.axis, args.depth_test, args.stride)
+            init_Projected.append(projected)
+            if args.show_projections: show_rasterized(projected, "--show_projections", args.dilated_prints)    
+        time_from(t3, "PROJECTIONS", args.debug)
+
+        # Calculate Histogram loss for all initial poses
+        t4 = time.time()
+        hist_loss = histogram_loss_all(query_img, init_Projected, args.full_histo)
+        time_from(t4, "HISTOGRAMS", args.debug)
+
+        # Sort initial_poses by histogram loss and pick the k-best  
+        init_Projected = [x for _,x in sorted(zip(hist_loss, init_Projected), key=lambda y: y[0])][0:args.best_K]
+        init_Poses = [x for _,x in sorted(zip(hist_loss, init_Poses), key=lambda y: y[0])][0:args.best_K]
+        
+        if args.show_best_histo:
+            sorted_indices = [x for _,x in sorted(zip(hist_loss, range(len(hist_loss))), key=lambda y: y[0])][0:args.best_K]
+            sorted_hist_loss = sorted(hist_loss)
+            for i, k, m, n in zip(sorted_indices, init_Projected, sorted_hist_loss, init_Poses):
+                if args.query_img_poses:
+                    print(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
+                    logger.info(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
+                else:
+                    print(f"id: {i}     histogramm loss: {m}")
+                    logger.info(f"id: {i}     histogramm loss: {m}")
+                show_rasterized(k, "--show_best_histo", args.dilated_prints)
 
     # Optimization
     best_loss = torch.tensor(float('inf'), device=device)
     best_pose = None
     best_projected = None
-    for i in range(len(sorted_init_Projected)):
+    for i in range(len(init_Poses)):
         t5 = time.time()
-        pose = sorted_init_Poses[i]
+        pose = init_Poses[i]
         pose.requires_grad_()
         opt = torch.optim.Adam([pose], lr=args.lr)
         
@@ -123,13 +127,12 @@ def main(args):
             opt.zero_grad()
             Ext = calculate_Extrinsics(pose)
             projected = projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, args.axis, args.depth_test, args.stride)
-            if len(projected) < args.min_vertex_count:
+            if projected[:,:,1].count_nonzero() < args.min_vertex_count:
                 loss = torch.tensor(float('inf'), device=device)
                 break # abandon pose if its optimization got you to a sparse view
             
             if args.constrained_optimization:
-                loss = sampling_loss_constrained(\
-                    pose, room_bbox, projected, query_img, query_img_aspect_ratio, args.sampl_mode, args.sampl_loss, args.penalty_factor)
+                loss = sampling_loss_constrained(pose, room_bbox, projected, query_img, query_img_aspect_ratio, args.sampl_mode, args.sampl_loss, args.penalty_factor)
             else:
                 loss = sampling_loss(projected, query_img, query_img_aspect_ratio, args.sampl_mode, args.sampl_loss)
             loss.backward()
@@ -145,7 +148,7 @@ def main(args):
                     metric = calculate_metrics(pose)
                     print(f"Metric: {metric.item()}")
                     logger.info(f"Metric: {metric.item()}")
-                show_proj_img(query_img_height//4, query_img_width//4, projected, wait=1)
+                show_rasterized(projected, "--show_optimization", args.dilated_prints, wait=2)
         
         if loss < best_loss:
             best_loss = loss
@@ -173,7 +176,7 @@ def main(args):
     
     t6 = time.time()
     # Save best pose as image
-    save_proj_img(query_img_height//4, query_img_width//4, best_projected, os.path.join(args.output_dir, f_base + ".png"))
+    save_rasterized(best_projected, os.path.join(args.output_dir, f_base + ".png"), args.dilated_prints)
     # Save best pose as csv
     with open(f_base + ".csv", 'w', newline='') as csvfile:
         writer = csv.writer(csvfile)
@@ -356,6 +359,7 @@ def projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, axis=[3,1,2
         (height / np.pi) * torch.atan(torch.div(Z, torch.sqrt(torch.pow(X, 2) + torch.pow(Y, 2)))) + 0.5 * height,
         min=0, max=height-1)
     all_proj_z = torch.norm(Xformed_pc[0:3], p=2, dim=0)
+    del Xformed_pc, X, Y, Z
     
     rasterized = torch.zeros((height, width, 3), dtype=torch.uint8, device=device)
     if not depth_test:
@@ -378,43 +382,45 @@ def projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, axis=[3,1,2
                 occupied_indices = torch.argmin(aux, dim=0) # argmin returns min position/id
                 # paint the chunk
                 rasterized[y:y+height//stride, x:x+width//stride, :][occupied, :] = room_rgb[in_chunk, :][occupied_indices[occupied], :]
-    
-    if args.show_projections:
-        show_rasterized(rasterized, "--show_projections")
-        
     return rasterized
 
 
-def show_rasterized(rasterized, name="", wait=0):
+def show_rasterized(rasterized, name="", dilated_prints=False, wait=0) :
     rasterized_cpu = rasterized.cpu().detach().numpy()
+    if dilated_prints:
+        rasterized_cpu = cv2.dilate(rasterized_cpu, np.ones((3,3), np.uint8))
     cv2.imshow(name, cv2.cvtColor(rasterized_cpu, cv2.COLOR_RGB2BGR))
     cv2.waitKey(wait)
     
 
-def histogram_loss_all(query_img, init_Projected):
+def histogram_loss_all(query_img, init_Projected, full_histo=False):
     query_img = query_img.cpu().numpy() # in torch 1.10 we will use torch.histogram
+    
     green_hist_query = np.histogram(query_img[:,:,1], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
-    #red_hist_query = np.histogram(query_img[:,:,0], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
-    #blue_hist_query = np.histogram(query_img[:,:,2], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+    if full_histo:
+        red_hist_query = np.histogram(query_img[:,:,0], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+        blue_hist_query = np.histogram(query_img[:,:,2], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
     
-    hist_loss = []
+    hist_losses = []
     for k in init_Projected:
-        if len(k) < args.min_vertex_count:
-            hist_loss.append(np.float64('inf'))
+        if k[:,:,1].count_nonzero() < args.min_vertex_count:
+            hist_losses.append(float('inf'))
             continue
-        green_proj = k[:,3].cpu().detach().numpy()
-        green_hist_proj = np.histogram(green_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
-        #red_proj = k[:,2].cpu().detach().numpy()
-        #red_hist_proj = np.histogram(red_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
-        #blue_proj = k[:,4].cpu().detach().numpy()
-        #blue_hist_proj = np.histogram(blue_proj, bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+        
+        k = k.cpu().detach().numpy()
+        green_hist_proj = np.histogram(k[:,:,1], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+        if full_histo:
+            red_hist_proj = np.histogram(k[:,:,0], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
+            blue_hist_proj = np.histogram(k[:,:,2], bins=256//args.histo_bin_size, range=(0,255), density=True)[0]
     
-        green_hist_loss = abs(green_hist_query - green_hist_proj).sum()
-        #red_hist_loss = abs(red_hist_query - red_hist_proj).sum()
-        #blue_hist_loss = abs(blue_hist_query - blue_hist_proj).sum()
-        rgb_hist_loss = green_hist_loss #+ red_hist_loss + blue_hist_loss
-        hist_loss.append(rgb_hist_loss)
-    return hist_loss
+        rgb_loss = abs(green_hist_query - green_hist_proj).mean()
+        if full_histo:
+            rgb_loss += abs(red_hist_query - red_hist_proj).mean()
+            rgb_loss += abs(blue_hist_query - blue_hist_proj).mean()
+            rgb_loss /= 3
+        hist_losses.append(rgb_loss)
+        
+    return hist_losses
 
 
 def sampling_loss(projected, query_img, query_img_aspect_ratio, sampl_mode='bilinear', sampl_loss='L2'):
@@ -501,19 +507,11 @@ def calculate_metrics(current_pose):
     return L2
 
 
-def save_rasterized(rasterized, path):
-    filtered_proj = filtered_proj.cpu().detach().numpy()
-    img_w_half = img_w//2 - 0.5
-    img_h_half = img_h//2 - 0.5
-    img = np.zeros((img_h, img_w, 3), dtype='uint8')
-    for k in filtered_proj:
-        x_pixel = ((k[0] * img_w_half) + img_w_half).astype(int)
-        y_pixel = ((k[1] * img_w_half) + img_h_half).astype(int)
-        img[y_pixel][x_pixel][0] = k[2]
-        img[y_pixel][x_pixel][1] = k[3]
-        img[y_pixel][x_pixel][2] = k[4]
-    img = cv2.dilate(img, np.ones((5,5), np.uint8))
-    cv2.imwrite(path, cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+def save_rasterized(rasterized, path, dilated_prints=False):
+    rasterized_cpu = rasterized.cpu().detach().numpy()
+    if dilated_prints:
+        rasterized_cpu = cv2.dilate(rasterized_cpu, np.ones((3,3), np.uint8))
+    cv2.imwrite(path, cv2.cvtColor(rasterized_cpu, cv2.COLOR_BGR2RGB))
 
 
 def time_from(start_time, description, debug=True):
@@ -598,9 +596,13 @@ if __name__ == "__main__":
         help="rasterization / rendering opperations will be done in this resolution across the pipeline")
     parser.add_argument("--axis", nargs=3, default=[3,1,2], type=int,
         help="list containing the X,Y,Z correspondences with signs (e.g. 3 -1 -2)")
-    parser.add_argument("--depth_test", action="store_true", help="flag to perform depth testing in projection.")
+    parser.add_argument("--depth_test", action="store_true", help="flag to perform depth testing in projection (PAINFULLY SLOW!)")
     parser.add_argument("--stride", default=16, type=int, help="Used in projection to process small chunks of the pointcloud in parallel. \
         It must be a divisor of both width and height. (valid only for --depth_test")
+    parser.add_argument("--full_histo", action="store_true", help="flag to calculate histrogram-loss for all the color channels. \
+        By default, it calculates histogram only for the green color.")
+    parser.add_argument("--dilated_prints", action="store_true", help="flag to use dilation in image outputs.")
+    parser.add_argument("--skip_histo", action="store_true", help="flag to skip histogram stage.")
 
     args = parser.parse_args()
     if args.output_dir: mkdir(args.output_dir)
