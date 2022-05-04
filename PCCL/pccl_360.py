@@ -51,7 +51,9 @@ def main(args):
     
     # Create initial random poses
     t1 = time.time()
-    if args.room_exr:
+    if args.init_point_xyz:
+        init_Poses = initial_poses_around_a_point(room_bbox, args.init_point_xyz, args.init_point_max_translation_m)
+    elif args.room_exr:
         init_Poses = initial_poses_from_exr(room_bbox)
     else:
         init_Poses = initial_poses_from_pc(room_bbox)
@@ -306,6 +308,53 @@ def initial_poses_from_pc(room_bbox):
     return init_P
 
 
+def initial_poses_around_a_point(room_bbox, init_point_xyz, init_point_max_translation_m):
+    # Create translations Ts
+    Ts = [np.zeros(3)]
+    count_attempts = 0
+    count_T = 1
+    while True:
+        count_attempts += 1
+        if count_attempts >= args.init_max_attempts or count_T >= args.init_T:
+            if args.debug:
+                print("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
+                logger.info("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
+            break
+        
+        vertex = (
+            random.uniform(room_bbox['x_min'] + args.min_distance_from_end_m, room_bbox['x_max'] - args.min_distance_from_end_m),
+            random.uniform(room_bbox['y_min'] + args.min_dist_from_floor_m, room_bbox['y_max'] - args.min_dist_from_ceiling_m),
+            random.uniform(room_bbox['z_min'] + args.min_distance_from_end_m, room_bbox['z_max'] - args.min_distance_from_end_m),
+        )
+        T = np.asarray(vertex)
+
+        discard_pose = False
+        for k in Ts:
+            if np.linalg.norm(T - k) < args.min_distance_between_poses_m:
+                discard_pose = True
+                break
+        if discard_pose: continue
+
+        Ts.append(T)
+        count_T += 1
+
+    # Create rotations
+    init_P = []
+    for k in Ts:
+        yaw_offset_deg = random.uniform(0, 360)
+        for m in range(args.init_views_per_T):
+            yaw = (m * 360.0 / args.init_views_per_T + yaw_offset_deg) % 360
+            yaw *= np.pi / 180.0
+            pitch = random.uniform(args.min_pitch_deg, args.max_pitch_deg) * (random.getrandbits(1) * 2 - 1)
+            pitch *= np.pi / 180.0
+            roll = random.uniform(args.min_roll_deg, args.max_roll_deg) * (random.getrandbits(1) * 2 - 1)
+            roll *= np.pi / 180.0
+            init_P.append([k[0], k[1], k[2], yaw, pitch, roll])
+            
+    init_P = torch.tensor(init_P, dtype=torch.float32, device=device)
+    return init_P
+
+
 def calculate_Extrinsics(k):
     # https://en.wikipedia.org/wiki/Rotation_matrix (α=roll_rad|z, β=yaw_rad|y, γ=pitch_rad|x) and just use the Inverse of it
     x_trans = k[0]
@@ -358,7 +407,6 @@ def projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, axis=[3,1,2
         (height / np.pi) * torch.atan(torch.div(Z, torch.sqrt(torch.pow(X, 2) + torch.pow(Y, 2)))) + 0.5 * height,
         min=0, max=height-1)
     all_proj_z = torch.norm(Xformed_pc[0:3], p=2, dim=0)
-    del Xformed_pc, X, Y, Z
     
     rasterized = torch.zeros((height, width, 3), dtype=torch.uint8, device=device)
     if not depth_test:
@@ -573,6 +621,10 @@ if __name__ == "__main__":
         By default, it calculates histogram only for the green color.")
     parser.add_argument("--dilated_prints", action="store_true", help="flag to use dilation in image outputs.")
     parser.add_argument("--skip_histo", action="store_true", help="flag to skip histogram stage.")
+    parser.add_argument("--init_point_xyz", nargs=3, type=float,
+        help="list containing the coordinates of the center point around which the algorithm will search for random initial points (e.g. 3.1 -1.2 2.0).")
+    parser.add_argument("--init_point_max_translation_m", default=2.0, type=float,
+        help="max translation around the --init_point_xyz point to search for random initial points")
 
     args = parser.parse_args()
     if args.output_dir: mkdir(args.output_dir)
