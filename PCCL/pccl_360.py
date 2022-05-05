@@ -274,6 +274,11 @@ def initial_poses_from_pc(room_bbox):
                 logger.info("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
             break
         
+        if room_bbox['x_min'] + args.min_distance_from_end_m > room_bbox['x_max'] - args.min_distance_from_end_m \
+            or room_bbox['y_min'] + args.min_dist_from_floor_m > room_bbox['y_max'] - args.min_dist_from_ceiling_m \
+            or room_bbox['z_min'] + args.min_distance_from_end_m > room_bbox['z_max'] - args.min_distance_from_end_m:
+            break
+        
         vertex = (
             random.uniform(room_bbox['x_min'] + args.min_distance_from_end_m, room_bbox['x_max'] - args.min_distance_from_end_m),
             random.uniform(room_bbox['y_min'] + args.min_dist_from_floor_m, room_bbox['y_max'] - args.min_dist_from_ceiling_m),
@@ -310,7 +315,7 @@ def initial_poses_from_pc(room_bbox):
 
 def initial_poses_around_a_point(room_bbox, init_point_xyz, init_point_max_translation_m):
     # Create translations Ts
-    Ts = [np.zeros(3)]
+    Ts = [np.array(init_point_xyz)]
     count_attempts = 0
     count_T = 1
     while True:
@@ -321,10 +326,18 @@ def initial_poses_around_a_point(room_bbox, init_point_xyz, init_point_max_trans
                 logger.info("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
             break
         
+        if room_bbox['x_min'] + args.min_distance_from_end_m > room_bbox['x_max'] - args.min_distance_from_end_m \
+            or room_bbox['y_min'] + args.min_dist_from_floor_m > room_bbox['y_max'] - args.min_dist_from_ceiling_m \
+            or room_bbox['z_min'] + args.min_distance_from_end_m > room_bbox['z_max'] - args.min_distance_from_end_m:
+            break
+        
         vertex = (
-            random.uniform(room_bbox['x_min'] + args.min_distance_from_end_m, room_bbox['x_max'] - args.min_distance_from_end_m),
-            random.uniform(room_bbox['y_min'] + args.min_dist_from_floor_m, room_bbox['y_max'] - args.min_dist_from_ceiling_m),
-            random.uniform(room_bbox['z_min'] + args.min_distance_from_end_m, room_bbox['z_max'] - args.min_distance_from_end_m),
+            np.clip(random.uniform(init_point_xyz[0] - init_point_max_translation_m, init_point_xyz[0] + init_point_max_translation_m),
+                    a_min=room_bbox['x_min'] + args.min_distance_from_end_m, a_max=room_bbox['x_max'] - args.min_distance_from_end_m),
+            np.clip(random.uniform(init_point_xyz[1] - init_point_max_translation_m, init_point_xyz[1] + init_point_max_translation_m), 
+                    a_min=room_bbox['y_min'] + args.min_dist_from_floor_m, a_max=room_bbox['y_max'] - args.min_dist_from_ceiling_m),
+            np.clip(random.uniform(init_point_xyz[2] - init_point_max_translation_m, init_point_xyz[2] + init_point_max_translation_m),
+                    a_min=room_bbox['z_min'] + args.min_distance_from_end_m, a_max=room_bbox['z_max'] - args.min_distance_from_end_m),
         )
         T = np.asarray(vertex)
 
