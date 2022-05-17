@@ -97,8 +97,9 @@ def main(args):
             sorted_hist_loss = sorted(hist_loss)
             for i, k, m, n in zip(sorted_indices, init_Projected, sorted_hist_loss, init_Poses):
                 if args.query_img_poses:
-                    print(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
-                    logger.info(f"id: {i}     histogramm loss: {m}     metric: {calculate_metrics(n).item()}")
+                    metric = calculate_metrics(n)
+                    print(f"id: {i}     histogramm loss: {m}     Metric L2 (m): {metric[0].item()} Angular Distance (rad): {metric[1].item()}")
+                    logger.info(f"id: {i}     histogramm loss: {m}     Metric L2 (m): {metric[0].item()} Angular Distance (rad): {metric[1].item()}")
                 else:
                     print(f"id: {i}     histogramm loss: {m}")
                     logger.info(f"id: {i}     histogramm loss: {m}")
@@ -147,8 +148,8 @@ def main(args):
                 logger.info(f"\nPose: {i}     Itteration: {j}     Loss: {loss.item()}     Pose: {pose.cpu().detach().numpy()}")
                 if args.query_img_poses:
                     metric = calculate_metrics(pose)
-                    print(f"Metric: {metric.item()}")
-                    logger.info(f"Metric: {metric.item()}")
+                    print(f"Metric L2 (m): {metric[0].item()} Angular Distance (rad): {metric[1].item()}")
+                    logger.info(f"Metric L2 (m): {metric[0].item()} Angular Distance (rad): {metric[1].item()}")
                 show_rasterized(projected, "--show_optimization", args.dilated_prints, wait=2)
         
         if loss < best_loss:
@@ -172,8 +173,8 @@ def main(args):
     logger.info(f"\nBest pose: {best_pose.cpu().detach().numpy()}     Loss: {best_loss.item()}")
     if args.query_img_poses:
         best_metric = calculate_metrics(best_pose)
-        print(f"Metric: {best_metric.item()}")
-        logger.info(f"Metric: {best_metric.item()}")
+        print(f"Metric L2 (m): {best_metric[0].item()} Angular Distance (rad): {best_metric[1].item()}")
+        logger.info(f"Metric L2 (m): {best_metric[0].item()} Angular Distance (rad): {best_metric[1].item()}")
     
     t6 = time.time()
     # Save best pose as image
@@ -537,7 +538,9 @@ def calculate_metrics(current_pose):
     query_pose = [float(line[1]), float(line[2]), float(line[3]), float(line[4][:-1]), 0, 0]
     query_pose = torch.tensor(query_pose, device=device)
     L2 = torch.norm(current_pose[0:3] - query_pose[0:3], p=2)
-    return L2
+    Angular_dist = torch.abs(current_pose[4] - query_pose[4]) # only for yaw
+    if Angular_dist > np.pi: Angular_dist = 2*np.pi - Angular_dist
+    return L2, Angular_dist
 
 
 def save_rasterized(rasterized, path, dilated_prints=False):

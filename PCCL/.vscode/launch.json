@@ -18,7 +18,7 @@
             "name": "localization_pccl",
             "type": "python",
             "request": "launch",
-            "program": "${file}",
+            "program": "pccl.py",
             "console": "integratedTerminal",
             "justMyCode": true,
             "args": [
@@ -64,7 +64,7 @@
             "name": "localization_pccl_dim",
             "type": "python",
             "request": "launch",
-            "program": "${file}",
+            "program": "pccl.py",
             "console": "integratedTerminal",
             "justMyCode": true,
             "args": [
