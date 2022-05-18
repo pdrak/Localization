@@ -538,7 +538,7 @@ def calculate_metrics(current_pose):
     query_pose = [float(line[1]), float(line[2]), float(line[3]), float(line[4][:-1]), 0, 0]
     query_pose = torch.tensor(query_pose, device=device)
     L2 = torch.norm(current_pose[0:3] - query_pose[0:3], p=2)
-    Angular_dist = torch.abs(current_pose[4] - query_pose[4]) # only for yaw
+    Angular_dist = torch.abs(current_pose[3] - query_pose[3]) # only for yaw
     if Angular_dist > np.pi: Angular_dist = 2*np.pi - Angular_dist
     return L2, Angular_dist
 
