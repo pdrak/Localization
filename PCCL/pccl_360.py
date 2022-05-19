@@ -38,7 +38,7 @@ def main(args):
     height = int(args.rendering_width/aspect_ratio)
     aspect_ratio = width / height
     query_img = cv2.resize(query_img, (width, height), interpolation=cv2.INTER_LANCZOS4)
-    query_img = torch.tensor(query_img, dtype=torch.uint8, device=device)
+    query_img = torch.tensor(query_img, dtype=torch.float32, device=device)
     # Calculate room's bounding-box
     room_bbox = {
         "x_min": room_xyz[0].min(),
@@ -66,7 +66,7 @@ def main(args):
         PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses.ply"))
 
     room_xyz = torch.tensor(room_xyz, dtype=torch.float32, device=device)
-    room_rgb = torch.tensor(room_rgb, dtype=torch.uint8, device=device)
+    room_rgb = torch.tensor(room_rgb, dtype=torch.float32, device=device)
 
     if not args.skip_histo:
         # Calculate Extrinsics for all initial poses
@@ -78,9 +78,9 @@ def main(args):
         t3 = time.time()
         init_Projected = []
         for Ext in init_Extrinsics:
-            projected = projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, args.axis, args.depth_test, args.stride)
+            projected = projection(Ext, width, height, room_xyz, room_rgb, args.axis, args.sampl_mode)
             init_Projected.append(projected)
-            if args.show_projections: show_rasterized(projected, "--show_projections", args.dilated_prints)    
+            if args.show_projections: show_rasterized(projected, "--show_projections")    
         time_from(t3, "PROJECTIONS", args.debug)
 
         # Calculate Histogram loss for all initial poses
@@ -103,7 +103,7 @@ def main(args):
                 else:
                     print(f"id: {i}     histogramm loss: {m}")
                     logger.info(f"id: {i}     histogramm loss: {m}")
-                show_rasterized(k, "--show_best_histo", args.dilated_prints)
+                show_rasterized(k, "--show_best_histo")
 
     # Optimization
     best_loss = torch.tensor(float('inf'), device=device)
@@ -129,8 +129,8 @@ def main(args):
         for j in range(args.itters):
             opt.zero_grad()
             Ext = calculate_Extrinsics(pose)
-            projected = projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, args.axis, args.depth_test, args.stride)
-            if projected[:,:,1].count_nonzero() < args.min_vertex_count:
+            projected = projection(Ext, width, height, room_xyz, room_rgb, args.axis, args.sampl_mode)
+            if (projected[:,:,1] > 1.0).sum() < args.min_vertex_count:
                 loss = torch.tensor(float('inf'), device=device)
                 break # abandon pose if its optimization got you to a sparse view
             if args.constrained_optimization:
@@ -143,14 +143,14 @@ def main(args):
                 sch.step(metrics=loss) if args.scheduler == 'rop' else sch.step()
 
             if args.show_optimization:
-                if j % 10 != 0: continue
+                if j % 5 != 0: continue
                 print(f"\nPose: {i}     Itteration: {j}     Loss: {loss.item()}     Pose: {pose.cpu().detach().numpy()}")
                 logger.info(f"\nPose: {i}     Itteration: {j}     Loss: {loss.item()}     Pose: {pose.cpu().detach().numpy()}")
                 if args.query_img_poses:
                     metric = calculate_metrics(pose)
                     print(f"Metric L2 (m): {metric[0].item()} Angular Distance (rad): {metric[1].item()}")
                     logger.info(f"Metric L2 (m): {metric[0].item()} Angular Distance (rad): {metric[1].item()}")
-                show_rasterized(projected, "--show_optimization", args.dilated_prints, wait=2)
+                show_rasterized(projected, "--show_optimization", wait=1)
         
         if loss < best_loss:
             best_loss = loss
@@ -178,7 +178,7 @@ def main(args):
     
     t6 = time.time()
     # Save best pose as image
-    save_rasterized(best_projected, os.path.join(args.output_dir, f_base + ".png"), args.dilated_prints)
+    save_rasterized(best_projected, os.path.join(args.output_dir, f_base + ".png"))
     # Save best pose as csv
     with open(f_base + ".csv", 'w', newline='') as csvfile:
         writer = csv.writer(csvfile)
@@ -405,51 +405,51 @@ def calculate_Extrinsics(k):
     return Ext_inv
 
 
-def projection(Ext, width, height, aspect_ratio, room_xyz, room_rgb, axis=[3,1,2], depth_test=False, stride=16):
+def projection(Ext, width, height, room_xyz, room_rgb, axis=[3,1,2], sampl_mode='bilinear'):
 # axis = tupple containing the X,Y,Z correspondences with signs (e.g. 3,-1,-2) 
     Xformed_pc = torch.matmul(Ext, room_xyz)
     X = Xformed_pc[abs(axis[0])-1] * torch.sign(torch.tensor(axis[0]))
     Y = Xformed_pc[abs(axis[1])-1] * torch.sign(torch.tensor(axis[1]))
     Z = Xformed_pc[abs(axis[2])-1] * torch.sign(torch.tensor(axis[2]))
     
-    all_proj_x = torch.clamp(
-        torch.where(X >= 0,
-            (width / (4 * np.pi)) * torch.atan(torch.div(Y, X)) * aspect_ratio + 0.25 * width,
-            (width / (4 * np.pi)) * torch.atan(torch.div(Y, X)) * aspect_ratio + 0.75 * width),
-        min=0, max=width-1)
-    all_proj_y = torch.clamp(
-        (height / np.pi) * torch.atan(torch.div(Z, torch.sqrt(torch.pow(X, 2) + torch.pow(Y, 2)))) + 0.5 * height,
-        min=0, max=height-1)
-    all_proj_z = torch.norm(Xformed_pc[0:3], p=2, dim=0)
+    all_proj_x = torch.where(X >= 0,
+        (width / (2 * np.pi)) * torch.atan(torch.div(Y, X)) / (0.5*width) - 0.5,
+        (width / (2 * np.pi)) * torch.atan(torch.div(Y, X)) / (0.5*width) + 0.5)
+    all_proj_y = (height / np.pi) * torch.atan(torch.div(Z, torch.sqrt(torch.pow(X, 2) + torch.pow(Y, 2)))) / (0.5*height)
     
-    rasterized = torch.zeros((height, width, 3), dtype=torch.uint8, device=device)
-    if not depth_test:
-        rasterized[all_proj_y.long(), all_proj_x.long()] = room_rgb
-    else:
-        # aux must be Vertices x Width x Height. It is too big, so we process it in smaller chunks using stride.
-        if width % stride + height % stride != 0:
-            raise ValueError("Stride should be a divisor of both height and width!")
-        for y in range(0, height, height//stride):
-            for x in range(0, width, width//stride):
-                # find the vertices that are projected in this chunk.
-                in_chunk = (all_proj_y >= y) & (all_proj_y < y + height//stride) & (all_proj_x >= x) & (all_proj_x < x + width//stride)
-                aux = torch.full((in_chunk.sum().item(), height//stride, width//stride), np.inf, dtype=torch.float32, device=device)
-                # aux is N(in chunk, so offset is needed) x Width x Height. N index acts as the vertex position/id in the original all_proj and room_rgb arrays.
-                aux[torch.arange(in_chunk.sum().item()), all_proj_y[in_chunk].long() - y, all_proj_x[in_chunk].long() - x] = all_proj_z[in_chunk]
-                if aux.shape[0] == 0:
-                    continue # if no vertices are projected in this chunk
-                # aux is initialized with inf, enabling argmin to return position/id of the smallest distance
-                occupied = aux.amin(dim=0) != np.inf # amin returns min value
-                occupied_indices = torch.argmin(aux, dim=0) # argmin returns min position/id
-                # paint the chunk
-                rasterized[y:y+height//stride, x:x+width//stride, :][occupied, :] = room_rgb[in_chunk, :][occupied_indices[occupied], :]
-    return rasterized
+    rasterized = torch.nn.functional.grid_sample(
+        input = torch.reshape(room_rgb.permute(1,0), (room_rgb.shape[1],height,width)).unsqueeze(0),
+        grid = torch.reshape(torch.vstack((all_proj_x, all_proj_y)).permute(1,0), (height,width,2)).unsqueeze(0),
+        padding_mode = 'border',
+        mode = sampl_mode,
+        align_corners = False)
+    
+    return torch.clamp(rasterized.squeeze(0).permute(1,2,0), min=0, max=255)
+
+    #### MINDBLOWING DEPTH TEST
+    ##    rasterized = torch.zeros((height, width, 3), dtype=torch.uint8, device=device)
+    ##    # aux must be Vertices x Width x Height. It is too big, so we process it in smaller chunks using stride.
+    ##    if width % stride + height % stride != 0:
+    ##        raise ValueError("Stride should be a divisor of both height and width!")
+    ##    all_proj_z = torch.norm(Xformed_pc[0:3], p=2, dim=0)
+    ##    for y in range(0, height, height//stride):
+    ##        for x in range(0, width, width//stride):
+    ##            # find the vertices that are projected in this chunk.
+    ##            in_chunk = (all_proj_y >= y) & (all_proj_y < y + height//stride) & (all_proj_x >= x) & (all_proj_x < x + width//stride)
+    ##            aux = torch.full((in_chunk.sum().item(), height//stride, width//stride), np.inf, dtype=torch.float32, device=device)
+    ##            # aux is N(in chunk, so offset is needed) x Width x Height. N index acts as the vertex position/id in the original all_proj and room_rgb arrays.
+    ##            aux[torch.arange(in_chunk.sum().item()), all_proj_y[in_chunk].long() - y, all_proj_x[in_chunk].long() - x] = all_proj_z[in_chunk]
+    ##            if aux.shape[0] == 0:
+    ##                continue # if no vertices are projected in this chunk
+    ##            # aux is initialized with inf, enabling argmin to return position/id of the smallest distance
+    ##            occupied = aux.amin(dim=0) != np.inf # amin returns min value
+    ##            occupied_indices = torch.argmin(aux, dim=0) # argmin returns min position/id
+    ##            # paint the chunk
+    ##            rasterized[y:y+height//stride, x:x+width//stride, :][occupied, :] = room_rgb[in_chunk, :][occupied_indices[occupied], :]
 
 
-def show_rasterized(rasterized, name="", dilated_prints=False, wait=0) :
-    rasterized_cpu = rasterized.cpu().detach().numpy()
-    if dilated_prints:
-        rasterized_cpu = cv2.dilate(rasterized_cpu, np.ones((3,3), np.uint8))
+def show_rasterized(rasterized, name="", wait=0) :
+    rasterized_cpu = rasterized.cpu().detach().numpy().astype(np.uint8)
     cv2.imshow(name, cv2.cvtColor(rasterized_cpu, cv2.COLOR_RGB2BGR))
     cv2.waitKey(wait)
     
@@ -464,7 +464,7 @@ def histogram_loss_all(query_img, init_Projected, full_histo=False):
     
     hist_losses = []
     for k in init_Projected:
-        if k[:,:,1].count_nonzero() < args.min_vertex_count:
+        if (k[:,:,1] > 1.0).sum() < args.min_vertex_count:
             hist_losses.append(float('inf'))
             continue
         
@@ -486,9 +486,9 @@ def histogram_loss_all(query_img, init_Projected, full_histo=False):
 
 def sampling_loss(projected, query_img, sampl_loss='L2'):
     if sampl_loss == 'L1':
-        loss = torch.norm(projected.float() - query_img.float(), p=1, dim=2).mean()
+        loss = torch.norm(projected - query_img, p=1, dim=2).mean()
     elif sampl_loss == 'L2':
-        loss = torch.norm(projected.float() - query_img.float(), p=2, dim=2).mean()
+        loss = torch.norm(projected - query_img, p=2, dim=2).mean()
     else:
         raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")    
     return loss
@@ -496,9 +496,9 @@ def sampling_loss(projected, query_img, sampl_loss='L2'):
 
 def sampling_loss_constrained(pose, room_bbox, projected, query_img, sampl_loss='L2', penalty_factor=1000):
     if sampl_loss == 'L1':
-        loss = torch.norm(projected.float() - query_img.float(), p=1, dim=2).mean()
+        loss = torch.norm(projected - query_img, p=1, dim=2).mean()
     elif sampl_loss == 'L2':
-        loss = torch.norm(projected.float() - query_img.float(), p=2, dim=2).mean()
+        loss = torch.norm(projected - query_img, p=2, dim=2).mean()
     else:
         raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
     
@@ -543,10 +543,8 @@ def calculate_metrics(current_pose):
     return L2, Angular_dist
 
 
-def save_rasterized(rasterized, path, dilated_prints=False):
-    rasterized_cpu = rasterized.cpu().detach().numpy()
-    if dilated_prints:
-        rasterized_cpu = cv2.dilate(rasterized_cpu, np.ones((3,3), np.uint8))
+def save_rasterized(rasterized, path):
+    rasterized_cpu = rasterized.cpu().detach().numpy().astype(np.uint8)
     cv2.imwrite(path, cv2.cvtColor(rasterized_cpu, cv2.COLOR_BGR2RGB))
 
 
@@ -621,6 +619,8 @@ if __name__ == "__main__":
     parser.add_argument("--itters", default=150, type=int, help="gradient-descend max itterations per pose")
     parser.add_argument("--lr", default=0.05, type=float, help="initial learning-rate")
     parser.add_argument("--sampl_loss", default='L2', help="sampling loss type [\'L1\' \'L2\']")
+    parser.add_argument("--sampl_mode", default='bilinear',
+        help="way of sampling float coordinates on the query image [\'bilinear\' \'bicubic\']")
     parser.add_argument("--constrained_optimization", action="store_true",
         help="flag to enforce optimized pose to fall inside the room's bounding-box")
     parser.add_argument("--penalty_factor", default=100000, type=float,
@@ -630,12 +630,8 @@ if __name__ == "__main__":
         help="rasterization / rendering opperations will be done in this resolution across the pipeline")
     parser.add_argument("--axis", nargs=3, default=[3,1,2], type=int,
         help="list containing the X,Y,Z correspondences with signs (e.g. 3 -1 -2)")
-    parser.add_argument("--depth_test", action="store_true", help="flag to perform depth testing in projection (PAINFULLY SLOW!)")
-    parser.add_argument("--stride", default=16, type=int, help="Used in projection to process small chunks of the pointcloud in parallel. \
-        It must be a divisor of both width and height. (valid only for --depth_test")
     parser.add_argument("--full_histo", action="store_true", help="flag to calculate histrogram-loss for all the color channels. \
         By default, it calculates histogram only for the green color.")
-    parser.add_argument("--dilated_prints", action="store_true", help="flag to use dilation in image outputs.")
     parser.add_argument("--skip_histo", action="store_true", help="flag to skip histogram stage.")
     parser.add_argument("--init_point_xyz", nargs=3, type=float,
         help="list containing the coordinates of the center point around which the algorithm will search for random initial points (e.g. 3.1 -1.2 2.0).")
