@@ -100,7 +100,7 @@ def main(args):
         t3 = time.time()
         pose = init_Poses[i]
         pose.requires_grad_()
-        opt = torch.optim.Adam([pose], lr=args.lr)
+        opt = torch.optim.Adam([pose], lr=args.lr, amsgrad=True)
         
         if args.scheduler == 'no':
             pass # no lr scheduler
@@ -122,15 +122,17 @@ def main(args):
             else:
                 loss = sampling_loss(room_rgb, projected, args.sampl_loss)
             loss.backward()
-            pose_backup = pose.clone()
+            
+            backup_pose = pose.detach().clone()
             opt.step()
             if torch.isnan(pose).sum() > 0:
-                pose = pose_backup
+                pose = backup_pose
                 break
+            
             if args.scheduler != 'no': sch.step(metrics=loss) if args.scheduler == 'rop' else sch.step()
 
             if args.show_optimization:
-                if j % 5 != 0: continue
+                if j % 2 != 0: continue
                 print(f"\nPose: {i}     Itteration: {j}     Loss: {loss.item()}     Pose: {pose.cpu().detach().numpy()}")
                 logger.info(f"\nPose: {i}     Itteration: {j}     Loss: {loss.item()}     Pose: {pose.cpu().detach().numpy()}")
                 if args.query_img_poses:
@@ -386,16 +388,20 @@ def calculate_extrinsics(k):
 
 
 def projection(extrinsics, query_img, width, height, room_xyz, axis=[3,1,2]):
-# axis = tupple containing the X,Y,Z correspondences with signs (e.g. 3,-1,-2) 
+    '''
+        axis = tupple containing the X,Y,Z correspondences with signs (e.g. 3,-1,-2) 
+    '''
     Xformed_pc = torch.matmul(extrinsics, room_xyz)
     X = Xformed_pc[abs(axis[0])-1] * torch.sign(torch.tensor(axis[0]))
     Y = Xformed_pc[abs(axis[1])-1] * torch.sign(torch.tensor(axis[1]))
     Z = Xformed_pc[abs(axis[2])-1] * torch.sign(torch.tensor(axis[2]))
     
-    all_proj_x = torch.where(X >= 0,
+    eps = torch.full(X.shape, 1e-8, device=device)
+    all_proj_x = torch.where(X > 0,
         (width / (2 * np.pi)) * torch.atan(torch.div(Y, X)) / (0.5*width) - 0.5,
-        (width / (2 * np.pi)) * torch.atan(torch.div(Y, X)) / (0.5*width) + 0.5)
-    all_proj_y = (height / np.pi) * torch.atan(torch.div(Z, torch.sqrt(torch.pow(X, 2) + torch.pow(Y, 2)))) / (0.5*height)
+        (width / (2 * np.pi)) * torch.atan(torch.div(Y, torch.where(X==0, eps, X))) / (0.5*width) + 0.5)
+    all_proj_y = (height / np.pi) * torch.atan(torch.div(Z,
+        torch.sqrt(torch.pow(X, 2) + torch.pow(Y, 2)) + 1e-8)) / (0.5*height)
     
     rasterized = fn.grid_sample(
         input = query_img.permute(2,0,1).unsqueeze(0),
@@ -499,12 +505,14 @@ def show_or_save(projected, extrinsics, width, height, room_xyz, axis=[3,1,2], d
     Y = Xformed_pc[abs(axis[1])-1] * torch.sign(torch.tensor(axis[1]))
     Z = Xformed_pc[abs(axis[2])-1] * torch.sign(torch.tensor(axis[2]))
     
-    all_proj_x = torch.clamp(torch.where(X >= 0,
+    eps = torch.full(X.shape, 1e-8, device=device)
+    all_proj_x = torch.clamp(torch.where(X > 0,
         (width / (2 * np.pi)) * torch.atan(torch.div(Y, X)) + width * 0.25,
-        (width / (2 * np.pi)) * torch.atan(torch.div(Y, X)) + width * 0.75),
+        (width / (2 * np.pi)) * torch.atan(torch.div(Y, torch.where(X==0, eps, X))) + width * 0.75),
     min = 0, max = width - 1)
     all_proj_y = torch.clamp(
-        (height / np.pi) * torch.atan(torch.div(Z, torch.sqrt(torch.pow(X, 2) + torch.pow(Y, 2)))) + 0.5 * height,
+        (height / np.pi) * torch.atan(torch.div(Z, 
+            torch.sqrt(torch.pow(X, 2) + torch.pow(Y, 2)) + 1e-8)) + 0.5 * height,
     min = 0, max = height - 1)
     
     img = torch.zeros((height, width, 3), dtype=torch.uint8, device=device)
