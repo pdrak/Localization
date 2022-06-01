@@ -26,11 +26,13 @@ import torch.nn.functional as fn
 def main(args):
     # Open room .ply and query image
     t0 = time.time()
-    room_ply = PlyData.read(args.room_ply)["vertex"]
+    room_ply = np.array(PlyData.read(args.room_ply)["vertex"])
+    np.random.shuffle(room_ply)
+    room_ply = np.array_split(room_ply,4,axis=0)[0]
     query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
     time_from(t0, "OPEN PLY AND QUERY IMAGE", args.debug)
     
-    room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.count,),dtype=float)), axis=1).T
+    room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.shape[0],),dtype=float)), axis=1).T
     room_bbox = {
         "x_min": room_xyz[0].min(),
         "x_max": room_xyz[0].max(),
@@ -529,7 +531,7 @@ def show_or_save(projected, extrinsics, width, height, room_xyz, axis=[3,1,2], d
 
 def time_from(start_time, description, debug=True):
     end_time = time.time() - start_time
-    delta_str = str(datetime.timedelta(seconds=int(end_time)))
+    delta_str = str(datetime.timedelta(milliseconds=end_time))
     if debug:
         print("\n" + description + ": " + delta_str)
         logger.info("\n" + description + ": " + delta_str)
