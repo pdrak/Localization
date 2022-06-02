@@ -68,7 +68,7 @@ def parse_arguments(args):
     parser = argparse.ArgumentParser()
     parser.add_argument('-v','--verbose', help='Log script flow details.', default=False, action='store_true')
     parser.add_argument('--input_file', help='File containing the 3D scene to be imported', \
-        default="D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\scans\\0\\textured.obj")
+        default="D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\0\\scans\\textured.obj")
         #default="D:\\Drakoulis\\Local\\Datasets\\M3D\\scans\\1LXtFkjw3qL\\1LXtFkjw3qL\\matterport_mesh\\b94039b4eb8947bdb9ff5719d9173eae\\b94039b4eb8947bdb9ff5719d9173eae.obj")
     parser.add_argument('--output_path', help='The path where the rendered output will be saved at.',\
         default="D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\renders")

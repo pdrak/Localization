@@ -28,7 +28,7 @@ def main(args):
     t0 = time.time()
     room_ply = np.array(PlyData.read(args.room_ply)["vertex"])
     np.random.shuffle(room_ply)
-    room_ply = np.array_split(room_ply,4,axis=0)[0]
+    room_ply = np.array_split(room_ply,1,axis=0)[0]
     query_img = cv2.cvtColor(cv2.imread(args.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
     time_from(t0, "OPEN PLY AND QUERY IMAGE", args.debug)
     

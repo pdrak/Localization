@@ -57,7 +57,7 @@ if __name__ == "__main__":
                 continue
             
             try:
-                input_file = glob.glob(os.path.join(args.scans_path, building, "*.obj"))[0]
+                input_file = glob.glob(os.path.join(args.scans_path, "*.obj"))[0]
             except:
                 print("OBJ of building " + building + " can not be found. Skipping...")
                 continue
