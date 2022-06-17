@@ -10,7 +10,7 @@ import pprint
 import time
 import datetime
 from configargparse import ArgumentParser
-#import glob
+import glob
 #import tqdm
 import numpy as np
 import random
@@ -72,7 +72,7 @@ if __name__ == "__main__":
     parser.add_argument("--room_exr",
         help="path of input room's depth .exr. If it exists, it calculates the initial poses by sampling pixels on this image \
         instead of picking random locations inside the room pointcloud's bounding-box")
-    parser.add_argument("--query_img", required=True, help="path of query perspective rgb image")
+    parser.add_argument("--query_img", required=True, help="glob containing query image(s)")
     parser.add_argument("--query_img_poses", help="path to .csv file containing the poses of the query images")
     parser.add_argument("--max_valid_depth_m", default=10.0, type=float,
         help="max valid value of input depth image (in meters, valid only for creating initial poses with --room_exr)")
@@ -133,25 +133,28 @@ if __name__ == "__main__":
     #room_ply = np.array_split(room_ply,1,axis=0)[0]
     room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.shape[0],),dtype=float)), axis=1).T
     room_bbox = {
-        "x_min": room_xyz[0].min(),
-        "x_max": room_xyz[0].max(),
-        "y_min": room_xyz[1].min(),
-        "y_max": room_xyz[1].max(),
-        "z_min": room_xyz[2].min(),
-        "z_max": room_xyz[2].max()
+        "x_min": room_xyz[2].min(),
+        "x_max": room_xyz[2].max(),
+        "y_min": room_xyz[0].min(),
+        "y_max": room_xyz[0].max(),
+        "z_min": room_xyz[1].min(),
+        "z_max": room_xyz[1].max()
     }
     room_xyz = torch.tensor(room_xyz, dtype=torch.float32, device=device)
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
     room_rgb = torch.tensor(room_rgb, dtype=torch.float32, device=device)
     time_from(t0, "Load Ply", logger)
 
-    returned_pose = pccl_pano_func.pccl_pano(args, device, logger, room_xyz, room_rgb, room_bbox)
-        
-    #for x in range(13):
-        #args.query_img = "D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\0\\renders\\path\\scans\\" + str(x) + "__0_emission__0.png"
-        #args.output_dir = "D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\0\\out\\" + str(x)
-        #mkdir(args.output_dir)
-        #returned_pose = pccl_pano_func.pccl_pano(args, device, logger, room_xyz, room_rgb, room_bbox)
+    all_queries = glob.glob(args.query_img)
+
+    i = 0
+    init_out_dir = args.output_dir
+    for query in all_queries:
+        args.query_img = query
+        args.output_dir = os.path.join(init_out_dir ,str(i))
+        i += 1
+        mkdir(args.output_dir)
+        returned_pose = pccl_pano_func.pccl_pano(args, device, logger, room_xyz, room_rgb, room_bbox)
         #args.init_point_xyz = [returned_pose[0], returned_pose[1], returned_pose[2]]
         #args.skip_histo = True
     
