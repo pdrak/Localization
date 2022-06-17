@@ -23,7 +23,7 @@ import torch
 import csv
 import torch.nn.functional as fn
 
-def pccl_pano_first(args_inner, device, logger, room_xyz, room_rgb, room_bbox):
+def pccl_pano(args_inner, device, logger, room_xyz, room_rgb, room_bbox):
     # Open query image
     query_img = cv2.cvtColor(cv2.imread(args_inner.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
     
@@ -56,7 +56,7 @@ def pccl_pano_first(args_inner, device, logger, room_xyz, room_rgb, room_bbox):
         hist_loss = []
         for pose in init_Poses:
             extrinsics = calculate_extrinsics(pose, device)
-            projected = projection(extrinsics, query_img, width, height, room_xyz, device)
+            projected = projection(extrinsics, query_img, width, height, room_xyz, device, axis=args_inner.axis)
             hist_loss.append(histogram_loss(query_img, projected, args_inner))
             if args_inner.show_projections: show_or_save(room_rgb, extrinsics, width, height, room_xyz, device, args_inner.axis, args_inner.dilate_outs, name="--show_projections")   
 
@@ -100,7 +100,7 @@ def pccl_pano_first(args_inner, device, logger, room_xyz, room_rgb, room_bbox):
         for j in range(args_inner.itters):
             opt.zero_grad()
             extrinsics = calculate_extrinsics(pose, device)
-            projected = projection(extrinsics, query_img, width, height, room_xyz, device)
+            projected = projection(extrinsics, query_img, width, height, room_xyz, device, axis=args_inner.axis)
             if args_inner.constrained_optimization:
                 loss = sampling_loss_constrained(room_rgb, projected, pose, room_bbox, args_inner, args_inner.sampl_loss, args_inner.penalty_factor)
             else:
@@ -123,7 +123,7 @@ def pccl_pano_first(args_inner, device, logger, room_xyz, room_rgb, room_bbox):
                     metric = calculate_metrics(pose, args_inner, device)
                     print(f"Metric L2 (m): {metric[0].item()} Angular Distance (rad): {metric[1].item()}")
                     logger.info(f"Metric L2 (m): {metric[0].item()} Angular Distance (rad): {metric[1].item()}")
-                show_or_save(room_rgb, extrinsics, width, height, room_xyz, device, args_inner.axis, args_inner.dilate_outs, name="--show_optimization", wait=100)
+                show_or_save(room_rgb, extrinsics, width, height, room_xyz, device, args_inner.axis, args_inner.dilate_outs, name="--show_optimization", wait=1)
         
         if loss < best_loss:
             best_loss = loss

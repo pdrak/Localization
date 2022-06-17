@@ -143,15 +143,18 @@ if __name__ == "__main__":
     room_xyz = torch.tensor(room_xyz, dtype=torch.float32, device=device)
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
     room_rgb = torch.tensor(room_rgb, dtype=torch.float32, device=device)
+    time_from(t0, "Load Ply", logger)
 
-    for x in range(13):
-        if x < 2: continue
-        args.query_img = "D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\0\\renders\\path\\scans\\" + str(x) + "__0_emission__0.png"
+    returned_pose = pccl_pano_func.pccl_pano(args, device, logger, room_xyz, room_rgb, room_bbox)
+        
+    #for x in range(13):
+        #args.query_img = "D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\0\\renders\\path\\scans\\" + str(x) + "__0_emission__0.png"
         #args.output_dir = "D:\\dimpattas\\rescuer_point_cloud\\iPadscans\\0\\out\\" + str(x)
         #mkdir(args.output_dir)
-        returned_pose = pccl_pano_func.pccl_pano_first(args, device, logger, room_xyz, room_rgb, room_bbox)
+        #returned_pose = pccl_pano_func.pccl_pano(args, device, logger, room_xyz, room_rgb, room_bbox)
         #args.init_point_xyz = [returned_pose[0], returned_pose[1], returned_pose[2]]
         #args.skip_histo = True
+    
     time_from(tt, "TOTAL", logger)
     ### END OF FILE ###
 
