@@ -1,6 +1,6 @@
 '''
     X = Right axis
-    Y = Up axis
+    Y = Down axis
     Z = Forward axis
 '''
 import os
@@ -136,7 +136,7 @@ def initial_poses_from_pc(room_bbox, args_inner, logger, device):
             break
         
         if room_bbox['x_min'] + args_inner.min_distance_from_end_m > room_bbox['x_max'] - args_inner.min_distance_from_end_m \
-            or room_bbox['y_min'] + args_inner.min_dist_from_floor_m > room_bbox['y_max'] - args_inner.min_dist_from_ceiling_m \
+            or room_bbox['y_min'] + args_inner.min_dist_from_ceiling_m > room_bbox['y_max'] - args_inner.min_dist_from_floor_m \
             or room_bbox['z_min'] + args_inner.min_distance_from_end_m > room_bbox['z_max'] - args_inner.min_distance_from_end_m:
             break
         
@@ -338,9 +338,10 @@ if __name__ == "__main__":
         PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses" + ".ply"))
 
     init_out_dir = args.output_dir
+    mkdir(args.output_dir)
+
     for query in all_queries:
         args.query_img = query
-        mkdir(args.output_dir)
         returned_pose = pccl_pano_func.pccl_pano(args, device, logger, room_xyz, room_rgb, room_bbox, init_Poses)
         #args.init_point_xyz = [returned_pose[0], returned_pose[1], returned_pose[2]]
         #args.skip_histo = True

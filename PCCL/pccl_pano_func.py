@@ -1,6 +1,6 @@
 '''
     X = Right axis
-    Y = Up axis
+    Y = Down axis
     Z = Forward axis
 '''
 import os
@@ -40,9 +40,9 @@ def pccl_pano(args_inner, device, logger, room_xyz, room_rgb, room_bbox, init_Po
         hist_loss = []
         for pose in init_Poses:
             extrinsics = calculate_extrinsics(pose, device)
-            projected = projection(extrinsics, query_img, width, height, room_xyz, device, axis=args_inner.axis)
+            projected = projection(extrinsics, query_img, width, height, room_xyz, device)
             hist_loss.append(histogram_loss(query_img, projected, args_inner))
-            if args_inner.show_projections: show_or_save(room_rgb, extrinsics, width, height, room_xyz, device, args_inner.axis, args_inner.dilate_outs, name="--show_projections")   
+            if args_inner.show_projections: show_or_save(room_rgb, extrinsics, width, height, room_xyz, device, args_inner.dilate_outs, name="--show_projections")   
 
         # Sort initial_poses by histogram loss and pick the k-best  
         init_Poses = [x for _,x in sorted(zip(hist_loss, init_Poses), key=lambda y: y[0])][0:args_inner.best_K]
@@ -59,14 +59,14 @@ def pccl_pano(args_inner, device, logger, room_xyz, room_rgb, room_bbox, init_Po
                 else:
                     print(f"id: {i}     histogramm loss: {m}")
                     logger.info(f"id: {i}     histogramm loss: {m}")
-                show_or_save(room_rgb, calculate_extrinsics(n, device), width, height, room_xyz, device, args_inner.axis, args_inner.dilate_outs, name="--show_best_histo")
+                show_or_save(room_rgb, calculate_extrinsics(n, device), width, height, room_xyz, device, args_inner.dilate_outs, name="--show_best_histo")
 
     # Optimization
     best_loss = torch.tensor(float('inf'), device=device)
     best_pose = None
     for i in range(len(init_Poses)):
         t3 = time.time()
-        pose = init_Poses[i]
+        pose = init_Poses[i].clone().detach()
         pose.requires_grad_()
         opt = torch.optim.Adam([pose], lr=args_inner.lr, amsgrad=True)
         
@@ -84,7 +84,7 @@ def pccl_pano(args_inner, device, logger, room_xyz, room_rgb, room_bbox, init_Po
         for j in range(args_inner.itters):
             opt.zero_grad()
             extrinsics = calculate_extrinsics(pose, device)
-            projected = projection(extrinsics, query_img, width, height, room_xyz, device, axis=args_inner.axis)
+            projected = projection(extrinsics, query_img, width, height, room_xyz, device)
             if args_inner.constrained_optimization:
                 loss = sampling_loss_constrained(room_rgb, projected, pose, room_bbox, args_inner, args_inner.sampl_loss, args_inner.penalty_factor)
             else:
@@ -107,7 +107,7 @@ def pccl_pano(args_inner, device, logger, room_xyz, room_rgb, room_bbox, init_Po
                     metric = calculate_metrics(pose, args_inner, device)
                     print(f"Metric L2 (m): {metric[0].item()} Angular Distance (rad): {metric[1].item()}")
                     logger.info(f"Metric L2 (m): {metric[0].item()} Angular Distance (rad): {metric[1].item()}")
-                show_or_save(room_rgb, extrinsics, width, height, room_xyz, device, args_inner.axis, args_inner.dilate_outs, name="--show_optimization", wait=1)
+                show_or_save(room_rgb, extrinsics, width, height, room_xyz, device, args_inner.dilate_outs, name="--show_optimization", wait=1)
         
         if loss < best_loss:
             best_loss = loss
@@ -125,7 +125,7 @@ def pccl_pano(args_inner, device, logger, room_xyz, room_rgb, room_bbox, init_Po
     t4 = time.time()
     # Save best pose as image
     f_base = os.path.join(args_inner.output_dir, "best" + args_inner.query_img.split("\\")[-1].split("__")[0])
-    show_or_save(room_rgb, calculate_extrinsics(best_pose, device), width, height, room_xyz, device, args_inner.axis, args_inner.dilate_outs,
+    show_or_save(room_rgb, calculate_extrinsics(best_pose, device), width, height, room_xyz, device, args_inner.dilate_outs,
         path = f_base + ".png")
     
     # Save best pose as csv
@@ -186,21 +186,21 @@ def calculate_extrinsics(k, device):
     return Ext_inv
 
 
-def projection(extrinsics, query_img, width, height, room_xyz, device, axis=[3,1,2]):
+def projection(extrinsics, query_img, width, height, room_xyz, device):
     '''
         axis = tupple containing the X,Y,Z correspondences with signs (e.g. 3,-1,-2) 
     '''
     Xformed_pc = torch.matmul(extrinsics, room_xyz)
-    X = Xformed_pc[abs(axis[0])-1] * torch.sign(torch.tensor(axis[0]))
-    Y = Xformed_pc[abs(axis[1])-1] * torch.sign(torch.tensor(axis[1]))
-    Z = Xformed_pc[abs(axis[2])-1] * torch.sign(torch.tensor(axis[2]))
+    right = Xformed_pc[0]
+    forward = Xformed_pc[2]
+    down = Xformed_pc[1]
     
-    eps = torch.full(X.shape, 1e-8, device=device)
-    all_proj_x = torch.where(X > 0,
-        (width / (2 * np.pi)) * torch.atan(torch.div(Y, X)) / (0.5*width) - 0.5,
-        (width / (2 * np.pi)) * torch.atan(torch.div(Y, torch.where(X==0, eps, X))) / (0.5*width) + 0.5)
-    all_proj_y = (height / np.pi) * torch.atan(torch.div(Z,
-        torch.sqrt(torch.pow(X, 2) + torch.pow(Y, 2)) + 1e-8)) / (0.5*height)
+    eps = torch.full(right.shape, 1e-8, device=device)
+    all_proj_x = torch.where(right > 0,
+        (width / (2 * np.pi)) * torch.atan(torch.div(forward, right)) / (0.5*width) - 0.5,
+        (width / (2 * np.pi)) * torch.atan(torch.div(forward, torch.where(right==0, eps, right))) / (0.5*width) + 0.5)
+    all_proj_y = (height / np.pi) * torch.atan(torch.div(down,
+        torch.sqrt(torch.pow(right, 2) + torch.pow(forward, 2)) + 1e-8)) / (0.5*height)
     
     rasterized = fn.grid_sample(
         input = query_img.permute(2,0,1).unsqueeze(0),
@@ -265,9 +265,9 @@ def sampling_loss_constrained(room_rgb, projected, pose, room_bbox, args_inner, 
         room_bbox['z_min'] + args_inner.min_distance_from_end_m - pose[2])
     
     loss += penalty_factor * fn.relu(
-        pose[1] - room_bbox['y_max'] + args_inner.min_dist_from_ceiling_m)
+        pose[1] - room_bbox['y_max'] + args_inner.min_dist_from_floor_m)
     loss += penalty_factor * fn.relu(
-        room_bbox['y_min'] + args_inner.min_dist_from_floor_m - pose[1])
+        room_bbox['y_min'] + args_inner.min_dist_from_ceiling_m - pose[1])
     
     loss += penalty_factor * fn.relu(
         pose[4] - args_inner.max_pitch_deg * np.pi / 180.0)
@@ -294,24 +294,24 @@ def calculate_metrics(current_pose, args_inner, device):
     return L2, Angular_dist
 
 
-def show_or_save(projected, extrinsics, width, height, room_xyz, device, axis=[3,1,2], dilate_outs=False, name="", wait=0, path="") :
+def show_or_save(projected, extrinsics, width, height, room_xyz, device, dilate_outs=False, name="", wait=0, path="") :
     '''
         axis = tupple containing the X,Y,Z correspondences with signs (e.g. 3,-1,-2)
         projected = either the vertex colors (room_rgb) or the pointcloud-sampled query (projected)
     ''' 
     Xformed_pc = torch.matmul(extrinsics, room_xyz)
-    X = Xformed_pc[abs(axis[0])-1] * torch.sign(torch.tensor(axis[0]))
-    Y = Xformed_pc[abs(axis[1])-1] * torch.sign(torch.tensor(axis[1]))
-    Z = Xformed_pc[abs(axis[2])-1] * torch.sign(torch.tensor(axis[2]))
+    right = Xformed_pc[0]
+    forward = Xformed_pc[2]
+    down = Xformed_pc[1]
     
-    eps = torch.full(X.shape, 1e-8, device=device)
-    all_proj_x = torch.clamp(torch.where(X > 0,
-        (width / (2 * np.pi)) * torch.atan(torch.div(Y, X)) + width * 0.25,
-        (width / (2 * np.pi)) * torch.atan(torch.div(Y, torch.where(X==0, eps, X))) + width * 0.75),
+    eps = torch.full(right.shape, 1e-8, device=device)
+    all_proj_x = torch.clamp(torch.where(right > 0,
+        (width / (2 * np.pi)) * torch.atan(torch.div(forward, right)) + width * 0.25,
+        (width / (2 * np.pi)) * torch.atan(torch.div(forward, torch.where(right==0, eps, right))) + width * 0.75),
     min = 0, max = width - 1)
     all_proj_y = torch.clamp(
-        (height / np.pi) * torch.atan(torch.div(Z, 
-            torch.sqrt(torch.pow(X, 2) + torch.pow(Y, 2)) + 1e-8)) + 0.5 * height,
+        (height / np.pi) * torch.atan(torch.div(down, 
+            torch.sqrt(torch.pow(right, 2) + torch.pow(forward, 2)) + 1e-8)) + 0.5 * height,
     min = 0, max = height - 1)
     
     img = torch.zeros((height, width, 3), dtype=torch.uint8, device=device)
