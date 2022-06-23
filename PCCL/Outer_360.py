@@ -55,6 +55,180 @@ def setup_logger(name:str, save_dir:str, filename:str):
         logger.addHandler(fh)
     return logger
 
+def initial_poses_from_exr(room_bbox, args_inner, logger, device):
+    room_exr = cv2.imread(args_inner.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args_inner.max_valid_depth_m)
+    img_h = room_exr.shape[0]
+    img_w = room_exr.shape[1]
+    sgrid = grid.create_spherical_grid(img_w)
+
+    # First, create translations Ts
+    Ts = [np.zeros(3)]
+    count_attempts = 0
+    count_T = 1
+    while True:
+        count_attempts += 1
+        if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T:
+            if args_inner.debug:
+                print("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
+                logger.info("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
+            break
+        
+        img_u = int(random.uniform(0, img_w))
+        img_v = int(random.uniform(0, img_h))
+        max_depth_at_img_uv = room_exr[img_v][img_u]
+        depth_upper = max(0, max_depth_at_img_uv - args_inner.min_distance_from_end_m)
+        depth_lower = min(max_depth_at_img_uv, args_inner.min_distance_between_poses_m)
+        if depth_lower > depth_upper: continue
+        if args_inner.better_distribution:
+            chosen_depth = depth_lower + (depth_upper-depth_lower) * np.sqrt(random.random())
+        else:
+            chosen_depth = random.uniform(depth_lower, depth_upper)
+
+        uv_to_xyz_at_chosen_depth = cartesian.coords_3d(sgrid, chosen_depth)[0]
+        vertex = (
+            uv_to_xyz_at_chosen_depth[0][img_v][img_u],
+            uv_to_xyz_at_chosen_depth[1][img_v][img_u],
+            uv_to_xyz_at_chosen_depth[2][img_v][img_u],
+        )
+        T = np.asarray(vertex)
+
+        if T[1] > room_bbox['y_max'] - args_inner.min_dist_from_ceiling_m or T[1] < room_bbox['y_min'] + args_inner.min_dist_from_floor_m:
+            continue
+
+        discard_pose = False
+        for k in Ts:
+            if np.linalg.norm(T - k) < args_inner.min_distance_between_poses_m:
+                discard_pose = True
+                break
+        if discard_pose: continue
+
+        Ts.append(T)
+        count_T += 1
+
+    # Second, create rotations
+    init_P = []
+    for k in Ts:
+        yaw_offset_deg = random.uniform(0, 360)
+        for m in range(args_inner.init_views_per_T):
+            yaw = (m * 360.0 / args_inner.init_views_per_T + yaw_offset_deg) % 360
+            yaw *= np.pi / 180.0
+            pitch = random.uniform(args_inner.min_pitch_deg, args_inner.max_pitch_deg) * (random.getrandbits(1) * 2 - 1)
+            pitch *= np.pi / 180.0
+            roll = random.uniform(args_inner.min_roll_deg, args_inner.max_roll_deg) * (random.getrandbits(1) * 2 - 1)
+            roll *= np.pi / 180.0
+            init_P.append([k[0], k[1], k[2], yaw, pitch, roll])
+            
+    init_P = torch.tensor(init_P, dtype=torch.float32, device=device)
+    return init_P
+
+
+def initial_poses_from_pc(room_bbox, args_inner, logger, device):
+    # Create translations Ts
+    Ts = [np.zeros(3)]
+    count_attempts = 0
+    count_T = 1
+    while True:
+        count_attempts += 1
+        if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T:
+            if args_inner.debug:
+                print("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
+                logger.info("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
+            break
+        
+        if room_bbox['x_min'] + args_inner.min_distance_from_end_m > room_bbox['x_max'] - args_inner.min_distance_from_end_m \
+            or room_bbox['y_min'] + args_inner.min_dist_from_floor_m > room_bbox['y_max'] - args_inner.min_dist_from_ceiling_m \
+            or room_bbox['z_min'] + args_inner.min_distance_from_end_m > room_bbox['z_max'] - args_inner.min_distance_from_end_m:
+            break
+        
+        vertex = (
+            random.uniform(room_bbox['x_min'] + args_inner.min_distance_from_end_m, room_bbox['x_max'] - args_inner.min_distance_from_end_m),
+            random.uniform(room_bbox['y_min'] + args_inner.min_dist_from_ceiling_m, room_bbox['y_max'] - args_inner.min_dist_from_floor_m),
+            random.uniform(room_bbox['z_min'] + args_inner.min_distance_from_end_m, room_bbox['z_max'] - args_inner.min_distance_from_end_m),
+        )
+        T = np.asarray(vertex)
+
+        discard_pose = False
+        for k in Ts:
+            if np.linalg.norm(T - k) < args_inner.min_distance_between_poses_m:
+                discard_pose = True
+                break
+        if discard_pose: continue
+
+        Ts.append(T)
+        count_T += 1
+
+    # Create rotations
+    init_P = []
+    for k in Ts:
+        yaw_offset_deg = random.uniform(0, 360)
+        for m in range(args_inner.init_views_per_T):
+            yaw = (m * 360.0 / args_inner.init_views_per_T + yaw_offset_deg) % 360
+            yaw *= np.pi / 180.0
+            pitch = random.uniform(args_inner.min_pitch_deg, args_inner.max_pitch_deg) * (random.getrandbits(1) * 2 - 1)
+            pitch *= np.pi / 180.0
+            roll = random.uniform(args_inner.min_roll_deg, args_inner.max_roll_deg) * (random.getrandbits(1) * 2 - 1)
+            roll *= np.pi / 180.0
+            init_P.append([k[0], k[1], k[2], yaw, pitch, roll])
+            
+    init_P = torch.tensor(init_P, dtype=torch.float32, device=device)
+    return init_P
+
+
+def initial_poses_around_a_point(room_bbox, args_inner, logger, device):
+    # Create translations Ts
+    Ts = [np.array(args_inner.init_point_xyz)]
+    count_attempts = 0
+    count_T = 1
+    while True:
+        count_attempts += 1
+        if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T:
+            if args_inner.debug:
+                print("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
+                logger.info("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
+            break
+        
+        if room_bbox['x_min'] + args_inner.min_distance_from_end_m > room_bbox['x_max'] - args_inner.min_distance_from_end_m \
+            or room_bbox['y_min'] + args_inner.min_dist_from_floor_m > room_bbox['y_max'] - args_inner.min_dist_from_ceiling_m \
+            or room_bbox['z_min'] + args_inner.min_distance_from_end_m > room_bbox['z_max'] - args_inner.min_distance_from_end_m:
+            break
+        
+        vertex = (
+            np.clip(random.uniform(args_inner.init_point_xyz[0] - args_inner.init_point_max_translation_m, args_inner.init_point_xyz[0] + args_inner.init_point_max_translation_m),
+                    a_min=room_bbox['x_min'] + args_inner.min_distance_from_end_m, a_max=room_bbox['x_max'] - args_inner.min_distance_from_end_m),
+            np.clip(random.uniform(args_inner.init_point_xyz[1] - args_inner.init_point_max_translation_m, args_inner.init_point_xyz[1] + args_inner.init_point_max_translation_m), 
+                    a_min=room_bbox['y_min'] + args_inner.min_dist_from_floor_m, a_max=room_bbox['y_max'] - args_inner.min_dist_from_ceiling_m),
+            np.clip(random.uniform(args_inner.init_point_xyz[2] - args_inner.init_point_max_translation_m, args_inner.init_point_xyz[2] + args_inner.init_point_max_translation_m),
+                    a_min=room_bbox['z_min'] + args_inner.min_distance_from_end_m, a_max=room_bbox['z_max'] - args_inner.min_distance_from_end_m),
+        )
+        T = np.asarray(vertex)
+
+        discard_pose = False
+        for k in Ts:
+            if np.linalg.norm(T - k) < args_inner.min_distance_between_poses_m:
+                discard_pose = True
+                break
+        if discard_pose: continue
+
+        Ts.append(T)
+        count_T += 1
+
+    # Create rotations
+    init_P = []
+    for k in Ts:
+        yaw_offset_deg = random.uniform(0, 360)
+        for m in range(args_inner.init_views_per_T):
+            yaw = (m * 360.0 / args_inner.init_views_per_T + yaw_offset_deg) % 360
+            yaw *= np.pi / 180.0
+            pitch = random.uniform(args_inner.min_pitch_deg, args_inner.max_pitch_deg) * (random.getrandbits(1) * 2 - 1)
+            pitch *= np.pi / 180.0
+            roll = random.uniform(args_inner.min_roll_deg, args_inner.max_roll_deg) * (random.getrandbits(1) * 2 - 1)
+            roll *= np.pi / 180.0
+            init_P.append([k[0], k[1], k[2], yaw, pitch, roll])
+            
+    init_P = torch.tensor(init_P, dtype=torch.float32, device=device)
+    return init_P
+
+
 if __name__ == "__main__":
     script_name = os.path.basename(__file__)
     parser = ArgumentParser(description = script_name)
@@ -133,12 +307,12 @@ if __name__ == "__main__":
     #room_ply = np.array_split(room_ply,1,axis=0)[0]
     room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.shape[0],),dtype=float)), axis=1).T
     room_bbox = {
-        "x_min": room_xyz[2].min(),
-        "x_max": room_xyz[2].max(),
-        "y_min": room_xyz[0].min(),
-        "y_max": room_xyz[0].max(),
-        "z_min": room_xyz[1].min(),
-        "z_max": room_xyz[1].max()
+        "x_min": room_xyz[0].min(),
+        "x_max": room_xyz[0].max(),
+        "y_min": room_xyz[1].min(),
+        "y_max": room_xyz[1].max(),
+        "z_min": room_xyz[2].min(),
+        "z_max": room_xyz[2].max()
     }
     room_xyz = torch.tensor(room_xyz, dtype=torch.float32, device=device)
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
@@ -147,21 +321,30 @@ if __name__ == "__main__":
 
     all_queries = glob.glob(args.query_img)
 
-    i = 0
+    # Create initial random poses
+    t1 = time.time()
+    if args.init_point_xyz:
+        init_Poses = initial_poses_around_a_point(room_bbox, args, logger, device)
+    elif args.room_exr:
+        init_Poses = initial_poses_from_exr(room_bbox, args, logger, device)
+    else:
+        init_Poses = initial_poses_from_pc(room_bbox, args, logger, device)
+    time_from(t1, "INITIAL POSES", logger, args.debug)
+
+    if args.save_init_poses:
+        vertex = np.array([tuple(i) for i in init_Poses],
+            dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
+        el = PlyElement.describe(vertex, 'vertex')
+        PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses" + ".ply"))
+
     init_out_dir = args.output_dir
     for query in all_queries:
         args.query_img = query
-        args.output_dir = os.path.join(init_out_dir ,str(i))
-        i += 1
         mkdir(args.output_dir)
-        returned_pose = pccl_pano_func.pccl_pano(args, device, logger, room_xyz, room_rgb, room_bbox)
+        returned_pose = pccl_pano_func.pccl_pano(args, device, logger, room_xyz, room_rgb, room_bbox, init_Poses)
         #args.init_point_xyz = [returned_pose[0], returned_pose[1], returned_pose[2]]
         #args.skip_histo = True
     
     time_from(tt, "TOTAL", logger)
     ### END OF FILE ###
-
-
-# goproCamera = GoProCamera.GoPro()
-# goproCamera.mode(constants.Mode.PhotoMode)
 
