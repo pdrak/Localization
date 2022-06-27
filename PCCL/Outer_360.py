@@ -340,7 +340,7 @@ if __name__ == "__main__":
     init_out_dir = args.output_dir
     mkdir(args.output_dir)
 
-    for query in all_queries:
+    for query in all_queries[5:6]:
         args.query_img = query
         returned_pose = pccl_pano_func.pccl_pano(args, device, logger, room_xyz, room_rgb, room_bbox, init_Poses)
         #args.init_point_xyz = [returned_pose[0], returned_pose[1], returned_pose[2]]

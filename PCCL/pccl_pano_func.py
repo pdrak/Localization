@@ -191,9 +191,9 @@ def projection(extrinsics, query_img, width, height, room_xyz, device):
         axis = tupple containing the X,Y,Z correspondences with signs (e.g. 3,-1,-2) 
     '''
     Xformed_pc = torch.matmul(extrinsics, room_xyz)
-    right = Xformed_pc[0]
-    forward = Xformed_pc[2]
+    right = -Xformed_pc[0]
     down = Xformed_pc[1]
+    forward = Xformed_pc[2]
     
     eps = torch.full(right.shape, 1e-8, device=device)
     all_proj_x = torch.where(right > 0,
@@ -300,9 +300,9 @@ def show_or_save(projected, extrinsics, width, height, room_xyz, device, dilate_
         projected = either the vertex colors (room_rgb) or the pointcloud-sampled query (projected)
     ''' 
     Xformed_pc = torch.matmul(extrinsics, room_xyz)
-    right = Xformed_pc[0]
-    forward = Xformed_pc[2]
+    right = -Xformed_pc[0]
     down = Xformed_pc[1]
+    forward = Xformed_pc[2]
     
     eps = torch.full(right.shape, 1e-8, device=device)
     all_proj_x = torch.clamp(torch.where(right > 0,
