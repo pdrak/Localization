@@ -161,6 +161,7 @@ def initial_poses_from_exr(room_bbox, args_inner, logger, device):
     while True:
         count_attempts += 1
         if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T: break
+        
         img_u = int(random.uniform(0, img_w))
         img_v = int(random.uniform(0, img_h))
         max_depth_at_img_uv = room_exr[img_v][img_u]
@@ -217,8 +218,7 @@ def initial_poses_from_pc(room_bbox, args_inner, logger, device):
     count_T = 1
     while True:
         count_attempts += 1
-        if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T:
-            if args_inner.debug: break
+        if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T: break
         
         if room_bbox['x_min'] + args_inner.min_distance_from_end_m > room_bbox['x_max'] - args_inner.min_distance_from_end_m \
             or room_bbox['y_min'] + args_inner.min_dist_from_ceiling_m > room_bbox['y_max'] - args_inner.min_dist_from_floor_m \
@@ -266,8 +266,7 @@ def initial_poses_around_a_point(room_bbox, args_inner, logger, device):
     count_T = 1
     while True:
         count_attempts += 1
-        if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T:
-            if args_inner.debug: break
+        if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T: break
         
         if room_bbox['x_min'] + args_inner.min_distance_from_end_m > room_bbox['x_max'] - args_inner.min_distance_from_end_m \
             or room_bbox['y_min'] + args_inner.min_dist_from_floor_m > room_bbox['y_max'] - args_inner.min_dist_from_ceiling_m \
@@ -573,8 +572,11 @@ if __name__ == "__main__":
     device = torch.device("cpu") if not torch.cuda.is_available() else torch.device(args.torch_device)
     random.seed(args.seed)
     logger = setup_logger(name = "logger", save_dir = args.output_dir, filename = script_name + ".log")
-    print("\nSTART!\n\nArguments:{}".format(pprint.pformat(args.__dict__)))
-    logger.info("\nSTART!\n\nArguments:{}".format(pprint.pformat(args.__dict__)))
+    print("\nSTART...")
+    logger.info("\nSTART...")
+    if args.debug:
+        print("\nArguments:{}".format(pprint.pformat(args.__dict__)))
+        logger.info("\nArguments:{}".format(pprint.pformat(args.__dict__)))
     
     # Load ply and calculate bbox
     t0 = time.time()
@@ -591,7 +593,7 @@ if __name__ == "__main__":
     room_xyz = torch.tensor(room_xyz, dtype=torch.float32, device=device)
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
     room_rgb = torch.tensor(room_rgb, dtype=torch.float32, device=device)
-    time_from(t0, "LOAD PLY", logger)
+    time_from(t0, "LOAD PLY", logger, args.debug)
     
     # Create initial poses
     t1 = time.time()
@@ -610,7 +612,7 @@ if __name__ == "__main__":
     
     # localization
     dx, dy, dz, dyaw, dpitch, droll = pccl_pano_func(args, logger, room_xyz, room_rgb, room_bbox, init_Poses)
-    time_from(tt, "TOTAL", logger, args.debug)
+    time_from(tt, "TOTAL", logger)
     print("")
     logger.info("")
     

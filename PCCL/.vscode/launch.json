@@ -152,7 +152,7 @@
             "args": [
                 //"--torch_device", "cpu",
                 "--seed", "113",
-                "--debug",
+                //"--debug",
                 "--save_init_poses",
                 //"--show_projections",
                 //"--show_best_histo",
