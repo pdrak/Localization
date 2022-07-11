@@ -11,7 +11,7 @@ import time
 import datetime
 from configargparse import ArgumentParser
 import glob
-#import tqdm
+import tqdm
 import numpy as np
 import random
 
@@ -27,6 +27,9 @@ import sys
 import time
 import cv2
 import pccl_pano_func
+
+import torch
+import torch.nn.functional as fn
 
 def time_from(start_time, description, logger, debug=True):
     end_time = time.time() - start_time

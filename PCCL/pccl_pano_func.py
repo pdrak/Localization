@@ -10,23 +10,24 @@ import pprint
 import time
 import datetime
 from configargparse import ArgumentParser
-#import glob
-#import tqdm
+import glob
+import tqdm
 import numpy as np
 import random
 
+import torch
+import torch.nn.functional as fn
 import cv2
 import grid
 import cartesian
 from plyfile import PlyData, PlyElement
-import torch
 import csv
-import torch.nn.functional as fn
 
 def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses):
     # Open query image
+    t2 = time.time()
     query_img = cv2.cvtColor(cv2.imread(args_inner.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
-
+    time_from(t2, "OPEN QUERY IMG", logger, args_inner.debug)
     width = args_inner.rendering_width
     aspect_ratio = query_img.shape[1] / query_img.shape[0]
     height = int(width/aspect_ratio)
@@ -36,7 +37,7 @@ def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses
 
     if not args_inner.skip_histo:
         # Project pointcloud and calculate its histogramm loss
-        t2 = time.time()
+        t3 = time.time()
         hist_loss = []
         for pose in init_Poses:
             extrinsics = calculate_extrinsics(pose, device)
@@ -46,7 +47,7 @@ def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses
 
         # Sort initial_poses by histogram loss and pick the k-best  
         init_Poses = [x for _,x in sorted(zip(hist_loss, init_Poses), key=lambda y: y[0])][0:args_inner.best_K]
-        time_from(t2, "HISTOGRAMS", logger, args_inner.debug)
+        time_from(t3, "HISTOGRAMS", logger, args_inner.debug)
         
         if args_inner.show_best_histo:
             sorted_indices = [x for _,x in sorted(zip(hist_loss, range(len(hist_loss))), key=lambda y: y[0])][0:args_inner.best_K]
@@ -62,10 +63,10 @@ def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses
                 show_or_save(room_rgb, calculate_extrinsics(n, device), width, height, room_xyz, device, args_inner.dilate_outs, name="--show_best_histo")
 
     # Optimization
+    t4 = time.time()
     best_loss = torch.tensor(float('inf'), device=device)
     best_pose = None
     for i in range(len(init_Poses)):
-        t3 = time.time()
         pose = init_Poses[i].clone().detach()
         pose.requires_grad_()
         opt = torch.optim.Adam([pose], lr=args_inner.lr, amsgrad=True)
@@ -112,7 +113,7 @@ def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses
         if loss < best_loss:
             best_loss = loss
             best_pose = pose
-        #time_from(t3, f"POSE OPT {i}", logger, args_inner.debug)
+    time_from(t4, "OPTIMIZATION", logger, args_inner.debug)
     
     # Print best
     print(f"\nBest pose: {best_pose.cpu().detach().numpy()}     Loss: {best_loss.item()}")
@@ -122,7 +123,7 @@ def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses
         print(f"Metric L2 (m): {best_metric[0].item()} Angular Distance (rad): {best_metric[1].item()}")
         logger.info(f"Metric L2 (m): {best_metric[0].item()} Angular Distance (rad): {best_metric[1].item()}")
     
-    t4 = time.time()
+    t5 = time.time()
     # Save best pose as image
     f_base = os.path.join(args_inner.output_dir, "best" + args_inner.query_img.split("\\")[-1].split("__")[0])
     show_or_save(room_rgb, calculate_extrinsics(best_pose, device), width, height, room_xyz, device, args_inner.dilate_outs,
@@ -141,8 +142,8 @@ def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses
         writer.writerow([str(best_loss.item())])
         if args_inner.query_img_poses:
             writer.writerow([str(best_metric)])
-    time_from(t4, f"FILE SAVES", logger, args_inner.debug)
-    return best_pose[:3].cpu().detach().numpy()
+    time_from(t5, f"FILE SAVES", logger, args_inner.debug)
+    return best_pose[:6].cpu().detach().numpy()
 
     ### END OF MAIN ###
 
@@ -159,12 +160,7 @@ def initial_poses_from_exr(room_bbox, args_inner, logger, device):
     count_T = 1
     while True:
         count_attempts += 1
-        if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T:
-            if args_inner.debug:
-                print("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
-                logger.info("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
-            break
-        
+        if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T: break
         img_u = int(random.uniform(0, img_w))
         img_v = int(random.uniform(0, img_h))
         max_depth_at_img_uv = room_exr[img_v][img_u]
@@ -222,10 +218,7 @@ def initial_poses_from_pc(room_bbox, args_inner, logger, device):
     while True:
         count_attempts += 1
         if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T:
-            if args_inner.debug:
-                print("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
-                logger.info("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
-            break
+            if args_inner.debug: break
         
         if room_bbox['x_min'] + args_inner.min_distance_from_end_m > room_bbox['x_max'] - args_inner.min_distance_from_end_m \
             or room_bbox['y_min'] + args_inner.min_dist_from_ceiling_m > room_bbox['y_max'] - args_inner.min_dist_from_floor_m \
@@ -274,10 +267,7 @@ def initial_poses_around_a_point(room_bbox, args_inner, logger, device):
     while True:
         count_attempts += 1
         if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T:
-            if args_inner.debug:
-                print("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
-                logger.info("\nCompleted initial T search! Itterations: " + str(count_attempts) + " T: " + str(count_T))
-            break
+            if args_inner.debug: break
         
         if room_bbox['x_min'] + args_inner.min_distance_from_end_m > room_bbox['x_max'] - args_inner.min_distance_from_end_m \
             or room_bbox['y_min'] + args_inner.min_dist_from_floor_m > room_bbox['y_max'] - args_inner.min_dist_from_ceiling_m \
@@ -494,7 +484,7 @@ def show_or_save(projected, extrinsics, width, height, room_xyz, device, dilate_
 
 def time_from(start_time, description, logger, debug=True):
     end_time = time.time() - start_time
-    delta_str = str(datetime.timedelta(milliseconds=end_time))
+    delta_str = str(datetime.timedelta(seconds=end_time))
     if debug:
         print("\n" + description + ": " + delta_str)
         logger.info("\n" + description + ": " + delta_str)
@@ -601,7 +591,7 @@ if __name__ == "__main__":
     room_xyz = torch.tensor(room_xyz, dtype=torch.float32, device=device)
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
     room_rgb = torch.tensor(room_rgb, dtype=torch.float32, device=device)
-    time_from(t0, "Load Ply", logger)
+    time_from(t0, "LOAD PLY", logger)
     
     # Create initial poses
     t1 = time.time()
@@ -619,5 +609,8 @@ if __name__ == "__main__":
         PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses" + ".ply"))
     
     # localization
-    pccl_pano_func(args, logger, room_xyz, room_rgb, room_bbox, init_Poses)
+    dx, dy, dz, dyaw, dpitch, droll = pccl_pano_func(args, logger, room_xyz, room_rgb, room_bbox, init_Poses)
     time_from(tt, "TOTAL", logger, args.debug)
+    print("")
+    logger.info("")
+    
