@@ -110,7 +110,7 @@
                 "--save_init_poses",
                 //"--show_projections",
                 //"--show_best_histo",
-                "--show_optimization",
+                //"--show_optimization",
                 "--output_dir", "D:\\Drakoulis\\Local\\Datasets\\Vavdos\\pccl",
                 "--room_ply", "D:\\Drakoulis\\Local\\Datasets\\Vavdos\\3D\\1room\\point_cloud_alligned.ply",
                 "--query_img", "D:\\Drakoulis\\Local\\Datasets\\Vavdos\\images\\1o_perasma\\1room\\GSAA0098.JPG",
