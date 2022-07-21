@@ -86,10 +86,7 @@ def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses
             opt.zero_grad()
             extrinsics = calculate_extrinsics(pose, device)
             sampled_query_img = sample_query_img(extrinsics, query_img, width, height, room_xyz, device)
-            if args_inner.constrained_optimization:
-                loss = sampling_loss_constrained(room_rgb, sampled_query_img, pose, room_bbox, args_inner, args_inner.sampl_loss, args_inner.penalty_factor)
-            else:
-                loss = sampling_loss(room_rgb, sampled_query_img, args_inner.sampl_loss)
+            loss = sampling_loss_constrained(room_rgb, sampled_query_img, pose, room_bbox, args_inner, args_inner.sampl_loss, args_inner.penalty_factor)
             loss.backward()
             
             backup_pose = pose.detach().clone()
@@ -393,16 +390,6 @@ def histogram_loss(room_rgb, sampled_query_img, args_inner):
     return rgb_loss
 
 
-def sampling_loss(room_rgb, sampled_query_img, sampl_loss='L2'):
-    if sampl_loss == 'L1':
-        loss = torch.norm(sampled_query_img - room_rgb, p=1, dim=1).mean()
-    elif sampl_loss == 'L2':
-        loss = torch.norm(sampled_query_img - room_rgb, p=2, dim=1).mean()
-    else:
-        raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
-    return loss
-
-
 def sampling_loss_constrained(room_rgb, sampled_query_img, pose, room_bbox, args_inner, sampl_loss='L2', penalty_factor=1000):
     if sampl_loss == 'L1':
         loss = torch.norm(sampled_query_img - room_rgb, p=1, dim=1).mean()
@@ -551,8 +538,6 @@ if __name__ == "__main__":
     parser.add_argument("--itters", default=100, type=int, help="gradient-descend max itterations per pose")
     parser.add_argument("--lr", default=0.05, type=float, help="initial learning-rate")
     parser.add_argument("--sampl_loss", default='L2', help="sampling loss type [\'L1\' \'L2\']")
-    parser.add_argument("--constrained_optimization", action="store_true",
-        help="flag to enforce optimized pose to fall inside the room's bounding-box")
     parser.add_argument("--penalty_factor", default=1000, type=float,
         help="loss penalty factor for bounding-box and rotation constraints. Applies only for --constrained_optimization")
     parser.add_argument("--scheduler", default='cos', help="scheduler type [\'no\' \'rop\' \'step\' \'cos\']")
