@@ -41,9 +41,9 @@ def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses
         hist_loss = []
         for pose in init_Poses:
             extrinsics = calculate_extrinsics(pose, device)
-            projected = projection(extrinsics, query_img, width, height, room_xyz, device)
-            hist_loss.append(histogram_loss(query_img, projected, args_inner))
-            if args_inner.show_projections: show_or_save(room_rgb, extrinsics, width, height, room_xyz, device, args_inner.dilate_outs, name="--show_projections")   
+            sampled_query_img = sample_query_img(extrinsics, query_img, width, height, room_xyz, device)
+            hist_loss.append(histogram_loss(room_rgb, sampled_query_img, args_inner))
+            if args_inner.show_projections: show_or_save(extrinsics, width, height, room_xyz, room_rgb, device, args_inner.dilate_outs, name="--show_projections")   
 
         # Sort initial_poses by histogram loss and pick the k-best  
         init_Poses = [x for _,x in sorted(zip(hist_loss, init_Poses), key=lambda y: y[0])][0:args_inner.best_K]
@@ -60,7 +60,7 @@ def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses
                 else:
                     print(f"id: {i}     histogramm loss: {m}")
                     logger.info(f"id: {i}     histogramm loss: {m}")
-                show_or_save(room_rgb, calculate_extrinsics(n, device), width, height, room_xyz, device, args_inner.dilate_outs, name="--show_best_histo")
+                show_or_save(calculate_extrinsics(n, device), width, height, room_xyz, room_rgb, device, args_inner.dilate_outs, name="--show_best_histo")
 
     # Optimization
     t4 = time.time()
@@ -85,11 +85,11 @@ def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses
         for j in range(args_inner.itters):
             opt.zero_grad()
             extrinsics = calculate_extrinsics(pose, device)
-            projected = projection(extrinsics, query_img, width, height, room_xyz, device)
+            sampled_query_img = sample_query_img(extrinsics, query_img, width, height, room_xyz, device)
             if args_inner.constrained_optimization:
-                loss = sampling_loss_constrained(room_rgb, projected, pose, room_bbox, args_inner, args_inner.sampl_loss, args_inner.penalty_factor)
+                loss = sampling_loss_constrained(room_rgb, sampled_query_img, pose, room_bbox, args_inner, args_inner.sampl_loss, args_inner.penalty_factor)
             else:
-                loss = sampling_loss(room_rgb, projected, args_inner.sampl_loss)
+                loss = sampling_loss(room_rgb, sampled_query_img, args_inner.sampl_loss)
             loss.backward()
             
             backup_pose = pose.detach().clone()
@@ -108,7 +108,7 @@ def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses
                     metric = calculate_metrics(pose, args_inner, device)
                     print(f"Metric L2 (m): {metric[0].item()} Angular Distance (rad): {metric[1].item()}")
                     logger.info(f"Metric L2 (m): {metric[0].item()} Angular Distance (rad): {metric[1].item()}")
-                show_or_save(room_rgb, extrinsics, width, height, room_xyz, device, args_inner.dilate_outs, name="--show_optimization", wait=1)
+                show_or_save(extrinsics, width, height, room_xyz, room_rgb, device, args_inner.dilate_outs, name="--show_optimization", wait=1)
         
         if loss < best_loss:
             best_loss = loss
@@ -126,7 +126,7 @@ def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses
     t5 = time.time()
     # Save best pose as image
     f_base = os.path.join(args_inner.output_dir, "best" + args_inner.query_img.split("\\")[-1].split("__")[0])
-    show_or_save(room_rgb, calculate_extrinsics(best_pose, device), width, height, room_xyz, device, args_inner.dilate_outs,
+    show_or_save(calculate_extrinsics(best_pose, device), width, height, room_xyz, room_rgb, device, args_inner.dilate_outs,
         path = f_base + ".png")
     
     # Save best pose as csv
@@ -148,7 +148,7 @@ def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses
     ### END OF MAIN ###
 
 
-def initial_poses_from_exr(room_bbox, args_inner, logger, device):
+def initial_poses_from_exr(room_bbox, args_inner, device):
     room_exr = cv2.imread(args_inner.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args_inner.max_valid_depth_m)
     img_h = room_exr.shape[0]
     img_w = room_exr.shape[1]
@@ -211,7 +211,7 @@ def initial_poses_from_exr(room_bbox, args_inner, logger, device):
     return init_P
 
 
-def initial_poses_from_pc(room_bbox, args_inner, logger, device):
+def initial_poses_from_pc(room_bbox, args_inner, device):
     # Create translations Ts
     Ts = [np.zeros(3)]
     count_attempts = 0
@@ -259,7 +259,7 @@ def initial_poses_from_pc(room_bbox, args_inner, logger, device):
     return init_P
 
 
-def initial_poses_around_a_point(room_bbox, args_inner, logger, device):
+def initial_poses_around_a_point(room_bbox, args_inner, device):
     # Create translations Ts
     Ts = [np.array(args_inner.init_point_xyz)]
     count_attempts = 0
@@ -346,7 +346,7 @@ def calculate_extrinsics(k, device):
     return Ext_inv
 
 
-def projection(extrinsics, query_img, width, height, room_xyz, device):
+def sample_query_img(extrinsics, query_img, width, height, room_xyz, device):
     Xformed_pc = torch.matmul(extrinsics, room_xyz)
     # we name X,Y,Z left,down,forward because we use a formula built on this convention.
     left = -Xformed_pc[0]
@@ -360,54 +360,54 @@ def projection(extrinsics, query_img, width, height, room_xyz, device):
     all_proj_y = (height / np.pi) * torch.atan(torch.div(down,
         torch.sqrt(torch.pow(left, 2) + torch.pow(forward, 2)) + 1e-8)) / (0.5*height)
     
-    rasterized = fn.grid_sample(
+    sampled_vectorized = fn.grid_sample(
         input = query_img.permute(2,0,1).unsqueeze(0),
         grid = torch.vstack((all_proj_x, all_proj_y)).permute(1,0).unsqueeze(0).unsqueeze(0),
         padding_mode = 'zeros',
         mode = 'bilinear',
         align_corners = False)
     
-    return torch.clamp(rasterized.permute(0,2,3,1).squeeze(0).squeeze(0), min=0, max=255)
+    # to apotelesma exei mikos oso to number of vertices
+    return torch.clamp(sampled_vectorized.permute(0,2,3,1).squeeze(0).squeeze(0), min=0, max=255)
     
 
-def histogram_loss(query_img, projected, args_inner):
-    query_img = query_img.cpu().numpy() # in torch 1.10 we will use torch.histogram
-    
-    green_hist_query = np.histogram(query_img[:,:,1], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
+def histogram_loss(room_rgb, sampled_query_img, args_inner):
+    room_rgb = room_rgb.cpu().numpy() # in torch 1.10 we will use torch.histogram
+    green_hist_room = np.histogram(room_rgb[:,1], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
     if args_inner.full_histo:
-        red_hist_query = np.histogram(query_img[:,:,0], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
-        blue_hist_query = np.histogram(query_img[:,:,2], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
+        red_hist_room = np.histogram(room_rgb[:,0], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
+        blue_hist_room = np.histogram(room_rgb[:,2], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
     
-    projected = projected.cpu().detach().numpy()
-    green_hist_proj = np.histogram(projected[:,1], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
+    sampled_query_img = sampled_query_img.cpu().detach().numpy()
+    green_hist_query = np.histogram(sampled_query_img[:,1], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
     if args_inner.full_histo:
-        red_hist_proj = np.histogram(projected[:,0], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
-        blue_hist_proj = np.histogram(projected[:,2], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
+        red_hist_query = np.histogram(sampled_query_img[:,0], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
+        blue_hist_query = np.histogram(sampled_query_img[:,2], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
 
-    rgb_loss = abs(green_hist_query - green_hist_proj).mean()
+    rgb_loss = abs(green_hist_room - green_hist_query).mean()
     if args_inner.full_histo:
-        rgb_loss += abs(red_hist_query - red_hist_proj).mean()
-        rgb_loss += abs(blue_hist_query - blue_hist_proj).mean()
+        rgb_loss += abs(red_hist_room - red_hist_query).mean()
+        rgb_loss += abs(blue_hist_room - blue_hist_query).mean()
         rgb_loss /= 3
         
     return rgb_loss
 
 
-def sampling_loss(room_rgb, projected, args_inner, sampl_loss='L2'):
+def sampling_loss(room_rgb, sampled_query_img, sampl_loss='L2'):
     if sampl_loss == 'L1':
-        loss = torch.norm(projected - room_rgb, p=1, dim=1).mean()
+        loss = torch.norm(sampled_query_img - room_rgb, p=1, dim=1).mean()
     elif sampl_loss == 'L2':
-        loss = torch.norm(projected - room_rgb, p=2, dim=1).mean()
+        loss = torch.norm(sampled_query_img - room_rgb, p=2, dim=1).mean()
     else:
         raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
     return loss
 
 
-def sampling_loss_constrained(room_rgb, projected, pose, room_bbox, args_inner, sampl_loss='L2', penalty_factor=1000):
+def sampling_loss_constrained(room_rgb, sampled_query_img, pose, room_bbox, args_inner, sampl_loss='L2', penalty_factor=1000):
     if sampl_loss == 'L1':
-        loss = torch.norm(projected - room_rgb, p=1, dim=1).mean()
+        loss = torch.norm(sampled_query_img - room_rgb, p=1, dim=1).mean()
     elif sampl_loss == 'L2':
-        loss = torch.norm(projected - room_rgb, p=2, dim=1).mean()
+        loss = torch.norm(sampled_query_img - room_rgb, p=2, dim=1).mean()
     else:
         raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
     
@@ -452,7 +452,7 @@ def calculate_metrics(current_pose, args_inner, device):
     return L2, Angular_dist
 
 
-def show_or_save(projected, extrinsics, width, height, room_xyz, device, dilate_outs=False, name="", wait=0, path="") :
+def show_or_save(extrinsics, width, height, room_xyz, room_rgb, device, dilate_outs=False, name="", wait=0, path="") :
     Xformed_pc = torch.matmul(extrinsics, room_xyz)
     # we name X,Y,Z left,down,forward because we use a formula built on this convention.
     left = -Xformed_pc[0]
@@ -470,7 +470,7 @@ def show_or_save(projected, extrinsics, width, height, room_xyz, device, dilate_
     min = 0, max = height - 1)
     
     img = torch.zeros((height, width, 3), dtype=torch.uint8, device=device)
-    img[all_proj_y.long(),all_proj_x.long()] = projected.type(torch.uint8)
+    img[all_proj_y.long(),all_proj_x.long()] = room_rgb.type(torch.uint8)
     
     img = img.cpu().detach().numpy()
     if dilate_outs: img = cv2.dilate(img, np.ones((3,3), np.uint8))
@@ -598,11 +598,11 @@ if __name__ == "__main__":
     # Create initial poses
     t1 = time.time()
     if args.init_point_xyz:
-        init_Poses = initial_poses_around_a_point(room_bbox, args, logger, device)
+        init_Poses = initial_poses_around_a_point(room_bbox, args, device)
     elif args.room_exr:
-        init_Poses = initial_poses_from_exr(room_bbox, args, logger, device)
+        init_Poses = initial_poses_from_exr(room_bbox, args, device)
     else:
-        init_Poses = initial_poses_from_pc(room_bbox, args, logger, device)
+        init_Poses = initial_poses_from_pc(room_bbox, args, device)
     time_from(t1, "INITIAL POSES", logger, args.debug)
     if args.save_init_poses:
         vertex = np.array([tuple(i) for i in init_Poses],
