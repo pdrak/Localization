@@ -406,7 +406,7 @@ def histogram_loss(room_rgb, sampled_query_img, filter, args_inner):
         rgb_loss += abs(blue_hist_room - blue_hist_query).mean()
         rgb_loss /= 3
         
-    return rgb_loss * (256//args_inner.histo_bin_size)
+    return rgb_loss
 
 
 def sampling_loss_constrained(room_rgb, sampled_query_img, filter, pose, room_bbox, args_inner, sampl_loss='L2', penalty_factor=1000):
