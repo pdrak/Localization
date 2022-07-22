@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 from pytorch3d.io import load_objs_as_meshes, load_obj, load_ply
 
 import pytorch3d.transforms
+import open3d as o3d
 
 import numpy as np
 import time
@@ -31,6 +32,7 @@ from pytorch3d.renderer import (
     SoftSilhouetteShader,
     HardFlatShader,
     look_at_rotation
+    
 )
 
 import os
@@ -47,7 +49,7 @@ from skimage import img_as_ubyte
 from pytorch3d.io import load_obj
 
 # datastructures
-from pytorch3d.structures import Meshes
+from pytorch3d.structures import Meshes, Pointclouds
 
 # 3D transformations functions
 from pytorch3d.transforms import Rotate, Translate
@@ -56,7 +58,12 @@ from pytorch3d.transforms import Rotate, Translate
 from pytorch3d.renderer import (
     FoVPerspectiveCameras, look_at_view_transform, look_at_rotation, 
     RasterizationSettings, MeshRenderer, MeshRasterizer, BlendParams,
-    SoftSilhouetteShader, HardPhongShader, PointLights, TexturesVertex,
+    SoftSilhouetteShader, HardPhongShader, PointLights, TexturesVertex,PointsRasterizationSettings,
+    PointsRenderer,
+    PulsarPointsRenderer,
+    PointsRasterizer,
+    AlphaCompositor,
+    NormWeightedCompositor
 )
 
 class Model(nn.Module):
@@ -90,7 +97,7 @@ class Model(nn.Module):
 
 def time_from(start_time, description):
     end_time = time.time() - start_time
-    delta_str = str(datetime.timedelta(milliseconds=end_time))
+    delta_str = str(datetime.timedelta(seconds=end_time))
     print("\n" + description + ": " + delta_str)
 
 # Set the cuda device 
@@ -100,15 +107,31 @@ if torch.cuda.is_available():
 else:
     device = torch.device("cpu")
 
-# Set paths
-DATA_DIR = R"D:\dimpattas\rescuer_point_cloud\iPadscans\0\scans"
-obj_filename = os.path.join(DATA_DIR, "mesh_something_half_half.ply")
+# # Set paths
+# DATA_DIR = R"D:\dimpattas\rescuer_point_cloud\iPadscans\0\scans"
+# obj_filename = os.path.join(DATA_DIR, "mesh_something_half_half.ply")
 
-# Load ply file
-verts, faces, colors = load_ply(obj_filename)
-tex = TexturesVertex(colors.unsqueeze(0))
+# # Load ply file
+verts1, faces1, colors1 = load_ply(R"D:\dimpattas\rescuer_point_cloud\iPadscans\0\scans\mesh_something.ply")
+tex = TexturesVertex(colors1.unsqueeze(0))
 
-mesh = Meshes(verts=[verts], faces=[faces], textures=tex).to(device)
+mesh = Meshes(verts=[verts1], faces=[faces1], textures=tex).to(device)
+
+# Load point cloud
+# pointcloud = np.load(R"D:\dimpattas\rescuer_point_cloud\iPadscans\0\scans\point_cloud.ply",allow_pickle=True)
+pcd = o3d.io.read_point_cloud(R"D:\dimpattas\rescuer_point_cloud\iPadscans\0\scans\point_cloud_small.ply")
+verts = torch.Tensor(np.asarray(pcd.points)).to(device)
+rgb = torch.Tensor(np.asarray(pcd.colors)).to(device)
+# verts = torch.Tensor(np.asarray(pcd.points)).to(device)
+# rgb = torch.Tensor(np.asarray(pcd.colors)).to(device)
+# room_ply = np.array(PlyData.read(R"D:\dimpattas\Datasets\M3D\1LXtFkjw3qL_48\1LXtFkjw3qL_48_spherical_1_pc.ply")["vertex"])
+# # verts = torch.Tensor(np.stack((room_ply['x'],room_ply['y'],room_ply['z']),axis = 1)).to(device)
+# # rgb = torch.Tensor(np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)).to(device)
+
+# verts = torch.Tensor(pointcloud['verts']).to(device)       
+# rgb = torch.Tensor(pointcloud['rgb']).to(device)
+
+point_cloud = Pointclouds(points=[verts], features=[rgb])
 
 # plt.figure(figsize=(7,7))
 # texture_image=mesh.textures.maps_padded()
@@ -117,12 +140,38 @@ mesh = Meshes(verts=[verts], faces=[faces], textures=tex).to(device)
 
 
 R = pytorch3d.transforms.euler_angles_to_matrix(
-    torch.tensor([0, 0, 0]), "YXZ"
+    torch.tensor([np.pi/2, 0, np.pi]), "YXZ"
 ).unsqueeze(0) #yaw , pitch , roll
-T = torch.Tensor([-0.22,1.295985,5.91]).unsqueeze(0)  #ολα ειναι με μειον
+T = torch.Tensor([-1,1,0]).unsqueeze(0)  #ολα ειναι με μειον
 cameras = FoVPerspectiveCameras(device=device, R=R, T=T, fov=84)
 
+t0 = time.time()
+# Define the settings for rasterization and shading. Here we set the output image to be of size
+# 512x512. As we are rendering images for visualization purposes only we will set faces_per_pixel=1
+# and blur_radius=0.0. Refer to raster_points.py for explanations of these parameters. 
+raster_settings = PointsRasterizationSettings(
+    image_size=512, 
+    radius = 0.02,
+    points_per_pixel = 100
+)
 
+
+# Create a points renderer by compositing points using an alpha compositor (nearer points
+# are weighted more heavily). See [1] for an explanation.
+rasterizer = PointsRasterizer(cameras=cameras, raster_settings=raster_settings)
+renderer = PointsRenderer(
+    rasterizer=rasterizer,
+    compositor=AlphaCompositor()
+)
+
+images = renderer(point_cloud)
+time_from(t0, "pointcloud time")
+# plt.figure(figsize=(10, 10))
+# plt.imshow(images[0, ..., :3].cpu().numpy())
+# plt.axis("off");
+# # plt.show()
+
+t1 = time.time()
 raster_settings = RasterizationSettings(
 )
 
@@ -139,6 +188,7 @@ renderer = MeshRenderer(
 )
 
 images = renderer(mesh)
+time_from(t1, "mesh time")
 # t0 = time.time()
 # images = renderer(mesh)
 # time_from(t0, f"time to render")

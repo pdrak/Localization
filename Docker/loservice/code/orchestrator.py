@@ -45,7 +45,7 @@ async def create_panorama(request: Request, image: UploadFile=File(...)):
         for j in k:
             arguments_all += j
         arguments_all += " "
-    cmd = ("python pccl.py " + arguments_all)
+    cmd = ("python pccl_per_func.py " + arguments_all)
     subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=None, shell=True).wait()
     with open("best.csv") as best:
         best_lines = best.readlines()

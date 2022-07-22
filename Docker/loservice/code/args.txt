@@ -1,36 +1,36 @@
 //--torch_device cpu
 --seed 113
-//--debug
-//--save_init_poses
+--debug
+--save_init_poses
 //--show_best_histo
 //--show_optimization
 //--show_query_sampling
 --output_dir "."
---room_ply "u2215point_cloud.ply"
+--room_ply "point_cloud.ply"
 --room_exr "depth_map_exr.exr"
 --query_img "query.jpg"
 //--query_img_poses D:\\dimpattas\\Datasets\\M3D\\1LXtFkjw3qL_48\\48_query_img_poses_dim.csv
 --fov 84.0
---max_valid_depth_m 8.0
---min_distance_from_end_m 1.0
---min_distance_between_poses_m 1.0
---y_trans_min_m 0.0
---y_trans_max_m 1.0
+--min_distance_from_end_m 0.7
+--min_distance_between_poses_m 0.7
+--min_dist_from_floor_m 1.8
+--min_dist_from_ceiling_m 1.2
 --min_pitch_deg 0.0
---max_pitch_deg 10.0
+--max_pitch_deg 35.0
 --min_roll_deg 0.0
 --max_roll_deg 10.0
 --init_T 20
---min_vertex_count 400
 --better_distribution
---init_max_attempts 400
---init_views_per_T 8
---best_K 10
---histo_bin_size 4
---itters 150
---lr 0.05
---sampl_mode bilinear
+--init_max_attempts 300
+--init_views_per_T 6
+--best_K 15
+--histo_bin_size 2
+--itters 90
+--lr 0.03
 --sampl_loss L2
 --constrained_optimization
---penalty_factor 100000
+--penalty_factor 1000
 --scheduler cos
+--dilate_outs
+//--skip_histo
+//--full_histo

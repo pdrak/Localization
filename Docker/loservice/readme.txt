@@ -18,7 +18,7 @@ POST a json:
     "color": "http://<loservice_host_machine_ip>:5000/panorama.jpg"
   },
   "outputs": {
-    "pcloud": "http://<loservice_host_machine_ip>:5000/save/u2215point_cloud.ply",
+    "pcloud": "http://<loservice_host_machine_ip>:5000/save/point_cloud.ply",
     "mesh": "http://<loservice_host_machine_ip>:5000/save/mesh.obj",
     "depth": "http://<loservice_host_machine_ip>:5000/save/depth.png",
     "depth_exr": "http://<loservice_host_machine_ip>:5000/save/depth_map_exr.exr"
@@ -35,7 +35,7 @@ to http://<loservice_host_machine_ip>:5500/args
 with key "in_file".
 Returns status 200 on success.
 
-****Send Send the query image:
+****Send the query image:
 POST a jpg/png file
 to http://<loservice_host_machine_ip>:5500/query
 with key "image".
