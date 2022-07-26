@@ -11,7 +11,10 @@
         android:id="@+id/texture"
         android:layout_width="match_parent"
         android:layout_height="520dp"
-        android:layout_alignParentTop="true" />
+        android:layout_alignParentTop="true"
+        app:layout_constraintBottom_toTopOf="@+id/button_take_picture"
+        app:layout_constraintTop_toBottomOf="@+id/imageViewAtlantis"
+        android:layout_marginTop="125dp" />
 
     <Button
         android:layout_width="wrap_content"
@@ -20,9 +23,42 @@
         android:layout_alignParentBottom="true"
         android:layout_marginBottom="15dp"
         android:layout_marginTop="10dp"
-        android:text="Take and Send Perspective"
+        android:text="Snap!"
         android:id="@+id/button_take_picture"
+        app:layout_constraintTop_toBottomOf="@+id/texture"
         />
+
+    <ImageView
+        android:id="@+id/imageViewAtlantis"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:adjustViewBounds="true"
+        android:scaleType="centerInside"
+        android:src="@android:drawable/ic_menu_week"
+        app:layout_constraintBottom_toTopOf="@+id/texture"
+        app:layout_constraintEnd_toStartOf="@+id/imageViewCERTH"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:layout_editor_absoluteY="187dp"
+        android:layout_marginStart="14dp"
+        android:layout_marginTop="27dp"/>
+
+    <ImageView
+        android:id="@+id/imageViewCERTH"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:layout_constraintBottom_toTopOf="@+id/texture"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toEndOf="@+id/imageViewAtlantis"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:scaleType="centerInside"
+        android:adjustViewBounds="true"
+        android:src="@android:drawable/ic_menu_week"
+        tools:layout_editor_absoluteY="187dp"
+        android:layout_marginStart="220dp"
+        android:layout_marginTop="25dp"/>
+
+
 
 
 

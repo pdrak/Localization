@@ -17,6 +17,8 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.ImageFormat;
 import android.graphics.Matrix;
 import android.graphics.Point;
@@ -46,6 +48,7 @@ import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -99,6 +102,8 @@ public class CameraActivity extends AppCompatActivity {
     private int mSensorOrientation;
     Long currentTime;
     Semaphore mCameraOpenCloseLock = new Semaphore(1);
+    private Bitmap mBitmapCerth, mBitmapAtlantis = null;
+    private ImageView mImageViewCerth, mImageViewAtlantis;
 
     private static final int MAX_PREVIEW_WIDTH = 1920;
     private static final int MAX_PREVIEW_HEIGHT = 1080;
@@ -118,6 +123,8 @@ public class CameraActivity extends AppCompatActivity {
 
         buttonTakePicture = (Button)findViewById(R.id.button_take_picture);
 
+        getSupportActionBar().hide();
+
         //When this button is pressed a perspective picture is taken
         //When successfully captured mOnImageAvailableListener is being called
         buttonTakePicture.setOnClickListener(new View.OnClickListener() {
@@ -128,6 +135,16 @@ public class CameraActivity extends AppCompatActivity {
                 captureStillPicture();
             }
         });
+        try {
+            mBitmapCerth = BitmapFactory.decodeStream(getAssets().open("certh.png"));
+            mBitmapAtlantis = BitmapFactory.decodeStream(getAssets().open("atlantis.png"));
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        mImageViewCerth = findViewById(R.id.imageViewCERTH);
+        mImageViewCerth.setImageBitmap(mBitmapCerth);
+        mImageViewAtlantis = findViewById(R.id.imageViewAtlantis);
+        mImageViewAtlantis.setImageBitmap(mBitmapAtlantis);
     }
 
     TextureView.SurfaceTextureListener textureListener = new TextureView.SurfaceTextureListener() {
@@ -376,8 +393,9 @@ public class CameraActivity extends AppCompatActivity {
                 connection.disconnect();
                 outputStream.flush();
                 outputStream.close();
+                showToast("Sending args Success");
             }else{
-                showToast("Sending image Failed");
+                showToast("Sending args Failed");
             }
             } catch (Exception e) {
                 e.printStackTrace();

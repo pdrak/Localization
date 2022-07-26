@@ -9,6 +9,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.AsyncTask;
 import android.os.Build;
@@ -16,14 +18,17 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 
@@ -66,13 +71,17 @@ public class MainActivity extends AppCompatActivity {
     JSONObject source = new JSONObject();
     JSONObject inputs = new JSONObject();
     JSONObject outputs = new JSONObject();
+    private Bitmap mBitmapCerth, mBitmapAtlantis = null;
+    private ImageView mImageViewCerth, mImageViewAtlantis;
 
 
-
+    @RequiresApi(api = Build.VERSION_CODES.R)
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.buttons_layout);
+
+        getSupportActionBar().hide();
 
         //This Intent is used to request an image file from another program
         requestFileIntent = new Intent(Intent.ACTION_PICK);
@@ -100,6 +109,26 @@ public class MainActivity extends AppCompatActivity {
                         Manifest.permission.MANAGE_EXTERNAL_STORAGE
                 }, 1
         );
+        if (Environment.isExternalStorageManager()) {
+            //todo when permission is granted
+        } else {
+            //request for the permission
+            Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+            Uri uri = Uri.fromParts("package", getPackageName(), null);
+            intent.setData(uri);
+            startActivity(intent);
+        }
+        try {
+            mBitmapCerth = BitmapFactory.decodeStream(getAssets().open("certh.png"));
+            mBitmapAtlantis = BitmapFactory.decodeStream(getAssets().open("atlantis.png"));
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        mImageViewCerth = findViewById(R.id.imageViewCERTH);
+        mImageViewCerth.setImageBitmap(mBitmapCerth);
+        mImageViewAtlantis = findViewById(R.id.imageViewAtlantis);
+        mImageViewAtlantis.setImageBitmap(mBitmapAtlantis);
+
     }
 
     View.OnClickListener handler = new View.OnClickListener(){
@@ -143,14 +172,20 @@ public class MainActivity extends AppCompatActivity {
 
                 try {
                     JSONObject jsonObj = new JSONObject(returnString);
-                    TextView all = (TextView) findViewById(R.id.textView7);
+                    TextView translation = (TextView) findViewById(R.id.textView7);
+                    TextView rotation = (TextView) findViewById(R.id.textView8);
 
-                    all.setText("Deltax = "+jsonObj.getString("Delta-x")
-                            + "\nDeltay = "+jsonObj.getString("Delta-y")
-                            + "\nDeltaz = "+jsonObj.getString("Delta-z")
-                            + "\nyaw = "+jsonObj.getString("yaw")
-                            + "\npitch = "+jsonObj.getString("pitch")
-                            + "\nroll = "+jsonObj.getString("roll"));
+                    translation.setText("dx:\t"+jsonObj.getString("Delta-x").trim().substring(0,jsonObj.getString("Delta-x").trim().indexOf(".")+3) + " m"
+                            + "\ndy:\t"+jsonObj.getString("Delta-y").trim().substring(0,jsonObj.getString("Delta-y").trim().indexOf(".")+3) + " m"
+                            + "\ndz:\t"+jsonObj.getString("Delta-z").trim().substring(0,jsonObj.getString("Delta-z").trim().indexOf(".")+3) + " m");
+                    translation.setTextColor(Color.parseColor("#3608F7"));
+
+                    rotation.setText("yaw:\t"+jsonObj.getString("yaw").trim().substring(0,jsonObj.getString("yaw").trim().indexOf(".")+3) + " rad" +
+                    "\npitch:\t"+jsonObj.getString("pitch").trim().substring(0,jsonObj.getString("pitch").trim().indexOf(".")+3) + " rad" +
+                    "\nroll:\t"+jsonObj.getString("roll").trim().substring(0,jsonObj.getString("roll").trim().indexOf(".")+3) + " rad");
+                    rotation.setTextColor(Color.parseColor("#E21D42"));
+
+
                 } catch (JSONException e) {
                     e.printStackTrace();
                 }
@@ -310,7 +345,7 @@ public class MainActivity extends AppCompatActivity {
             source.put("projectId", "BZsQU9BLBbC3SmdagFIV");
             source.put("sceneId", "ehqzFq5j7did6oNlyQyt");
             inputs.put("color","http://" + isURLString + ":" + isPortString + "/panorama.jpg");
-            outputs.put("pcloud", "http://" + isURLString + ":" + isPortString + "/save/u2215point_cloud.ply" );
+            outputs.put("pcloud", "http://" + isURLString + ":" + isPortString + "/save/point_cloud.ply" );
             outputs.put("mesh", "http://" + isURLString + ":" + isPortString + "/save/mesh.obj");
             outputs.put("depth", "http:/" + isURLString + ":" + isPortString + "/save/depth.png");
             outputs.put("depth_exr", "http://" + isURLString + ":" + isPortString + "/save/depth_map_exr.exr");

@@ -144,7 +144,8 @@ def pccl_per_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses)
     
     t5 = time.time()
     # Save best pose as image
-    f_base = os.path.join(args_inner.output_dir, "best" + args_inner.query_img.split("\\")[-1].split("__")[0])
+    # f_base = os.path.join(args_inner.output_dir, "best" + args_inner.query_img.split("\\")[-1].split("__")[0])
+    f_base = os.path.join(args_inner.output_dir, "best")
     show_or_save(calculate_extrinsics(best_pose, device), intrinsics, sensor_limits, width, height, room_xyz, room_rgb, best_filter, device, args_inner.dilate_outs,
         path = f_base + ".png")
     
@@ -405,7 +406,7 @@ def histogram_loss(room_rgb, sampled_query_img, filter, args_inner):
         rgb_loss += abs(blue_hist_room - blue_hist_query).mean()
         rgb_loss /= 3
         
-    return rgb_loss * (256//args_inner.histo_bin_size)
+    return rgb_loss
 
 
 def sampling_loss_constrained(room_rgb, sampled_query_img, filter, pose, room_bbox, args_inner, sampl_loss='L2', penalty_factor=1000):
