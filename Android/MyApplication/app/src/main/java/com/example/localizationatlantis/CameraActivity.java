@@ -141,10 +141,10 @@ public class CameraActivity extends AppCompatActivity {
         } catch (IOException e) {
             e.printStackTrace();
         }
-        mImageViewCerth = findViewById(R.id.imageViewCERTH);
-        mImageViewCerth.setImageBitmap(mBitmapCerth);
-        mImageViewAtlantis = findViewById(R.id.imageViewAtlantis);
-        mImageViewAtlantis.setImageBitmap(mBitmapAtlantis);
+//        mImageViewCerth = findViewById(R.id.imageViewCERTH);
+//        mImageViewCerth.setImageBitmap(mBitmapCerth);
+//        mImageViewAtlantis = findViewById(R.id.imageViewAtlantis);
+//        mImageViewAtlantis.setImageBitmap(mBitmapAtlantis);
     }
 
     TextureView.SurfaceTextureListener textureListener = new TextureView.SurfaceTextureListener() {

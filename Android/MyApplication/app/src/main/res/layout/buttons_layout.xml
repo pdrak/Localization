@@ -74,6 +74,7 @@
         app:layout_constraintBottom_toTopOf="@+id/loService"
         app:layout_constraintEnd_toStartOf="@+id/portDE"
         app:layout_constraintHorizontal_bias="0.5"
+        app:layout_constraintVertical_bias="0.5"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/imageViewAtlantis" />
 
