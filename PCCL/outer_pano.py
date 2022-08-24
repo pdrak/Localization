@@ -27,6 +27,12 @@ import sys
 import time
 import cv2
 import pccl_pano_func
+import argparse
+from pathlib import Path
+from typing import Optional
+from open_gopro import GoPro
+from open_gopro.util import add_cli_args_and_parse
+from goprocam import GoProCamera
 
 import torch
 import torch.nn.functional as fn
@@ -54,6 +60,30 @@ def setup_logger(name:str, save_dir:str, filename:str):
         fh.setFormatter(formatter)
         logger.addHandler(fh)
     return logger
+
+def connect_to_gopro(args: argparse.Namespace) -> None:
+    gopro: Optional[GoPro] = None
+    try:
+        GoPro(args.identifier, wifi_interface=args.wifi_interface, sudo_password=args.password)
+
+    except KeyboardInterrupt:
+        print("Received keyboard interrupt. Shutting down...")
+    if gopro:
+        gopro.close()
+    print("Exiting...")
+
+def parse_arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Connect to a GoPro camera, enable the preview stream, then open VLC to view it."
+    )
+    parser.add_argument(
+        "-v",
+        "--vlc",
+        type=Path,
+        help="VLC location. If not set, the location will attempt to be automatically discovered.",
+        default="C:\ProgramData\Microsoft\Windows\Start Menu\Programs\VideoLAN\VLC media player.lnk",
+    )
+    return add_cli_args_and_parse(parser)
 
 
 if __name__ == "__main__":
@@ -164,6 +194,10 @@ if __name__ == "__main__":
 
     init_out_dir = args.output_dir
     mkdir(args.output_dir)
+
+    connect_to_gopro(parse_arguments()) #Αυτή η εντολή συνδέει τον υπολογιστη με την καμερα μέσω wifi
+    goproCamera = GoProCamera.GoPro()
+    goproCamera.downloadLastMedia(goproCamera.take_photo()) #Οταν ολοκληρωθει αυτη η εντολη , αποθηκευεται η εικονα στο τοπικό φακελο.
 
     for query in all_queries[5:6]:
         args.query_img = query
