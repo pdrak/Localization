@@ -39,7 +39,7 @@
                 "--init_views_per_T", "8",
                 "--init_max_attempts", "300",
                 "--best_K", "10",
-                "--histo_bin_size", "2",
+                "--histo_bin_size", "3",
                 "--itters", "100",
                 "--lr", "0.03",
                 "--sampl_loss", "L2",
