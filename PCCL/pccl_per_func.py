@@ -547,9 +547,9 @@ if __name__ == "__main__":
     parser.add_argument("--init_views_per_T", default=8, type=int,
         help="how many views to take around the yaw-axis of each translation \n(one view every 360/init_views_per_T degrees)")
     parser.add_argument("--best_K", default=10, type=int, help="first stage's best(histogram) number of poses to keep")
-    parser.add_argument("--histo_bin_size", default=2, type=int, help="histogram's bin size")
+    parser.add_argument("--histo_bin_size", default=3, type=int, help="histogram's bin size")
     parser.add_argument("--itters", default=100, type=int, help="gradient-descend max itterations per pose")
-    parser.add_argument("--lr", default=0.05, type=float, help="initial learning-rate")
+    parser.add_argument("--lr", default=0.04, type=float, help="initial learning-rate")
     parser.add_argument("--sampl_loss", default='L2', help="sampling loss type [\'L1\' \'L2\']")
     parser.add_argument("--penalty_factor", default=1000, type=float,
         help="loss penalty factor for bounding-box and rotation constraints. Applies only for --constrained_optimization")
