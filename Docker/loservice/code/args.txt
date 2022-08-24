@@ -23,7 +23,7 @@
 --init_max_attempts 300
 --init_views_per_T 6
 --best_K 15
---histo_bin_size 2
+--histo_bin_size 3
 --itters 90
 --lr 0.03
 --sampl_loss L2
