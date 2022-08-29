@@ -332,7 +332,7 @@ public class MainActivity extends AppCompatActivity {
                 outputStream.flush();
                 outputStream.close();
 
-                showToast("" + s);
+                showToast("Sending image Success");
             }else{
                 showToast("Sending image Failed");
             }
@@ -374,13 +374,13 @@ public class MainActivity extends AppCompatActivity {
                 InputStream in;
                 int status = urlConnection.getResponseCode();
 
-                if (status != HttpURLConnection.HTTP_OK)  {
-                    in = urlConnection.getErrorStream();
+                if (status == HttpURLConnection.HTTP_OK)  {
+                    in = urlConnection.getInputStream();
                     showToast("Point Cloud has been created");
                 }
                 else  {
-                    in = urlConnection.getInputStream();
-                    showToast("Communication with deservice failed");
+                    in = urlConnection.getErrorStream();
+                    showToast("Communication with DEService Failed");
                 }
                 InputStreamReader inputStreamReader = new InputStreamReader(in);
 

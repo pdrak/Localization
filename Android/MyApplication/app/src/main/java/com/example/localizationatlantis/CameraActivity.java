@@ -405,7 +405,7 @@ public class CameraActivity extends AppCompatActivity {
         //This function sends the perspective image that was captured to the loservice
         //loserivce when successfully runned with return a json containing the camera's pose with the specific keys
         public void sendPerspective(Image image) throws Exception{
-            showToast("Sending query");
+            showToast("Starting Localization");
             HttpURLConnection connection = null;
             DataOutputStream outputStream = null;
             InputStream inputStream = null;
@@ -468,7 +468,7 @@ public class CameraActivity extends AppCompatActivity {
                 outputStream.flush();
                 outputStream.close();
 
-                showToast("" + s);
+                showToast("Localization Successful");
                 JSONObject jObject = new JSONObject(response.toString());
 
                 //This intent passes the json and starts the MainActivity on the onActivityResult
@@ -476,7 +476,7 @@ public class CameraActivity extends AppCompatActivity {
                 setResult(RESULT_OK, intent);
                 finish();
             }else{
-                showToast("Sending image Failed");
+                showToast("Communication with LOService Failed");
             }
         }
     }
