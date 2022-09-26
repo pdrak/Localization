@@ -5,10 +5,10 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "iti395_pccl_per_func",
+            "name": "iti395_pccl_per",
             "type": "python",
             "request": "launch",
-            "program": "pccl_per_func.py",
+            "program": "pccl_per.py",
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
@@ -18,13 +18,13 @@
                 "--save_init_poses",
                 //"--show_projections",
                 //"--show_best_histo",
-                "--show_optimization",
-                "--output_dir", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_48",
+                //"--show_optimization",
+                "--output_dir", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_48\\pccl",
                 "--room_ply", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_48\\1LXtFkjw3qL_48_spherical_1_pc.ply",
                 //"--room_exr", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_48\\1LXtFkjw3qL_48_spherical_1_depth_center_0.exr",
                 "--query_img", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_48\\queries\\7__1_emission__0.png",
                 //"--query_img_poses", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_48\\48_query_img_poses.csv",
-                "--fov", "89.0",
+                "--fov", "84.0",
                 "--min_distance_from_end_m", "1.0",
                 "--min_distance_between_poses_m", "0.8",
                 "--min_dist_from_floor_m", "1.5",
@@ -36,12 +36,12 @@
                 //"--init_point_xyz", "0.03", "-0.01", "0.02",
                 "--init_point_max_translation_m", "2.5",
                 "--init_T", "100",
-                "--init_views_per_T", "8",
+                "--init_views_per_T", "6",
                 "--init_max_attempts", "300",
                 "--best_K", "10",
                 "--histo_bin_size", "3",
                 "--itters", "100",
-                "--lr", "0.03",
+                "--lr", "0.04",
                 "--sampl_loss", "L2",
                 "--penalty_factor", "1000",
                 "--scheduler", "cos",
@@ -52,10 +52,10 @@
             ]
         },
         {
-            "name": "iti541_pccl_per_func",
+            "name": "iti541_pccl_per",
             "type": "python",
             "request": "launch",
-            "program": "pccl_per_func.py",
+            "program": "pccl_per.py",
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
@@ -99,10 +99,10 @@
             ]
         },
         {
-            "name": "iti395_pccl_pano_func",
+            "name": "iti395_pccl_pano",
             "type": "python",
             "request": "launch",
-            "program": "pccl_pano_func.py",
+            "program": "pccl_pano.py",
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
@@ -113,9 +113,9 @@
                 //"--show_projections",
                 //"--show_best_histo",
                 //"--show_optimization",
-                "--output_dir", "D:\\Drakoulis\\Local\\Datasets\\Vavdos\\pccl",
-                "--room_ply", "D:\\Drakoulis\\Local\\Datasets\\Vavdos\\3D\\1room\\point_cloud_alligned.ply",
-                "--query_img", "D:\\Drakoulis\\Local\\Datasets\\Vavdos\\images\\1o_perasma\\1room\\GSAA0098.JPG",
+                "--output_dir", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_48\\pccl",
+                "--room_ply", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_48\\1LXtFkjw3qL_48_spherical_1_pc.ply",
+                "--query_img", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_48\\queries\\48_spherical_1_emission_pano.png",
                 //"--query_img_poses", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_48\\48_query_img_poses.csv",
                 "--min_distance_from_end_m", "0.7",
                 "--min_distance_between_poses_m", "0.7",
@@ -130,10 +130,10 @@
                 "--init_T", "300",
                 "--init_views_per_T", "6",
                 "--init_max_attempts", "300",
-                "--best_K", "8",
+                "--best_K", "6",
                 "--histo_bin_size", "3",
-                "--itters", "90",
-                "--lr", "0.03",
+                "--itters", "100",
+                "--lr", "0.04",
                 "--sampl_loss", "L2",
                 "--penalty_factor", "100",
                 "--scheduler", "cos",
@@ -144,10 +144,10 @@
             ]
         },
         {
-            "name": "legion_pccl_pano_func",
+            "name": "legion_pccl_pano",
             "type": "python",
             "request": "launch",
-            "program": "pccl_pano_func.py",
+            "program": "pccl_pano.py",
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
@@ -189,10 +189,10 @@
             ]
         },
         {
-            "name": "iti541_pccl_pano_func",
+            "name": "iti541_pccl_pano",
             "type": "python",
             "request": "launch",
-            "program": "pccl_pano_func.py",
+            "program": "pccl_pano.py",
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
@@ -237,10 +237,10 @@
             ]
         },
         {
-            "name": "iti541_outer_pano",
+            "name": "iti541_outer_pano_temp",
             "type": "python",
             "request": "launch",
-            "program": "outer_pano.py",
+            "program": "outer_pano_temp.py",
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [

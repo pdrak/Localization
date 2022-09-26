@@ -1,0 +1,539 @@
+################################
+### CERTH Drakoulis, Pattas
+################################
+'''
+    X = Right axis
+    Y = Down axis
+    Z = Forward axis
+'''
+import os
+import errno
+import logging
+import time
+import datetime
+import numpy as np
+import random
+import torch
+import torch.nn.functional as fn
+import cv2
+import grid
+import cartesian
+import csv
+
+def setup_logger(name:str, save_dir:str, filename:str):
+    logger = logging.getLogger(name)
+    logger.setLevel(logging.DEBUG)
+    formatter = logging.Formatter("%(asctime)s %(name)s %(levelname)s: %(message)s")
+    if save_dir:
+        fh = logging.FileHandler(os.path.join(save_dir, filename))
+        fh.setLevel(logging.DEBUG)
+        fh.setFormatter(formatter)
+        logger.addHandler(fh)
+    return logger
+
+################################
+
+def mkdir(path:str):
+    try:
+        os.makedirs(path)
+    except OSError as e:
+        if e.errno != errno.EEXIST: raise ValueError("Invalid output path!")
+        
+################################   
+        
+def time_from(start_time, description, logger, debug=True):
+    end_time = time.time() - start_time
+    delta_str = str(datetime.timedelta(seconds=end_time))
+    if debug:
+        print("\n" + description + ": " + delta_str)
+        logger.info("\n" + description + ": " + delta_str)
+        
+################################      
+
+def show_or_save_pano(extrinsics, width, height, room_xyz, room_rgb, device, dilate_outs=False, name="", wait=0, path="") :
+    Xformed_pc = torch.matmul(extrinsics, room_xyz)
+    # we name X,Y,Z left,down,forward because we use a formula built on this convention.
+    left = -Xformed_pc[0]
+    down = Xformed_pc[1]
+    forward = Xformed_pc[2]
+    
+    eps = torch.full(left.shape, 1e-8, device=device)
+    all_proj_x = torch.clamp(torch.where(left > 0,
+        (width / (2 * np.pi)) * torch.atan(torch.div(forward, left)) + width * 0.25,
+        (width / (2 * np.pi)) * torch.atan(torch.div(forward, torch.where(left==0, eps, left))) + width * 0.75),
+    min = 0, max = width - 1)
+    all_proj_y = torch.clamp(
+        (height / np.pi) * torch.atan(torch.div(down, 
+            torch.sqrt(torch.pow(left, 2) + torch.pow(forward, 2)) + 1e-8)) + 0.5 * height,
+    min = 0, max = height - 1)
+    
+    img = torch.zeros((height, width, 3), dtype=torch.uint8, device=device)
+    img[all_proj_y.long(),all_proj_x.long()] = room_rgb.type(torch.uint8)
+    
+    img = img.cpu().detach().numpy()
+    if dilate_outs: img = cv2.dilate(img, np.ones((3,3), np.uint8))
+    if path != "":
+        cv2.imwrite(path, cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+    else:
+        cv2.imshow(name, cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
+        cv2.waitKey(wait)
+        
+################################
+
+def show_or_save_per(extrinsics, intrinsics, sensor_limits, width, height, room_xyz, room_rgb, filter, device, dilate_outs=False, name="", wait=0, path="") :
+    Xformed_pc = torch.matmul(extrinsics, room_xyz)
+    all_proj = (torch.matmul(intrinsics, Xformed_pc) / (torch.abs(Xformed_pc[2]) + torch.finfo(torch.float32).eps)).t()
+    all_proj_x = torch.clamp(
+        (all_proj[filter][:,0] + 1) * 0.5 * width,
+        min=0, max=width-1)
+    all_proj_y = torch.clamp(
+        (all_proj[filter][:,1] * sensor_limits["aspect_ratio"] + 1) * 0.5 * height,
+        min=0, max=height-1)
+    
+    img = torch.zeros((height, width, 3), dtype=torch.uint8, device=device)
+    img[all_proj_y.long(),all_proj_x.long()] = room_rgb[filter].type(torch.uint8)
+    
+    img = img.cpu().detach().numpy()
+    if dilate_outs: img = cv2.dilate(img, np.ones((3,3), np.uint8))
+    if path != "":
+        cv2.imwrite(path, cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+    else:
+        cv2.imshow(name, cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
+        cv2.waitKey(wait)
+        
+################################
+
+def calculate_metrics(current_pose, args_inner, device):
+    with open(args_inner.query_img_poses, "r") as poses_csv:
+        lines = poses_csv.readlines()
+    query_pose_index = int(args_inner.query_img.replace("/","\\").split("\\")[-1].split("_")[0])
+    line = lines[query_pose_index + 1].split(",")
+    query_pose = [float(line[1]), float(line[2]), float(line[3]), float(line[4][:-1]), 0, 0]
+    query_pose = torch.tensor(query_pose, device=device)
+    L2 = torch.norm(current_pose[0:3] - query_pose[0:3], p=2)
+    Angular_dist = torch.abs(current_pose[3] - query_pose[3]) % (2*np.pi) # only for yaw
+    if Angular_dist > np.pi: Angular_dist = 2*np.pi - Angular_dist
+    return L2, Angular_dist
+
+################################
+
+def calculate_metrics_from_name(current_pose, args_inner, device):
+    temp = args_inner.query_img.split("\\")[-1].split("_")
+    translation = temp[-2].split(" ")
+    rot = temp[-1].split(".")[0]
+    query_pose = [-float(translation[0][1:]), -float(translation[2][:-1]), -float(translation[1]), float(rot)*2*np.pi/360, 0, 0]
+    query_pose = torch.tensor(query_pose, device=device)
+    L2 = torch.norm(current_pose[0:3] - query_pose[0:3], p=2)
+    Angular_dist = torch.abs(current_pose[3] - query_pose[3])%(2*np.pi) # only for yaw
+    if Angular_dist > np.pi: Angular_dist = 2*np.pi - Angular_dist
+    return L2, Angular_dist
+
+################################
+
+def sampling_loss_pano(room_rgb, sampled_query_img, pose, room_bbox, args_inner, sampl_loss='L2', penalty_factor=100):
+    if sampl_loss == 'L1':
+        loss = torch.norm(sampled_query_img - room_rgb, p=1, dim=1).mean()
+    elif sampl_loss == 'L2':
+        loss = torch.norm(sampled_query_img - room_rgb, p=2, dim=1).mean()
+    else:
+        raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
+    
+    # penalize out of "soft" bounding-box (bbox - min_distance_from_end_m) and extreme rotations
+    loss += penalty_factor * fn.relu(
+        pose[0] - room_bbox['x_max'] + args_inner.min_distance_from_end_m)
+    loss += penalty_factor * fn.relu(
+        room_bbox['x_min'] + args_inner.min_distance_from_end_m - pose[0])
+    
+    loss += penalty_factor * fn.relu(
+        pose[2] - room_bbox['z_max'] + args_inner.min_distance_from_end_m)
+    loss += penalty_factor * fn.relu(
+        room_bbox['z_min'] + args_inner.min_distance_from_end_m - pose[2])
+    
+    loss += penalty_factor * fn.relu(
+        pose[1] - room_bbox['y_max'] + args_inner.min_dist_from_floor_m)
+    loss += penalty_factor * fn.relu(
+        room_bbox['y_min'] + args_inner.min_dist_from_ceiling_m - pose[1])
+    
+    loss += penalty_factor * fn.relu(
+        pose[4] - args_inner.max_pitch_deg * np.pi / 180.0)
+    loss += penalty_factor * fn.relu(
+        -args_inner.max_pitch_deg * np.pi / 180.0 - pose[4])
+    
+    loss += penalty_factor * fn.relu(
+        pose[5] - args_inner.max_roll_deg * np.pi / 180.0)
+    loss += penalty_factor * fn.relu(
+        -args_inner.max_roll_deg * np.pi / 180.0 - pose[5])
+    return loss
+
+################################
+
+def sampling_loss_per(room_rgb, sampled_query_img, filter, pose, room_bbox, args_inner, sampl_loss='L2', penalty_factor=100):
+    if sampl_loss == 'L1':
+        loss = torch.norm(sampled_query_img - room_rgb[filter], p=1, dim=1).mean()
+    elif sampl_loss == 'L2':
+        loss = torch.norm(sampled_query_img - room_rgb[filter], p=2, dim=1).mean()
+    else:
+        raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
+    
+    # penalize out of "soft" bounding-box (bbox - min_distance_from_end_m) and extreme rotations
+    loss += penalty_factor * fn.relu(
+        pose[0] - room_bbox['x_max'] + args_inner.min_distance_from_end_m)
+    loss += penalty_factor * fn.relu(
+        room_bbox['x_min'] + args_inner.min_distance_from_end_m - pose[0])
+    
+    loss += penalty_factor * fn.relu(
+        pose[2] - room_bbox['z_max'] + args_inner.min_distance_from_end_m)
+    loss += penalty_factor * fn.relu(
+        room_bbox['z_min'] + args_inner.min_distance_from_end_m - pose[2])
+    
+    loss += penalty_factor * fn.relu(
+        pose[1] - room_bbox['y_max'] + args_inner.min_dist_from_floor_m)
+    loss += penalty_factor * fn.relu(
+        room_bbox['y_min'] + args_inner.min_dist_from_ceiling_m - pose[1])
+    
+    loss += penalty_factor * fn.relu(
+        pose[4] - args_inner.max_pitch_deg * np.pi / 180.0)
+    loss += penalty_factor * fn.relu(
+        -args_inner.max_pitch_deg * np.pi / 180.0 - pose[4])
+    
+    loss += penalty_factor * fn.relu(
+        pose[5] - args_inner.max_roll_deg * np.pi / 180.0)
+    loss += penalty_factor * fn.relu(
+        -args_inner.max_roll_deg * np.pi / 180.0 - pose[5])
+    return loss
+
+################################
+
+def histogram_loss_pano(room_rgb, sampled_query_img, args_inner):
+    room_rgb = room_rgb.cpu().numpy() # in torch 1.10 we will use torch.histogram
+    green_hist_room = np.histogram(room_rgb[:,1], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+    if args_inner.full_histo:
+        red_hist_room = np.histogram(room_rgb[:,0], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+        blue_hist_room = np.histogram(room_rgb[:,2], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+    
+    sampled_query_img = sampled_query_img.cpu().detach().numpy()
+    green_hist_query = np.histogram(sampled_query_img[:,1], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+    if args_inner.full_histo:
+        red_hist_query = np.histogram(sampled_query_img[:,0], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+        blue_hist_query = np.histogram(sampled_query_img[:,2], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+
+    rgb_loss = abs(green_hist_room - green_hist_query).mean()
+    if args_inner.full_histo:
+        rgb_loss += abs(red_hist_room - red_hist_query).mean()
+        rgb_loss += abs(blue_hist_room - blue_hist_query).mean()
+        rgb_loss /= 3
+        
+    return rgb_loss
+
+################################
+
+def histogram_loss_per(room_rgb, sampled_query_img, filter, args_inner):
+    room_rgb = room_rgb[filter].cpu().numpy() # in torch 1.10 we will use torch.histogram
+    green_hist_room = np.histogram(room_rgb[:,1], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+    if args_inner.full_histo:
+        red_hist_room = np.histogram(room_rgb[:,0], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+        blue_hist_room = np.histogram(room_rgb[:,2], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+    
+    sampled_query_img = sampled_query_img.cpu().detach().numpy()
+    green_hist_query = np.histogram(sampled_query_img[:,1], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+    if args_inner.full_histo:
+        red_hist_query = np.histogram(sampled_query_img[:,0], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+        blue_hist_query = np.histogram(sampled_query_img[:,2], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+
+    rgb_loss = abs(green_hist_room - green_hist_query).mean()
+    if args_inner.full_histo:
+        rgb_loss += abs(red_hist_room - red_hist_query).mean()
+        rgb_loss += abs(blue_hist_room - blue_hist_query).mean()
+        rgb_loss /= 3
+        
+    return rgb_loss
+
+################################
+
+def sample_query_img_pano(extrinsics, query_img, width, height, room_xyz, device):
+    Xformed_pc = torch.matmul(extrinsics, room_xyz)
+    # we name X,Y,Z left,down,forward because we use a formula built on this convention.
+    left = -Xformed_pc[0]
+    down = Xformed_pc[1]
+    forward = Xformed_pc[2]
+    
+    eps = torch.full(left.shape, 1e-8, device=device)
+    all_proj_x = torch.where(left > 0,
+        (width / (2 * np.pi)) * torch.atan(torch.div(forward, left)) / (0.5*width) - 0.5,
+        (width / (2 * np.pi)) * torch.atan(torch.div(forward, torch.where(left==0, eps, left))) / (0.5*width) + 0.5)
+    all_proj_y = (height / np.pi) * torch.atan(torch.div(down,
+        torch.sqrt(torch.pow(left, 2) + torch.pow(forward, 2)) + 1e-8)) / (0.5*height)
+    
+    sampled_vectorized = fn.grid_sample(
+        input = query_img.permute(2,0,1).unsqueeze(0),
+        grid = torch.vstack((all_proj_x, all_proj_y)).permute(1,0).unsqueeze(0).unsqueeze(0),
+        padding_mode = 'zeros',
+        mode = 'bilinear',
+        align_corners = False)
+    
+    # to apotelesma exei mikos oso to number of vertices
+    return torch.clamp(sampled_vectorized.permute(0,2,3,1).squeeze(0).squeeze(0), min=0, max=255)
+
+################################
+
+def sample_query_img_per(extrinsics, intrinsics, sensor_limits, query_img, room_xyz):
+    Xformed_pc = torch.matmul(extrinsics, room_xyz)
+    all_proj = (torch.matmul(intrinsics, Xformed_pc) / (torch.abs(Xformed_pc[2]) + torch.finfo(torch.float32).eps)).t()
+    # filter everything out of sensor
+    filter = (all_proj[:,2]>0) &\
+        (all_proj[:,0]<=sensor_limits["sensor_x_max"]) & (all_proj[:,0]>=sensor_limits["sensor_x_min"]) &\
+        (all_proj[:,1]<=sensor_limits["sensor_y_max"]) & (all_proj[:,1]>=sensor_limits["sensor_y_min"])
+    all_proj_x = all_proj[filter][:,0]
+    all_proj_y = all_proj[filter][:,1] * sensor_limits["aspect_ratio"]
+    
+    sampled_vectorized = fn.grid_sample(
+        input = query_img.permute(2,0,1).unsqueeze(0),
+        grid = torch.vstack((all_proj_x, all_proj_y)).permute(1,0).unsqueeze(0).unsqueeze(0),
+        padding_mode = 'zeros',
+        mode = 'bilinear',
+        align_corners = False)
+    
+    # to apotelesma exei mikos ton arithmo ton vertices pou perasan to filtro
+    return torch.clamp(sampled_vectorized.permute(0,2,3,1).squeeze(0).squeeze(0), min=0, max=255), filter
+
+################################
+
+def calculate_extrinsics(k, device):
+    # https://en.wikipedia.org/wiki/Rotation_matrix (α=roll_rad|z, β=yaw_rad|y, γ=pitch_rad|x) and just use the Inverse of it
+    x_trans = k[0]
+    y_trans = k[1]
+    z_trans = k[2]
+    yaw_rad = k[3]
+    # -yaw + pi to be the same as our renders in blender
+    yaw_rad = -yaw_rad + np.pi
+    pitch_rad = k[4]
+    roll_rad = k[5]
+    
+    ext_00 = (torch.cos(roll_rad) * torch.cos(yaw_rad)).unsqueeze(0)
+    ext_01 = (torch.cos(roll_rad) * torch.sin(yaw_rad) * torch.sin(pitch_rad) - torch.sin(roll_rad) * torch.cos(pitch_rad)).unsqueeze(0)
+    ext_02 = (torch.cos(roll_rad) * torch.sin(yaw_rad) * torch.cos(pitch_rad) + torch.sin(roll_rad) * torch.sin(pitch_rad)).unsqueeze(0)
+    ext_03 = x_trans.unsqueeze(0)
+    ext_0 = torch.cat((ext_00, ext_01, ext_02, ext_03), dim=0)
+
+    ext_10 = (torch.sin(roll_rad) * torch.cos(yaw_rad)).unsqueeze(0)
+    ext_11 = (torch.sin(roll_rad) * torch.sin(yaw_rad) * torch.sin(pitch_rad) + torch.cos(roll_rad) * torch.cos(pitch_rad)).unsqueeze(0)
+    ext_12 = (torch.sin(roll_rad) * torch.sin(yaw_rad) * torch.cos(pitch_rad) - torch.cos(roll_rad) * torch.sin(pitch_rad)).unsqueeze(0)
+    ext_13 = y_trans.unsqueeze(0)
+    ext_1 = torch.cat((ext_10, ext_11, ext_12, ext_13), dim=0)
+
+    ext_20 = -torch.sin(yaw_rad).unsqueeze(0)
+    ext_21 = (torch.cos(yaw_rad) * torch.sin(pitch_rad).unsqueeze(0))
+    ext_22 = (torch.cos(yaw_rad) * torch.cos(pitch_rad)).unsqueeze(0)
+    ext_23 = z_trans.unsqueeze(0)
+    ext_2 = torch.cat((ext_20, ext_21, ext_22, ext_23), dim=0)
+
+    ext_3 = torch.tensor((0,0,0,1), dtype=torch.float32, device=device)
+
+    Ext = torch.vstack((ext_0, ext_1, ext_2, ext_3))
+    Ext_inv = torch.linalg.inv(Ext)
+    return Ext_inv
+
+################################
+
+def initial_poses_from_exr(room_bbox, args_inner, device):
+    room_exr = cv2.imread(args_inner.room_exr, cv2.IMREAD_ANYDEPTH).clip(0, args_inner.max_valid_depth_m)
+    img_h = room_exr.shape[0]
+    img_w = room_exr.shape[1]
+    sgrid = grid.create_spherical_grid(img_w)
+
+    # First, create translations Ts
+    Ts = [np.zeros(3)]
+    count_attempts = 0
+    count_T = 1
+    while True:
+        count_attempts += 1
+        if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T: break
+        
+        img_u = int(random.uniform(0, img_w))
+        img_v = int(random.uniform(0, img_h))
+        max_depth_at_img_uv = room_exr[img_v][img_u]
+        depth_upper = max(0, max_depth_at_img_uv - args_inner.min_distance_from_end_m)
+        depth_lower = min(max_depth_at_img_uv, args_inner.min_distance_between_poses_m)
+        if depth_lower > depth_upper: continue
+        if args_inner.better_distribution:
+            chosen_depth = depth_lower + (depth_upper-depth_lower) * np.sqrt(random.random())
+        else:
+            chosen_depth = random.uniform(depth_lower, depth_upper)
+
+        uv_to_xyz_at_chosen_depth = cartesian.coords_3d(sgrid, chosen_depth)[0]
+        vertex = (
+            uv_to_xyz_at_chosen_depth[0][img_v][img_u],
+            uv_to_xyz_at_chosen_depth[1][img_v][img_u],
+            uv_to_xyz_at_chosen_depth[2][img_v][img_u],
+        )
+        T = np.asarray(vertex)
+
+        if T[1] > room_bbox['y_max'] - args_inner.min_dist_from_ceiling_m or T[1] < room_bbox['y_min'] + args_inner.min_dist_from_floor_m:
+            continue
+
+        discard_pose = False
+        for k in Ts:
+            if np.linalg.norm(T - k) < args_inner.min_distance_between_poses_m:
+                discard_pose = True
+                break
+        if discard_pose: continue
+
+        Ts.append(T)
+        count_T += 1
+
+    # Second, create rotations
+    init_P = []
+    for k in Ts:
+        yaw_offset_deg = random.uniform(0, 360)
+        for m in range(args_inner.init_views_per_T):
+            yaw = (m * 360.0 / args_inner.init_views_per_T + yaw_offset_deg) % 360
+            yaw *= np.pi / 180.0
+            pitch = random.uniform(args_inner.min_pitch_deg, args_inner.max_pitch_deg) * (random.getrandbits(1) * 2 - 1)
+            pitch *= np.pi / 180.0
+            roll = random.uniform(args_inner.min_roll_deg, args_inner.max_roll_deg) * (random.getrandbits(1) * 2 - 1)
+            roll *= np.pi / 180.0
+            init_P.append([k[0], k[1], k[2], yaw, pitch, roll])
+            
+    init_P = torch.tensor(init_P, dtype=torch.float32, device=device)
+    return init_P
+
+################################
+
+def initial_poses_from_pc(room_bbox, args_inner, device):
+    # Create translations Ts
+    Ts = [np.zeros(3)]
+    count_attempts = 0
+    count_T = 1
+    while True:
+        count_attempts += 1
+        if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T: break
+        
+        if room_bbox['x_min'] + args_inner.min_distance_from_end_m > room_bbox['x_max'] - args_inner.min_distance_from_end_m \
+            or room_bbox['y_min'] + args_inner.min_dist_from_ceiling_m > room_bbox['y_max'] - args_inner.min_dist_from_floor_m \
+            or room_bbox['z_min'] + args_inner.min_distance_from_end_m > room_bbox['z_max'] - args_inner.min_distance_from_end_m:
+            break
+        
+        vertex = (
+            random.uniform(room_bbox['x_min'] + args_inner.min_distance_from_end_m, room_bbox['x_max'] - args_inner.min_distance_from_end_m),
+            random.uniform(room_bbox['y_min'] + args_inner.min_dist_from_ceiling_m, room_bbox['y_max'] - args_inner.min_dist_from_floor_m),
+            random.uniform(room_bbox['z_min'] + args_inner.min_distance_from_end_m, room_bbox['z_max'] - args_inner.min_distance_from_end_m),
+        )
+        T = np.asarray(vertex)
+
+        discard_pose = False
+        for k in Ts:
+            if np.linalg.norm(T - k) < args_inner.min_distance_between_poses_m:
+                discard_pose = True
+                break
+        if discard_pose: continue
+
+        Ts.append(T)
+        count_T += 1
+
+    # Create rotations
+    init_P = []
+    for k in Ts:
+        yaw_offset_deg = random.uniform(0, 360)
+        for m in range(args_inner.init_views_per_T):
+            yaw = (m * 360.0 / args_inner.init_views_per_T + yaw_offset_deg) % 360
+            yaw *= np.pi / 180.0
+            pitch = random.uniform(args_inner.min_pitch_deg, args_inner.max_pitch_deg) * (random.getrandbits(1) * 2 - 1)
+            pitch *= np.pi / 180.0
+            roll = random.uniform(args_inner.min_roll_deg, args_inner.max_roll_deg) * (random.getrandbits(1) * 2 - 1)
+            roll *= np.pi / 180.0
+            init_P.append([k[0], k[1], k[2], yaw, pitch, roll])
+            
+    init_P = torch.tensor(init_P, dtype=torch.float32, device=device)
+    return init_P
+
+################################
+
+def initial_poses_around_a_point(room_bbox, args_inner, device):
+    # Create translations Ts
+    Ts = [np.array(args_inner.init_point_xyz)]
+    count_attempts = 0
+    count_T = 1
+    while True:
+        count_attempts += 1
+        if count_attempts >= args_inner.init_max_attempts or count_T >= args_inner.init_T: break
+        
+        if room_bbox['x_min'] + args_inner.min_distance_from_end_m > room_bbox['x_max'] - args_inner.min_distance_from_end_m \
+            or room_bbox['y_min'] + args_inner.min_dist_from_floor_m > room_bbox['y_max'] - args_inner.min_dist_from_ceiling_m \
+            or room_bbox['z_min'] + args_inner.min_distance_from_end_m > room_bbox['z_max'] - args_inner.min_distance_from_end_m:
+            break
+        
+        vertex = (
+            np.clip(random.uniform(args_inner.init_point_xyz[0] - args_inner.init_point_max_translation_m, args_inner.init_point_xyz[0] + args_inner.init_point_max_translation_m),
+                    a_min=room_bbox['x_min'] + args_inner.min_distance_from_end_m, a_max=room_bbox['x_max'] - args_inner.min_distance_from_end_m),
+            np.clip(random.uniform(args_inner.init_point_xyz[1] - args_inner.init_point_max_translation_m, args_inner.init_point_xyz[1] + args_inner.init_point_max_translation_m), 
+                    a_min=room_bbox['y_min'] + args_inner.min_dist_from_floor_m, a_max=room_bbox['y_max'] - args_inner.min_dist_from_ceiling_m),
+            np.clip(random.uniform(args_inner.init_point_xyz[2] - args_inner.init_point_max_translation_m, args_inner.init_point_xyz[2] + args_inner.init_point_max_translation_m),
+                    a_min=room_bbox['z_min'] + args_inner.min_distance_from_end_m, a_max=room_bbox['z_max'] - args_inner.min_distance_from_end_m),
+        )
+        T = np.asarray(vertex)
+
+        discard_pose = False
+        for k in Ts:
+            if np.linalg.norm(T - k) < args_inner.min_distance_between_poses_m:
+                discard_pose = True
+                break
+        if discard_pose: continue
+
+        Ts.append(T)
+        count_T += 1
+
+    # Create rotations
+    init_P = []
+    for k in Ts:
+        yaw_offset_deg = random.uniform(0, 360)
+        for m in range(args_inner.init_views_per_T):
+            yaw = (m * 360.0 / args_inner.init_views_per_T + yaw_offset_deg) % 360
+            yaw *= np.pi / 180.0
+            pitch = random.uniform(args_inner.min_pitch_deg, args_inner.max_pitch_deg) * (random.getrandbits(1) * 2 - 1)
+            pitch *= np.pi / 180.0
+            roll = random.uniform(args_inner.min_roll_deg, args_inner.max_roll_deg) * (random.getrandbits(1) * 2 - 1)
+            roll *= np.pi / 180.0
+            init_P.append([k[0], k[1], k[2], yaw, pitch, roll])
+            
+    init_P = torch.tensor(init_P, dtype=torch.float32, device=device)
+    return init_P
+
+################################
+
+def bbox(room_xyz):
+    return {
+        "x_min": room_xyz[0].min(),
+        "x_max": room_xyz[0].max(),
+        "y_min": room_xyz[1].min(),
+        "y_max": room_xyz[1].max(),
+        "z_min": room_xyz[2].min(),
+        "z_max": room_xyz[2].max()
+    }
+    
+################################
+
+def sensor_plane_z(fov):
+    return 1 / np.tan(fov * 0.5 * np.pi / 180.0)
+
+################################
+
+def sensor_limits(aspect_ratio):
+    return {
+        "sensor_x_max": 1.0,
+        "sensor_x_min": -1.0,
+        "sensor_y_max": 1.0 / aspect_ratio,
+        "sensor_y_min": -1.0 / aspect_ratio,
+        "aspect_ratio": aspect_ratio
+    }
+    
+################################
+
+def calculate_intrinsics(sensor_plane_z, device):
+    intrinsics = np.zeros((3,4))
+    intrinsics[0][0] = sensor_plane_z
+    intrinsics[1][1] = sensor_plane_z
+    intrinsics[2][2] = 1
+    intrinsics = torch.tensor(intrinsics, dtype=torch.float32, device=device)
+    return intrinsics
+
+################################

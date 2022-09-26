@@ -26,7 +26,7 @@ import datetime
 import sys
 import time
 import cv2
-import pccl_pano_func
+import pccl_pano
 import argparse
 from pathlib import Path
 from typing import Optional
@@ -177,11 +177,11 @@ if __name__ == "__main__":
     # Create initial random poses
     t1 = time.time()
     if args.init_point_xyz:
-        init_Poses = pccl_pano_func.initial_poses_around_a_point(room_bbox, args, device)
+        init_Poses = pccl_pano.initial_poses_around_a_point(room_bbox, args, device)
     elif args.room_exr:
-        init_Poses = pccl_pano_func.initial_poses_from_exr(room_bbox, args, device)
+        init_Poses = pccl_pano.initial_poses_from_exr(room_bbox, args, device)
     else:
-        init_Poses = pccl_pano_func.initial_poses_from_pc(room_bbox, args, device)
+        init_Poses = pccl_pano.initial_poses_from_pc(room_bbox, args, device)
     time_from(t1, "INITIAL POSES", logger, args.debug)
 
     if args.save_init_poses:
@@ -205,7 +205,7 @@ if __name__ == "__main__":
 
     for query in all_queries:
         args.query_img = query
-        returned_pose = pccl_pano_func.pccl_pano_func(args, logger, room_xyz, room_rgb, room_bbox, init_Poses)
+        returned_pose = pccl_pano.pccl_pano_func(args, logger, room_xyz, room_rgb, room_bbox, init_Poses)
         mqtt_loc.send_json_to_mqtt(returned_pose)
         pass
         #args.init_point_xyz = [returned_pose[0], returned_pose[1], returned_pose[2]]
