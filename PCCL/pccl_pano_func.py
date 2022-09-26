@@ -26,6 +26,7 @@ import csv
 def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses):
     # Open query image
     t2 = time.time()
+    device = torch.device("cpu") if not torch.cuda.is_available() else torch.device(args_inner.torch_device)
     query_img = cv2.cvtColor(cv2.imread(args_inner.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
     time_from(t2, "OPEN QUERY IMG", logger, args_inner.debug)
     width = args_inner.rendering_width
@@ -116,29 +117,39 @@ def pccl_pano_func(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses
     print(f"\nBest pose: {best_pose.cpu().detach().numpy()}     Loss: {best_loss.item()}")
     logger.info(f"\nBest pose: {best_pose.cpu().detach().numpy()}     Loss: {best_loss.item()}")
     if args_inner.query_img_poses:
-        best_metric = calculate_metrics(best_pose, args_inner, device)
+        # best_metric = calculate_metrics(best_pose, args_inner, device)
+        best_metric = calculate_metrics_from_name(best_pose, args_inner, device)
         print(f"Metric L2 (m): {best_metric[0].item()} Angular Distance (rad): {best_metric[1].item()}")
         logger.info(f"Metric L2 (m): {best_metric[0].item()} Angular Distance (rad): {best_metric[1].item()}")
     
     t5 = time.time()
     # Save best pose as image
-    f_base = os.path.join(args_inner.output_dir, "best" + args_inner.query_img.split("\\")[-1].split("__")[0])
+    f_base = os.path.join(args_inner.output_dir, "best_K" + str(args_inner.best_K) + "_" + " views_T" + str(args_inner.init_views_per_T) + "_" + args_inner.query_img.split("\\")[-1].split("__")[0])
     show_or_save(calculate_extrinsics(best_pose, device), width, height, room_xyz, room_rgb, device, args_inner.dilate_outs,
         path = f_base + ".png")
     
     # Save best pose as csv
-    with open(f_base + ".csv", 'w', newline='') as csvfile:
-        writer = csv.writer(csvfile)
-        best_pose_np = best_pose.cpu().detach().numpy()
-        writer.writerow([str(best_pose_np[0])])
-        writer.writerow([str(best_pose_np[1])])
-        writer.writerow([str(best_pose_np[2])])
-        writer.writerow([str(best_pose_np[3])])
-        writer.writerow([str(best_pose_np[4])])
-        writer.writerow([str(best_pose_np[5])])
-        writer.writerow([str(best_loss.item())])
-        if args_inner.query_img_poses:
-            writer.writerow([str(best_metric)])
+    # with open(f_base + ".csv", 'w', newline='') as csvfile:
+    #     writer = csv.writer(csvfile)
+    #     best_pose_np = best_pose.cpu().detach().numpy()
+    #     writer.writerow([str(best_pose_np[0])])
+    #     writer.writerow([str(best_pose_np[1])])
+    #     writer.writerow([str(best_pose_np[2])])
+    #     writer.writerow([str(best_pose_np[3])])
+    #     writer.writerow([str(best_pose_np[4])])
+    #     writer.writerow([str(best_pose_np[5])])
+    #     writer.writerow([str(best_loss.item())])
+    #     if args_inner.query_img_poses:
+    #         writer.writerow([str(best_metric[0].item())])
+    #         writer.writerow([str(best_metric[1].item())])
+    names = args_inner.query_img.split("\\")
+    f_base = os.path.join(args_inner.output_dir, "pccl_study_all.csv")
+    with open(f_base,'a', newline='') as csvfile:
+        writer = csv.writer(csvfile, delimiter=',')
+        writer.writerow([names[3] , names[4].split("_")[0], "best_K: " + str(args_inner.best_K) , " views_T: " + str(args_inner.init_views_per_T) 
+        , names[6].split("_")[0] , names[6].split("_")[4] + names[6].split("_")[5]
+        , str(best_loss.item()), str(best_metric[0].item()), str(best_metric[1].item())])
+
     time_from(t5, f"FILE SAVES", logger, args_inner.debug)
     return best_pose[:6].cpu().detach().numpy()
 
@@ -434,7 +445,18 @@ def calculate_metrics(current_pose, args_inner, device):
     query_pose = [float(line[1]), float(line[2]), float(line[3]), float(line[4][:-1]), 0, 0]
     query_pose = torch.tensor(query_pose, device=device)
     L2 = torch.norm(current_pose[0:3] - query_pose[0:3], p=2)
-    Angular_dist = torch.abs(current_pose[3] - query_pose[3]) # only for yaw
+    Angular_dist = torch.abs(current_pose[3] - query_pose[3])%(2*np.pi) # only for yaw
+    if Angular_dist > np.pi: Angular_dist = 2*np.pi - Angular_dist
+    return L2, Angular_dist
+
+def calculate_metrics_from_name(current_pose, args_inner, device):
+    temp = args_inner.query_img.split("\\")[-1].split("_")
+    translation = temp[-2].split(" ")
+    rot = temp[-1].split(".")[0]
+    query_pose = [-float(translation[0][1:]), -float(translation[2][:-1]), -float(translation[1]), float(rot)*2*np.pi/360, 0, 0]
+    query_pose = torch.tensor(query_pose, device=device)
+    L2 = torch.norm(current_pose[0:3] - query_pose[0:3], p=2)
+    Angular_dist = torch.abs(current_pose[3] - query_pose[3])%(2*np.pi) # only for yaw
     if Angular_dist > np.pi: Angular_dist = 2*np.pi - Angular_dist
     return L2, Angular_dist
 

@@ -30,12 +30,10 @@ import pccl_pano_func
 import argparse
 from pathlib import Path
 from typing import Optional
-from open_gopro import GoPro
-from open_gopro.util import add_cli_args_and_parse
-from goprocam import GoProCamera
-
-import torch
-import torch.nn.functional as fn
+# from open_gopro import GoPro
+# from open_gopro.util import add_cli_args_and_parse
+# from goprocam import GoProCamera
+import mqtt_loc
 
 def time_from(start_time, description, logger, debug=True):
     end_time = time.time() - start_time
@@ -179,11 +177,11 @@ if __name__ == "__main__":
     # Create initial random poses
     t1 = time.time()
     if args.init_point_xyz:
-        init_Poses = initial_poses_around_a_point(room_bbox, args, logger, device)
+        init_Poses = pccl_pano_func.initial_poses_around_a_point(room_bbox, args, device)
     elif args.room_exr:
-        init_Poses = initial_poses_from_exr(room_bbox, args, logger, device)
+        init_Poses = pccl_pano_func.initial_poses_from_exr(room_bbox, args, device)
     else:
-        init_Poses = initial_poses_from_pc(room_bbox, args, logger, device)
+        init_Poses = pccl_pano_func.initial_poses_from_pc(room_bbox, args, device)
     time_from(t1, "INITIAL POSES", logger, args.debug)
 
     if args.save_init_poses:
@@ -195,13 +193,21 @@ if __name__ == "__main__":
     init_out_dir = args.output_dir
     mkdir(args.output_dir)
 
-    connect_to_gopro(parse_arguments()) #Αυτή η εντολή συνδέει τον υπολογιστη με την καμερα μέσω wifi
-    goproCamera = GoProCamera.GoPro()
-    goproCamera.downloadLastMedia(goproCamera.take_photo()) #Οταν ολοκληρωθει αυτη η εντολη , αποθηκευεται η εικονα στο τοπικό φακελο.
+    # connect_to_gopro(parse_arguments()) #Αυτή η εντολή συνδέει τον υπολογιστη με την καμερα μέσω wifi
+    # goproCamera = GoProCamera.GoPro()
+    # goproCamera.downloadLastMedia(goproCamera.take_photo()) #Οταν ολοκληρωθει αυτη η εντολη , αποθηκευεται η εικονα στο τοπικό φακελο.
 
-    for query in all_queries[5:6]:
+    f_base = os.path.join(args.output_dir, "pccl_study_all.csv")
+    with open(f_base, 'a', newline='') as csvfile:
+        writer = csv.writer(csvfile, delimiter=',')
+        writer.writerow(["Dataset",	"Building",	"best_K", "views_T", "Pose ID", "Query ID", "loss", "L2(m)", "angular distance yaw (rad)"])
+
+
+    for query in all_queries:
         args.query_img = query
-        returned_pose = pccl_pano_func.pccl_pano(args, device, logger, room_xyz, room_rgb, room_bbox, init_Poses)
+        returned_pose = pccl_pano_func.pccl_pano_func(args, logger, room_xyz, room_rgb, room_bbox, init_Poses)
+        mqtt_loc.send_json_to_mqtt(returned_pose)
+        pass
         #args.init_point_xyz = [returned_pose[0], returned_pose[1], returned_pose[2]]
         #args.skip_histo = True
     
