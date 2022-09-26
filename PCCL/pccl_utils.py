@@ -18,7 +18,6 @@ import torch.nn.functional as fn
 import cv2
 import grid
 import cartesian
-import csv
 
 def setup_logger(name:str, save_dir:str, filename:str):
     logger = logging.getLogger(name)

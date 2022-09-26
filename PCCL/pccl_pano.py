@@ -117,36 +117,37 @@ def pccl_pano(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses):
         print(f"Metric L2 (m): {best_metric[0].item()} Angular Distance (rad): {best_metric[1].item()}")
         logger.info(f"Metric L2 (m): {best_metric[0].item()} Angular Distance (rad): {best_metric[1].item()}")
     
-    t5 = time.time()
-    # Save best pose as image
-    f_base = os.path.join(args_inner.output_dir, "best_K" + str(args_inner.best_K) + "_" + " views_T" + str(args_inner.init_views_per_T) + "_" + args_inner.query_img.split("\\")[-1].split("__")[0])
-    pccl_utils.show_or_save_pano(pccl_utils.calculate_extrinsics(best_pose, device), width, height, room_xyz, room_rgb, device, args_inner.dilate_outs,
-        path = f_base + ".png")
+    if args_inner.save_best:
+        t5 = time.time()
+        # Save best pose as image
+        f_base = os.path.join(args_inner.output_dir, "best")
+        pccl_utils.show_or_save_pano(pccl_utils.calculate_extrinsics(best_pose, device), width, height, room_xyz, room_rgb, device, args_inner.dilate_outs,
+            path = f_base + ".png")
+        
+        # Save best pose as csv
+        with open(f_base + ".csv", 'w', newline='') as csvfile:
+            writer = csv.writer(csvfile)
+            best_pose_np = best_pose.cpu().detach().numpy()
+            writer.writerow([str(best_pose_np[0])])
+            writer.writerow([str(best_pose_np[1])])
+            writer.writerow([str(best_pose_np[2])])
+            writer.writerow([str(best_pose_np[3])])
+            writer.writerow([str(best_pose_np[4])])
+            writer.writerow([str(best_pose_np[5])])
+            writer.writerow([str(best_loss.item())])
+            if args_inner.query_img_poses:
+                writer.writerow([str(best_metric[0].item())])
+                writer.writerow([str(best_metric[1].item())])
+        # names = args_inner.query_img.split("\\")
+        # f_base = os.path.join(args_inner.output_dir, "pccl_study_all.csv")
+        # with open(f_base,'a', newline='') as csvfile:
+        #     writer = csv.writer(csvfile, delimiter=',')
+        #     writer.writerow([names[3] , names[4].split("_")[0], "best_K: " + str(args_inner.best_K) , " views_T: " + str(args_inner.init_views_per_T) 
+        #     , names[6].split("_")[0] , names[6].split("_")[4] + names[6].split("_")[5]
+        #     , str(best_loss.item()), str(best_metric[0].item()), str(best_metric[1].item())])
+        
+        pccl_utils.time_from(t5, f"FILE SAVES", logger, args_inner.debug)
     
-    # Save best pose as csv
-    with open(f_base + ".csv", 'w', newline='') as csvfile:
-        writer = csv.writer(csvfile)
-        best_pose_np = best_pose.cpu().detach().numpy()
-        writer.writerow([str(best_pose_np[0])])
-        writer.writerow([str(best_pose_np[1])])
-        writer.writerow([str(best_pose_np[2])])
-        writer.writerow([str(best_pose_np[3])])
-        writer.writerow([str(best_pose_np[4])])
-        writer.writerow([str(best_pose_np[5])])
-        writer.writerow([str(best_loss.item())])
-        if args_inner.query_img_poses:
-            writer.writerow([str(best_metric[0].item())])
-            writer.writerow([str(best_metric[1].item())])
-            
-    # names = args_inner.query_img.split("\\")
-    # f_base = os.path.join(args_inner.output_dir, "pccl_study_all.csv")
-    # with open(f_base,'a', newline='') as csvfile:
-    #     writer = csv.writer(csvfile, delimiter=',')
-    #     writer.writerow([names[3] , names[4].split("_")[0], "best_K: " + str(args_inner.best_K) , " views_T: " + str(args_inner.init_views_per_T) 
-    #     , names[6].split("_")[0] , names[6].split("_")[4] + names[6].split("_")[5]
-    #     , str(best_loss.item()), str(best_metric[0].item()), str(best_metric[1].item())])
-
-    pccl_utils.time_from(t5, f"FILE SAVES", logger, args_inner.debug)
     return best_pose[:6].cpu().detach().numpy()
 
 ################################
@@ -161,6 +162,7 @@ if __name__ == "__main__":
     parser.add_argument("--output_dir", required=True, help="path where to save output files")
     parser.add_argument("--seed", default=161053, type=int, help="rng seed")
     parser.add_argument("--save_init_poses", action="store_true", help="flag to save initial poses into a .ply")
+    parser.add_argument("--save_best", action="store_true", help="flag to save best.png and best.csv")
     parser.add_argument("--show_projections", action="store_true", help="flag to show the rasterized pointcloud projections")
     parser.add_argument("--show_best_histo", action="store_true", help="flag to show the K best poses after histogram loss")
     parser.add_argument("--show_optimization", action="store_true", help="flag to view the optimization as it progresses")
@@ -187,14 +189,14 @@ if __name__ == "__main__":
         help="flag to sample from a distribution that mitigates the effect of outwards diminishing points density. \
         (valid only for creating initial poses with --room_exr)")
     parser.add_argument("--init_max_attempts", default=300, type=int, help="max attempts to find init_T-feasible translations")
-    parser.add_argument("--init_views_per_T", default=8, type=int,
+    parser.add_argument("--init_views_per_T", default=6, type=int,
         help="how many views to take around the yaw-axis of each translation \n(one view every 360/init_views_per_T degrees)")
     parser.add_argument("--best_K", default=10, type=int, help="first stage's best(histogram) number of poses to keep")
-    parser.add_argument("--histo_bin_size", default=2, type=int, help="histogram's bin size")
+    parser.add_argument("--histo_bin_size", default=3, type=int, help="histogram's bin size")
     parser.add_argument("--itters", default=100, type=int, help="gradient-descend max itterations per pose")
-    parser.add_argument("--lr", default=0.05, type=float, help="initial learning-rate")
+    parser.add_argument("--lr", default=0.04, type=float, help="initial learning-rate")
     parser.add_argument("--sampl_loss", default='L2', help="sampling loss type [\'L1\' \'L2\']")
-    parser.add_argument("--penalty_factor", default=1000, type=float,
+    parser.add_argument("--penalty_factor", default=100, type=float,
         help="loss penalty factor for bounding-box and rotation constraints. Applies only for --constrained_optimization")
     parser.add_argument("--scheduler", default='cos', help="scheduler type [\'no\' \'rop\' \'step\' \'cos\']")
     parser.add_argument("--rendering_width", default=512, type=int,
@@ -212,13 +214,12 @@ if __name__ == "__main__":
     if args.output_dir: pccl_utils.mkdir(args.output_dir)
     device = torch.device("cpu") if not torch.cuda.is_available() else torch.device(args.torch_device)
     random.seed(args.seed)
-    logger = pccl_utils.setup_logger(name = "logger", save_dir = args.output_dir, filename = script_name + ".log")
     
+    logger = pccl_utils.setup_logger(name = "logger", save_dir = args.output_dir, filename = script_name + ".log")
     print("\nSTART...")
     logger.info("\nSTART...")
-    if args.debug:
-        print("\nArguments:{}".format(pprint.pformat(args.__dict__)))
-        logger.info("\nArguments:{}".format(pprint.pformat(args.__dict__)))
+    print("\nArguments:{}".format(pprint.pformat(args.__dict__)))
+    logger.info("\nArguments:{}".format(pprint.pformat(args.__dict__)))
     
     # Load ply and calculate bbox
     t0 = time.time()
