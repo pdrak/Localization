@@ -63,7 +63,7 @@ def connect_to_gopro(args: argparse.Namespace) -> None:
     gopro: Optional[GoPro] = None
     try:
         GoPro(args.identifier, wifi_interface=args.wifi_interface, sudo_password=args.password)
-
+        
     except KeyboardInterrupt:
         print("Received keyboard interrupt. Shutting down...")
     if gopro:
@@ -75,10 +75,7 @@ def parse_arguments() -> argparse.Namespace:
         description="Connect to a GoPro camera, enable the preview stream, then open VLC to view it."
     )
     parser.add_argument(
-        "-v",
-        "--vlc",
-        type=Path,
-        help="VLC location. If not set, the location will attempt to be automatically discovered.",
+        "-v", "--vlc", type=Path, help="VLC location. If not set, the location will attempt to be automatically discovered.",
         default="C:\ProgramData\Microsoft\Windows\Start Menu\Programs\VideoLAN\VLC media player.lnk",
     )
     return add_cli_args_and_parse(parser)

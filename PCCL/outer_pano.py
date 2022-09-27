@@ -17,6 +17,7 @@ import numpy as np
 from plyfile import PlyData, PlyElement
 import torch
 
+
 if __name__ == "__main__":
     script_name = os.path.basename(__file__)
     parser = ArgumentParser(description = script_name)
@@ -91,6 +92,8 @@ if __name__ == "__main__":
             dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
         el = PlyElement.describe(vertex, 'vertex')
         PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses" + ".ply"))
+    
+    
     
     # Localization
     dx, dy, dz, dyaw, dpitch, droll = pccl_pano.pccl_pano(args, logger, room_xyz, room_rgb, room_bbox, init_Poses)
