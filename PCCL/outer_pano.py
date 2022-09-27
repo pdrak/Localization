@@ -16,7 +16,8 @@ import pprint
 import numpy as np
 from plyfile import PlyData, PlyElement
 import torch
-
+from open_gopro import GoPro
+from goprocam import GoProCamera
 
 if __name__ == "__main__":
     script_name = os.path.basename(__file__)
@@ -93,7 +94,10 @@ if __name__ == "__main__":
         el = PlyElement.describe(vertex, 'vertex')
         PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses" + ".ply"))
     
-    
+    gopro = GoPro()
+    gopro.open()
+    goproCamera = GoProCamera.GoPro()
+    goproCamera.downloadLastMedia(goproCamera.take_photo())
     
     # Localization
     dx, dy, dz, dyaw, dpitch, droll = pccl_pano.pccl_pano(args, logger, room_xyz, room_rgb, room_bbox, init_Poses)
