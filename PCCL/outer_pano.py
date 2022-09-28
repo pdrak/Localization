@@ -16,10 +16,14 @@ import pprint
 import numpy as np
 from plyfile import PlyData, PlyElement
 import torch
-from open_gopro import GoPro
+from open_gopro import GoPro # IMPORTANT gopro.py (open-gopro==0.11.0) lines 365 to 369 must be commented-out to fix BLE error.
 from goprocam import GoProCamera
+import paho.mqtt.client as mqtt
+import json
 
 if __name__ == "__main__":
+    
+    # Parse arguments
     script_name = os.path.basename(__file__)
     parser = ArgumentParser(description = script_name)
     parser.add_argument("--config", is_config_file=True, help="config file")
@@ -62,45 +66,69 @@ if __name__ == "__main__":
     parser.add_argument("--full_histo", action="store_true", help="flag to calculate histrogram-loss for all the color channels. \
         By default, it calculates histogram only for the green color.")
     parser.add_argument("--skip_histo", action="store_true", help="flag to skip histogram stage.")
+    parser.add_argument("--model_lat", required=True, type=float, help="3d model axis origin latitude (earth degrees)")
+    parser.add_argument("--model_long", required=True, type=float, help="3d model axis origin longtitude (earth degrees)")
+    parser.add_argument("--model_alt", required=True, type=float, help="3d model axis origin altimeter (meters)")
+    parser.add_argument("--model_north", required=True, type=float, help="3d model axis origin altimeter (3d model axis offset from North in degrees)")
+    parser.add_argument("--one_earth_degree_to_meters", default=111139.0, type=float, help="")
+    parser.add_argument("--broker_ip", required=True, help="")
     args = parser.parse_args()
     
+    # Start logging
     if args.output_dir: pccl_utils.mkdir(args.output_dir)
-    device = torch.device("cpu") if not torch.cuda.is_available() else torch.device(args.torch_device)
-    random.seed(args.seed)
-    
     logger = pccl_utils.setup_logger(name = "logger", save_dir = args.output_dir, filename = script_name + ".log")
     print("\nSTART...")
     logger.info("\nSTART...")
     print("\nArguments:{}".format(pprint.pformat(args.__dict__)))
     logger.info("\nArguments:{}".format(pprint.pformat(args.__dict__)))
     
+    # Set the environemnt
+    device = torch.device("cpu") if not torch.cuda.is_available() else torch.device(args.torch_device)
+    random.seed(args.seed)
+    
     # Load ply and calculate bbox
-    t0 = time.time()
+    t1 = time.time()
     room_ply = np.array(PlyData.read(args.room_ply)["vertex"])
     room_xyz = np.stack((room_ply['x'],room_ply['y'],room_ply['z'],np.ones((room_ply.shape[0],),dtype=float)), axis=1).T
     room_bbox = pccl_utils.bbox(room_xyz)
     room_xyz = torch.tensor(room_xyz, dtype=torch.float32, device=device)
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
     room_rgb = torch.tensor(room_rgb, dtype=torch.float32, device=device)
-    pccl_utils.time_from(t0, "LOAD PLY", logger, args.debug)
+    pccl_utils.time_from(t1, "LOAD PLY", logger, args.debug)
     
     # Create initial poses
-    t1 = time.time()
+    t2 = time.time()
     init_Poses = pccl_utils.initial_poses_from_pc(room_bbox, args, device)
-    pccl_utils.time_from(t1, "INITIAL POSES", logger, args.debug)
+    pccl_utils.time_from(t2, "INITIAL POSES", logger, args.debug)
     if args.save_init_poses:
         vertex = np.array([tuple(i) for i in init_Poses],
             dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
         el = PlyElement.describe(vertex, 'vertex')
         PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses" + ".ply"))
     
+    # Connect to camera
+    t3 = time.time()
     gopro = GoPro()
     gopro.open()
     goproCamera = GoProCamera.GoPro()
-    goproCamera.downloadLastMedia(goproCamera.take_photo())
+    pccl_utils.time_from(t3, "CONNECT TO CAMERA", logger, args.debug)
+    
+    # Connect to broker
+    #t4 = time.time()
+    #ToolName = "Visual based self-localization"
+    #ToolId = "loc-self" 
+    #PublishingTopic= "fromtool-" + ToolId 
+    #client = mqtt.Client(ToolId)
+    #client.connect(args.broker_ip)
+    #pccl_utils.time_from(t4, "CONNECT TO BROKER", logger, args.debug)
+    
+    goproCamera.take_photo(timer=0)
+    goproCamera.downloadLastMedia(path=args.output_dir, custom_filename = "last_capture.png")
+
     
     # Localization
     dx, dy, dz, dyaw, dpitch, droll = pccl_pano.pccl_pano(args, logger, room_xyz, room_rgb, room_bbox, init_Poses)
-    print("")
-    logger.info("")
+    
+    print("\nIT SHOULD NEVER REACH HERE!")
+    logger.info("\nIT SHOULD NEVER REACH HERE!")
     

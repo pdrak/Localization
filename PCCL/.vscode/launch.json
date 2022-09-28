@@ -10,7 +10,7 @@
             "request": "launch",
             "program": "${file}",
             "console": "integratedTerminal",
-            "justMyCode": true,
+            "justMyCode": false,
             "args": [
             ]
         },
@@ -316,9 +316,9 @@
                 //"--show_projections",
                 //"--show_best_histo",
                 //"--show_optimization",
-                "--output_dir", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_48\\pccl",
-                "--room_ply", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_48\\1LXtFkjw3qL_48_spherical_1_pc.ply",
-                "--query_img", "D:\\Drakoulis\\Local\\Datasets\\M3D\\1LXtFkjw3qL_48\\queries\\48_spherical_1_emission_pano.png",
+                "--output_dir", ".\\pccl",
+                "--room_ply", ".\\point_cloud.ply",
+                "--query_img", ".\\last_capture.png",
                 "--min_distance_from_end_m", "0.7",
                 "--min_distance_between_poses_m", "0.7",
                 "--min_dist_from_floor_m", "1.5",
@@ -340,6 +340,11 @@
                 "--rendering_width", "512",
                 "--dilate_outs",
                 //"--skip_histo",
+                "--model_lat", "40.0",
+                "--model_long", "20.0",
+                "--model_alt", "20.0",
+                "--model_north", "90.0",
+                "--broker_ip", "0.0.0.0",
             ]
         },
         {
