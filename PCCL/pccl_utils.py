@@ -536,3 +536,15 @@ def calculate_intrinsics(sensor_plane_z, device):
     return intrinsics
 
 ################################
+
+def init_poses_subset(init_poses, init_point, radius, device):
+    init_point = torch.tensor(init_point, device=device)
+    init_point = init_point.repeat(init_poses.size()[0], 1)
+    L2 = torch.norm(init_poses[:,0:3] - init_point, p=2, dim=1)
+    return init_poses[L2 < radius]
+    
+################################
+
+def transform_to_earth_coordinates(dx, dy, dz, dyaw, model_lat, model_lon, model_alt, model_north):
+    
+    return 0, 0, 0, 0

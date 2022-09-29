@@ -16,8 +16,8 @@ import pprint
 import numpy as np
 from plyfile import PlyData, PlyElement
 import torch
-from open_gopro import GoPro # IMPORTANT gopro.py (open-gopro==0.11.0) lines 365 to 369 must be commented-out to fix BLE error. Also, add logging.disable()
-from goprocam import GoProCamera
+from open_gopro import GoPro # IMPORTANT gopro.py (open-gopro==0.11.0) comment-out lines 365-369. Also, add logging.disable() in the beggining of the script.
+from goprocam import GoProCamera # IMPORTANT GoProCamera.py (goprocam==4.2.0) comment-out line 923.
 import paho.mqtt.client as mqtt
 import copy
 import json
@@ -38,7 +38,6 @@ if __name__ == "__main__":
     parser.add_argument("--show_optimization", action="store_true", help="flag to view the optimization as it progresses")
     parser.add_argument("--torch_device", default="cuda", help="[\'cpu\' \'cuda\' \'cuda:0\' etc...]")
     parser.add_argument("--room_ply", required=True, help="path of input room colored pointcloud")
-    parser.add_argument("--query_img_glob", help="If it extists, use the images instead of connecting to the camera and to the broker. It enables full off-line mode.")
     parser.add_argument("--query_img", default="", help="Do not use it. It is a placeholder to overwrite with the specific image url before passing args to inner script.")
     parser.add_argument("--query_img_poses", help="path to .csv file containing the poses of the query images")
     parser.add_argument("--min_distance_from_end_m", default=0.6, type=float, help="min distance from ray's end or bounding-box \
@@ -69,11 +68,14 @@ if __name__ == "__main__":
         By default, it calculates histogram only for the green color.")
     parser.add_argument("--skip_histo", action="store_true", help="flag to skip histogram stage.")
     parser.add_argument("--model_lat", required=True, type=float, help="3d model axis origin latitude (earth degrees)")
-    parser.add_argument("--model_long", required=True, type=float, help="3d model axis origin longtitude (earth degrees)")
+    parser.add_argument("--model_lon", required=True, type=float, help="3d model axis origin longtitude (earth degrees)")
     parser.add_argument("--model_alt", required=True, type=float, help="3d model axis origin altimeter (meters)")
     parser.add_argument("--model_north", required=True, type=float, help="3d model axis origin altimeter (3d model axis offset from North in degrees)")
-    parser.add_argument("--one_earth_degree_to_meters", default=111139.0, type=float, help="")
     parser.add_argument("--broker_ip", required=True, help="")
+    parser.add_argument("--init_point_xyz", nargs=3, type=float, help="list containing the local coordinates of the point where the tool is being initialized \
+        to look for initial points around. (e.g. 3.1 -1.2 2.0). If missing, the algorithm will use all initial points at every iteration.")
+    parser.add_argument("--init_point_search_radius_m", default=3.0, type=float,
+        help="the radius around each itteration's solution where to look for the next iteration's initial points")
     args = parser.parse_args()
     
     # Start logging
@@ -100,56 +102,71 @@ if __name__ == "__main__":
     
     # Generate initial poses
     t2 = time.time()
-    init_Poses = pccl_utils.initial_poses_from_pc(room_bbox, args, device)
+    init_poses = pccl_utils.initial_poses_from_pc(room_bbox, args, device)
     pccl_utils.time_from(t2, "GENERATE INITIAL POSES", logger, args.debug)
     if args.save_init_poses:
-        vertex = np.array([tuple(i) for i in init_Poses],
+        vertex = np.array([tuple(i) for i in init_poses],
             dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
         el = PlyElement.describe(vertex, 'vertex')
-        PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses" + ".ply"))
+        PlyData([el], text=True).write(os.path.join(args.output_dir, "init_poses" + ".ply"))
     
-    if not args.query_img_glob:
-        
-        # Connect to camera
-        t3 = time.time()
-        gopro = GoPro()
-        gopro.open()
-        goproCamera = GoProCamera.GoPro()
-        pccl_utils.time_from(t3, "CONNECT TO CAMERA", logger, args.debug)
-    
-        # Connect to broker
-        #t4 = time.time()
-        #ToolName = "Visual based self-localization"
-        #ToolId = "loc-self" 
-        #PublishingTopic= "fromtool-" + ToolId 
-        #client = mqtt.Client(ToolId)
-        #client.connect(args.broker_ip)
-        #pccl_utils.time_from(t4, "CONNECT TO BROKER", logger, args.debug)
-    
-        # Core loop
-        frame_count = 1
-        inner_args = copy.deepcopy(args)
-        while True:
-            
-            # Set the inner environemnt
-            inner_args.output_dir = os.path.join(args.output_dir, str(frame_count))
-            inner_args.query_img = os.path.join(inner_args.output_dir, "last_capture.png")
-            pccl_utils.mkdir(inner_args.output_dir)
-            inner_args.debug = False
-            
-            # Capture image
-            t4 = time.time()
-            goproCamera.downloadLastMedia(goproCamera.take_photo(timer=0), inner_args.query_img)
-            pccl_utils.time_from(t4, "CAPTURE AND DOWNLOAD IMAGE", logger, args.debug)
+    # Connect to camera
+    t3 = time.time()
+    gopro = GoPro()
+    gopro.open()
+    goproCamera = GoProCamera.GoPro()
+    pccl_utils.time_from(t3, "CONNECT TO CAMERA", logger, args.debug)
 
-            # Localization
-            dx, dy, dz, dyaw, dpitch, droll = pccl_pano.pccl_pano(inner_args, logger, room_xyz, room_rgb, room_bbox, init_Poses)
-            
-            frame_count += 1
-    
-        print("\nIT SHOULD NEVER REACH HERE!")
-        logger.info("\nIT SHOULD NEVER REACH HERE!")
+    # Connect to broker
+    #t4 = time.time()
+    #ToolName = "Visual based self-localization"
+    #ToolId = "loc-self" 
+    #PublishingTopic= "fromtool-" + ToolId 
+    #client = mqtt.Client(ToolId)
+    #client.connect(args.broker_ip)
+    #pccl_utils.time_from(t4, "CONNECT TO BROKER", logger, args.debug)
+
+    # Core loop
+    frame_count = 1
+    inner_args = copy.deepcopy(args)
+    while True:
         
-print("\nFINISHED.")
-logger.info("\nFINISHED.")
+        # Set the inner environemnt
+        inner_args.output_dir = os.path.join(args.output_dir, str(frame_count))
+        inner_args.query_img = os.path.join(inner_args.output_dir, "last_capture.png")
+        pccl_utils.mkdir(inner_args.output_dir)
+        inner_args.debug = False
+        
+        # Capture image
+        t5 = time.time()
+        goproCamera.downloadLastMedia(goproCamera.take_photo(timer=0), inner_args.query_img)
+        pccl_utils.time_from(t5, "CAPTURE AND DOWNLOAD IMAGE", logger, args.debug)
+        
+        # Calculate initial positions sub-set
+        init_poses_subset = pccl_utils.init_poses_subset(init_poses, inner_args.init_point_xyz, inner_args.init_point_search_radius_m, device) \
+            if inner_args.init_point_xyz else init_poses
+        if inner_args.save_init_poses:
+            vertex = np.array([tuple(i) for i in init_poses_subset],
+                dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
+            el = PlyElement.describe(vertex, 'vertex')
+            PlyData([el], text=True).write(os.path.join(inner_args.output_dir, "init_poses" + ".ply"))
+        
+        # Localization
+        t6 = time.time()
+        dx, dy, dz, dyaw, dpitch, droll = pccl_pano.pccl_pano(inner_args, logger, room_xyz, room_rgb, room_bbox, init_poses_subset)
+        pccl_utils.time_from(t6, "LOCALIZATION", logger, args.debug)
+        
+        # Transform to global coordiantes
+        lat, lon, alt, deg = pccl_utils.transform_to_earth_coordinates(
+            dx, dy, dz, dyaw, inner_args.model_lat, inner_args.model_lon, inner_args.model_alt, inner_args.model_north)
+        
+        # Send to broker
+        
+        
+        # Prepare for next frame
+        inner_args.init_point_xyz = [dx, dy, dz]
+        frame_count += 1
+
+    print("\nIT SHOULD NEVER REACH HERE!")
+    logger.info("\nIT SHOULD NEVER REACH HERE!")
     
