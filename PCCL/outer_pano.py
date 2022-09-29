@@ -20,7 +20,6 @@ from open_gopro import GoPro # IMPORTANT gopro.py (open-gopro==0.11.0) comment-o
 from goprocam import GoProCamera # IMPORTANT GoProCamera.py (goprocam==4.2.0) comment-out line 923.
 import paho.mqtt.client as mqtt
 import copy
-import json
 
 if __name__ == "__main__":
     
@@ -118,13 +117,13 @@ if __name__ == "__main__":
     pccl_utils.time_from(t3, "CONNECT TO CAMERA", logger, args.debug)
 
     # Connect to broker
-    #t4 = time.time()
-    #ToolName = "Visual based self-localization"
-    #ToolId = "loc-self" 
-    #PublishingTopic= "fromtool-" + ToolId 
-    #client = mqtt.Client(ToolId)
-    #client.connect(args.broker_ip)
-    #pccl_utils.time_from(t4, "CONNECT TO BROKER", logger, args.debug)
+    t4 = time.time()
+    ToolName = "Visual based self-localization"
+    ToolId = "loc-self" 
+    PublishingTopic = "fromtool-" + ToolId 
+    client = mqtt.Client(ToolId)
+    client.connect(args.broker_ip)
+    pccl_utils.time_from(t4, "CONNECT TO BROKER", logger, args.debug)
 
     # Core loop
     frame_count = 1
@@ -157,11 +156,12 @@ if __name__ == "__main__":
         pccl_utils.time_from(t6, "LOCALIZATION", logger, args.debug)
         
         # Transform to global coordiantes
-        lat, lon, alt, deg = pccl_utils.transform_to_earth_coordinates(
+        lat, lon, alt, hea = pccl_utils.transform_to_earth_coordinates(
             dx, dy, dz, dyaw, inner_args.model_lat, inner_args.model_lon, inner_args.model_alt, inner_args.model_north)
         
-        # Send to broker
-        
+        # Make JSON and send to broker
+        json_msg = pccl_utils.make_json(args.broker_ip, ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll)
+        client.publish(PublishingTopic, json_msg)
         
         # Prepare for next frame
         inner_args.init_point_xyz = [dx, dy, dz]

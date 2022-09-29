@@ -18,6 +18,8 @@ import torch.nn.functional as fn
 import cv2
 import grid
 import cartesian
+import math
+import json
 
 def setup_logger(name:str, save_dir:str, filename:str):
     logger = logging.getLogger(name)
@@ -546,5 +548,62 @@ def init_poses_subset(init_poses, init_point, radius, device):
 ################################
 
 def transform_to_earth_coordinates(dx, dy, dz, dyaw, model_lat, model_lon, model_alt, model_north):
+    # based on FASTER codebase
+    r1 = 6378137
+    r2 = 6356752
     
-    return 0, 0, 0, 0
+    R = math.sqrt( ( (r1**2*math.cos(model_lat*math.pi/180))**2 + (r2**2*math.sin(model_lat*math.pi/180))**2) /
+            ((r1*math.cos(model_lat*math.pi/180))**2 +(r2*math.sin(model_lat*math.pi/180))**2 ))
+    
+    d = math.sqrt(dx*dx + dz*dz) # distance from local 0,0
+    b = math.atan(dx/dz) * 180 / np.pi # angle on local XZ plane
+    b += model_north
+    
+    lat = math.degrees(math.asin( math.sin(math.radians(model_lat))*math.cos((d/R)) +
+            math.cos(math.radians(model_lat))*math.sin((d/R))*math.cos(math.radians(b)) ))
+    
+    lon = model_lon + math.degrees(math.atan2( 
+            math.sin(math.radians(b))*math.sin( (d/R))*math.cos(math.radians(model_lat)),
+            math.cos( (d/R))-math.sin(math.radians(model_lat))*math.sin(math.radians(lat)) 
+            ))
+    
+    alt = model_alt - dy
+    
+    hea = (dyaw * 180 / np.pi + model_north) % 360
+    
+    return lat, lon, alt, hea
+
+################################
+
+def make_json(broker_ip, ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll):
+    # header
+    json_msg= {}
+    json_msg['Tool_Name'] = ToolName
+    json_msg['Tool_ID'] = ToolId
+    json_msg['Broadcast'] = True
+            
+    # body
+    json_data = {}
+    json_coord = {}
+    json_coord['latitude'] = str(lat)
+    json_coord['longitude'] = str(lon)
+    json_data['coordinates'] = json_coord
+    json_data['Heading'] = str(hea)
+    json_data['Altitude'] = str(alt)
+    json_relpos = {}
+    json_relpos['dx'] = str(dx)
+    json_relpos['dy'] = str(dy)
+    json_relpos['dz'] = str(dz)
+    json_relpos['dyaw'] = str(dyaw)
+    json_relpos['dpitch'] = str(dpitch)
+    json_relpos['droll'] = str(droll)
+    json_data['relative_position'] = json_relpos
+    json_data['debug'] = {}
+    
+    json_data = json.dumps(json_data)               
+    json_msg['Payload'] = json_data    
+    json_msg['Tool_Timestamp'] = time.time()
+    
+    return json.dumps(json_msg)   
+    
+################################
