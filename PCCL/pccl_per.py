@@ -174,28 +174,28 @@ if __name__ == "__main__":
     parser.add_argument("--room_exr",
         help="path of input room's depth .exr. If it exists, it calculates the initial poses by sampling pixels on this image \
         instead of picking random locations inside the room pointcloud's bounding-box")
-    parser.add_argument("--query_img", required=True, help="path of query perspective rgb image")
+    parser.add_argument("--query_img", required=True, help="path of query image")
     parser.add_argument("--query_img_poses", help="path to .csv file containing the poses of the query images")
     parser.add_argument("--fov", required=True, type=float, help="query image's field of view (deg)")
     parser.add_argument("--max_valid_depth_m", default=10.0, type=float,
         help="max valid value of input depth image (in meters, valid only for creating initial poses with --room_exr)")
-    parser.add_argument("--min_distance_from_end_m", default=1.0, type=float, help="min distance from ray's end or bounding-box \
+    parser.add_argument("--min_distance_from_end_m", default=0.6, type=float, help="min distance from ray's end or bounding-box \
         (for the bounding-box case, it means along the X (left-right) and Z (forward-backwards) axes)")
-    parser.add_argument("--min_distance_between_poses_m", default=1.0, type=float, help="")
-    parser.add_argument("--min_dist_from_floor_m", default=1.0, type=float, help="minimum acceptable distance from floor")
+    parser.add_argument("--min_distance_between_poses_m", default=0.6, type=float, help="")
+    parser.add_argument("--min_dist_from_floor_m", default=1.3, type=float, help="minimum acceptable distance from floor")
     parser.add_argument("--min_dist_from_ceiling_m", default=1.0, type=float, help="minimum acceptable distance from ceiling")
     parser.add_argument("--min_pitch_deg", default=0, type=float, help="look up-down")
-    parser.add_argument("--max_pitch_deg", default=8.0, type=float, help="look up-down")
+    parser.add_argument("--max_pitch_deg", default=10.0, type=float, help="look up-down")
     parser.add_argument("--min_roll_deg", default=0, type=float, help="lean left-right")
-    parser.add_argument("--max_roll_deg", default=8.0, type=float, help="lean left-right")
-    parser.add_argument("--init_T", default=100, type=int, help="initial number of translations to test")
+    parser.add_argument("--max_roll_deg", default=10.0, type=float, help="lean left-right")
+    parser.add_argument("--init_T", default=300, type=int, help="initial number of translations to test")
     parser.add_argument("--better_distribution", action="store_true",
         help="flag to sample from a distribution that mitigates the effect of outwards diminishing points density. \
         (valid only for creating initial poses with --room_exr)")
     parser.add_argument("--init_max_attempts", default=300, type=int, help="max attempts to find init_T-feasible translations")
     parser.add_argument("--init_views_per_T", default=6, type=int,
         help="how many views to take around the yaw-axis of each translation \n(one view every 360/init_views_per_T degrees)")
-    parser.add_argument("--best_K", default=10, type=int, help="first stage's best(histogram) number of poses to keep")
+    parser.add_argument("--best_K", default=8, type=int, help="first stage's best(histogram) number of poses to keep")
     parser.add_argument("--histo_bin_size", default=3, type=int, help="histogram's bin size")
     parser.add_argument("--itters", default=100, type=int, help="gradient-descend max itterations per pose")
     parser.add_argument("--lr", default=0.04, type=float, help="initial learning-rate")
@@ -211,7 +211,7 @@ if __name__ == "__main__":
     parser.add_argument("--skip_histo", action="store_true", help="flag to skip histogram stage.")
     parser.add_argument("--init_point_xyz", nargs=3, type=float,
         help="list containing the coordinates of the center point around which the algorithm will search for random initial points (e.g. 3.1 -1.2 2.0).")
-    parser.add_argument("--init_point_max_translation_m", default=2.0, type=float,
+    parser.add_argument("--init_point_max_translation_m", default=3.0, type=float,
         help="max translation around the --init_point_xyz point to search for random initial points")
     args = parser.parse_args()
     
