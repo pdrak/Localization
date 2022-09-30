@@ -122,7 +122,7 @@ if __name__ == "__main__":
     ToolId = "loc-self" 
     PublishingTopic = "fromtool-" + ToolId 
     client = mqtt.Client(ToolId)
-    client.connect(args.broker_ip)
+    #client.connect(args.broker_ip)
     pccl_utils.time_from(t4, "CONNECT TO BROKER", logger, args.debug)
 
     # Core loop
