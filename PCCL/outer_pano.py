@@ -37,6 +37,7 @@ if __name__ == "__main__":
     parser.add_argument("--show_optimization", action="store_true", help="flag to view the optimization as it progresses")
     parser.add_argument("--torch_device", default="cuda", help="[\'cpu\' \'cuda\' \'cuda:0\' etc...]")
     parser.add_argument("--room_ply", required=True, help="path of input room colored pointcloud")
+    parser.add_argument("--entry_ply", help="a ply with one vertex on the building entrance")
     parser.add_argument("--query_img", default="", help="Do not use it. It is a placeholder to overwrite with the specific image url before passing args to inner script.")
     parser.add_argument("--query_img_poses", help="path to .csv file containing the poses of the query images")
     parser.add_argument("--min_distance_from_end_m", default=0.6, type=float, help="min distance from ray's end or bounding-box \
@@ -71,10 +72,9 @@ if __name__ == "__main__":
     parser.add_argument("--model_alt", required=True, type=float, help="3d model axis origin altimeter (meters)")
     parser.add_argument("--model_north", required=True, type=float, help="3d model axis origin altimeter (3d model axis offset from North in degrees)")
     parser.add_argument("--broker_ip", required=True, help="")
-    parser.add_argument("--init_point_xyz", nargs=3, type=float, help="list containing the local coordinates of the point where the tool is being initialized \
-        to look for initial points around. (e.g. 3.1 -1.2 2.0). If missing, the algorithm will use all initial points at every iteration.")
-    parser.add_argument("--init_point_search_radius_m", default=3.0, type=float,
+    parser.add_argument("--init_point_search_radius_m", default=2.5, type=float,
         help="the radius around each itteration's solution where to look for the next iteration's initial points")
+    parser.add_argument("--mask_pixel_h", type=int, default=0, help="begining from the bottom, mask's height in pixels")
     args = parser.parse_args()
     
     # Start logging
@@ -97,6 +97,9 @@ if __name__ == "__main__":
     room_xyz = torch.tensor(room_xyz, dtype=torch.float32, device=device)
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
     room_rgb = torch.tensor(room_rgb, dtype=torch.float32, device=device)
+    if args.entry_ply:
+        entry_ply = np.array(PlyData.read(args.entry_ply)["vertex"])
+        init_point_xyz = np.stack((entry_ply['x'],entry_ply['y'],entry_ply['z'])).flatten().tolist()
     pccl_utils.time_from(t1, "LOAD PLY AND CALC BBOX", logger, args.debug)
     
     # Generate initial poses
@@ -122,7 +125,7 @@ if __name__ == "__main__":
     ToolId = "loc-self" 
     PublishingTopic = "fromtool-" + ToolId 
     client = mqtt.Client(ToolId)
-    #client.connect(args.broker_ip)
+    client.connect(args.broker_ip)
     pccl_utils.time_from(t4, "CONNECT TO BROKER", logger, args.debug)
 
     # Core loop
@@ -142,8 +145,8 @@ if __name__ == "__main__":
         pccl_utils.time_from(t5, "CAPTURE AND DOWNLOAD IMAGE", logger, args.debug)
         
         # Calculate initial positions sub-set
-        init_poses_subset = pccl_utils.init_poses_subset(init_poses, inner_args.init_point_xyz, inner_args.init_point_search_radius_m, device) \
-            if inner_args.init_point_xyz else init_poses
+        init_poses_subset = pccl_utils.init_poses_subset(init_poses, init_point_xyz, inner_args.init_point_search_radius_m, device) \
+            if inner_args.entry_ply else init_poses
         if inner_args.save_init_poses:
             vertex = np.array([tuple(i) for i in init_poses_subset],
                 dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
@@ -152,7 +155,7 @@ if __name__ == "__main__":
         
         # Localization
         t6 = time.time()
-        dx, dy, dz, dyaw, dpitch, droll = pccl_pano.pccl_pano(inner_args, logger, room_xyz, room_rgb, room_bbox, init_poses_subset)
+        dx, dy, dz, dyaw, dpitch, droll = pccl_pano.pccl_pano(inner_args, logger, room_xyz, room_rgb, room_bbox, init_poses_subset, inner_args.mask_pixel_h)
         pccl_utils.time_from(t6, "LOCALIZATION", logger, args.debug)
         
         # Transform to global coordiantes
@@ -160,11 +163,12 @@ if __name__ == "__main__":
             dx, dy, dz, dyaw, inner_args.model_lat, inner_args.model_lon, inner_args.model_alt, inner_args.model_north)
         
         # Make JSON and send to broker
-        json_msg = pccl_utils.make_json(args.broker_ip, ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll)
+        json_msg = pccl_utils.make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll)
         client.publish(PublishingTopic, json_msg)
         
         # Prepare for next frame
-        inner_args.init_point_xyz = [dx, dy, dz]
+        if inner_args.entry_ply:
+            init_point_xyz = [dx, dy, dz]
         frame_count += 1
 
     print("\nIT SHOULD NEVER REACH HERE!")

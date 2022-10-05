@@ -18,11 +18,12 @@ import torch
 import cv2
 import csv
 
-def pccl_pano(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses):
+def pccl_pano(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses, mask_pixel_h=0):
     # Open query image
     t2 = time.time()
     device = torch.device("cpu") if not torch.cuda.is_available() else torch.device(args_inner.torch_device)
     query_img = cv2.cvtColor(cv2.imread(args_inner.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    query_img[query_img.shape[0]-mask_pixel_h : query_img.shape[0], :, :] = 255 # Apply naive mask
     pccl_utils.time_from(t2, "OPEN QUERY IMG", logger, args_inner.debug)
     width = args_inner.rendering_width
     aspect_ratio = query_img.shape[1] / query_img.shape[0]

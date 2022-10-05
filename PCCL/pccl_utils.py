@@ -132,6 +132,9 @@ def calculate_metrics_from_name(current_pose, args_inner, device):
 ################################
 
 def sampling_loss_pano(room_rgb, sampled_query_img, pose, room_bbox, args_inner, sampl_loss='L2', penalty_factor=100):
+    #three_zeros = torch.tensor([255,255,255], device=sampled_query_img.device)
+    #mean_diff = torch.mean(sampled_query_img - room_rgb, axis=0)
+    #subtraction = torch.where( ((sampled_query_img < three_zeros).sum(axis=1)>0).unsqueeze(1), sampled_query_img - room_rgb, mean_diff )
     if sampl_loss == 'L1':
         loss = torch.norm(sampled_query_img - room_rgb, p=1, dim=1).mean()
     elif sampl_loss == 'L2':
@@ -575,7 +578,7 @@ def transform_to_earth_coordinates(dx, dy, dz, dyaw, model_lat, model_lon, model
 
 ################################
 
-def make_json(broker_ip, ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll):
+def make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll):
     # header
     json_msg= {}
     json_msg['Tool_Name'] = ToolName
@@ -606,4 +609,22 @@ def make_json(broker_ip, ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw,
     
     return json.dumps(json_msg)   
     
+################################
+
+def align_model_north():
+    '''
+    To use: 
+    1) Create a 3d point inside the pointcloud which can be easily located on the building blueprints.
+    2) Call it manually and draw on the blueprints all the point produced.
+    3) It produces one point for every 10 degrees.
+    '''
+    reference_point_x = -4.5
+    reference_point_z = 9.0
+    model_latitude = 40.56670571088861
+    model_longtitude = 22.998169777202072
+    for degrees in range(0,359,10):
+        [a,b,c,d] = transform_to_earth_coordinates(
+            reference_point_x, 0, reference_point_z, 0, model_latitude, model_longtitude, 0, degrees)
+        print("[ " + str(a) + ", ", str(b), "],")
+        
 ################################
