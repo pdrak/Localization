@@ -23,7 +23,8 @@ def pccl_pano(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses, mas
     t2 = time.time()
     device = torch.device("cpu") if not torch.cuda.is_available() else torch.device(args_inner.torch_device)
     query_img = cv2.cvtColor(cv2.imread(args_inner.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
-    query_img[query_img.shape[0]-mask_pixel_h : query_img.shape[0], :, :] = 255 # Apply naive mask
+    query_img[query_img.shape[0]-mask_pixel_h : query_img.shape[0], :, :] = \
+        (np.random.rand(mask_pixel_h, query_img.shape[1], 3) * 256).astype(int) # Apply white noise mask
     pccl_utils.time_from(t2, "OPEN QUERY IMG", logger, args_inner.debug)
     width = args_inner.rendering_width
     aspect_ratio = query_img.shape[1] / query_img.shape[0]
@@ -139,13 +140,6 @@ def pccl_pano(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses, mas
             if args_inner.query_img_poses:
                 writer.writerow([str(best_metric[0].item())])
                 writer.writerow([str(best_metric[1].item())])
-        # names = args_inner.query_img.split("\\")
-        # f_base = os.path.join(args_inner.output_dir, "pccl_study_all.csv")
-        # with open(f_base,'a', newline='') as csvfile:
-        #     writer = csv.writer(csvfile, delimiter=',')
-        #     writer.writerow([names[3] , names[4].split("_")[0], "best_K: " + str(args_inner.best_K) , " views_T: " + str(args_inner.init_views_per_T) 
-        #     , names[6].split("_")[0] , names[6].split("_")[4] + names[6].split("_")[5]
-        #     , str(best_loss.item()), str(best_metric[0].item()), str(best_metric[1].item())])
         
         pccl_utils.time_from(t5, f"FILE SAVES", logger, args_inner.debug)
     
@@ -210,6 +204,7 @@ if __name__ == "__main__":
         help="list containing the coordinates of the center point around which the algorithm will search for random initial points (e.g. 3.1 -1.2 2.0).")
     parser.add_argument("--init_point_max_translation_m", default=3.0, type=float,
         help="max translation around the --init_point_xyz point to search for random initial points")
+    parser.add_argument("--mask_pixel_h", type=int, default=0, help="begining from the bottom, mask's height in pixels")
     args = parser.parse_args()
     
     if args.output_dir: pccl_utils.mkdir(args.output_dir)
@@ -248,7 +243,7 @@ if __name__ == "__main__":
         PlyData([el], text=True).write(os.path.join(args.output_dir, "init_Poses" + ".ply"))
     
     # Localization
-    dx, dy, dz, dyaw, dpitch, droll = pccl_pano(args, logger, room_xyz, room_rgb, room_bbox, init_Poses)
+    dx, dy, dz, dyaw, dpitch, droll = pccl_pano(args, logger, room_xyz, room_rgb, room_bbox, init_Poses, args.mask_pixel_h)
     pccl_utils.time_from(tt, "TOTAL", logger)
     print("")
     logger.info("")

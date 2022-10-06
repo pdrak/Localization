@@ -132,9 +132,6 @@ def calculate_metrics_from_name(current_pose, args_inner, device):
 ################################
 
 def sampling_loss_pano(room_rgb, sampled_query_img, pose, room_bbox, args_inner, sampl_loss='L2', penalty_factor=100):
-    #three_zeros = torch.tensor([255,255,255], device=sampled_query_img.device)
-    #mean_diff = torch.mean(sampled_query_img - room_rgb, axis=0)
-    #subtraction = torch.where( ((sampled_query_img < three_zeros).sum(axis=1)>0).unsqueeze(1), sampled_query_img - room_rgb, mean_diff )
     if sampl_loss == 'L1':
         loss = torch.norm(sampled_query_img - room_rgb, p=1, dim=1).mean()
     elif sampl_loss == 'L2':
