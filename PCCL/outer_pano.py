@@ -20,6 +20,7 @@ from open_gopro import GoPro # IMPORTANT gopro.py (open-gopro==0.11.0) comment-o
 from goprocam import GoProCamera # IMPORTANT GoProCamera.py (goprocam==4.2.0) comment-out line 923.
 import paho.mqtt.client as mqtt
 import copy
+import glob
 
 if __name__ == "__main__":
     
@@ -38,6 +39,8 @@ if __name__ == "__main__":
     parser.add_argument("--torch_device", default="cuda", help="[\'cpu\' \'cuda\' \'cuda:0\' etc...]")
     parser.add_argument("--room_ply", required=True, help="path of input room colored pointcloud")
     parser.add_argument("--entry_ply", help="a ply with one vertex on the building entrance")
+    parser.add_argument("--queries_glob", 
+            help="a glob path with all the trajectory jpegs. If it exists, it does not connect to the camera and use these images as input instead")
     parser.add_argument("--query_img", default="", help="Do not use it. It is a placeholder to overwrite with the specific image url before passing args to inner script.")
     parser.add_argument("--query_img_poses", help="path to .csv file containing the poses of the query images")
     parser.add_argument("--min_distance_from_end_m", default=0.6, type=float, help="min distance from ray's end or bounding-box \
@@ -71,7 +74,7 @@ if __name__ == "__main__":
     parser.add_argument("--model_lon", required=True, type=float, help="3d model axis origin longtitude (earth degrees)")
     parser.add_argument("--model_alt", required=True, type=float, help="3d model axis origin altimeter (meters)")
     parser.add_argument("--model_north", required=True, type=float, help="3d model axis origin altimeter (3d model axis offset from North in degrees)")
-    parser.add_argument("--broker_ip", required=True, help="")
+    parser.add_argument("--broker_ip", help="If it exists, sends results to broker")
     parser.add_argument("--init_point_search_radius_m", default=2.5, type=float,
         help="the radius around each itteration's solution where to look for the next iteration's initial points")
     parser.add_argument("--mask_pixel_h", type=int, default=0, help="begining from the bottom, mask's height in pixels")
@@ -113,36 +116,44 @@ if __name__ == "__main__":
         PlyData([el], text=True).write(os.path.join(args.output_dir, "init_poses" + ".ply"))
     
     # Connect to camera
-    t3 = time.time()
-    gopro = GoPro()
-    gopro.open()
-    goproCamera = GoProCamera.GoPro()
-    pccl_utils.time_from(t3, "CONNECT TO CAMERA", logger, args.debug)
+    if not args.queries_glob:
+        t3 = time.time()
+        gopro = GoPro()
+        gopro.open()
+        goproCamera = GoProCamera.GoPro()
+        pccl_utils.time_from(t3, "CONNECT TO CAMERA", logger, args.debug)
 
     # Connect to broker
-    t4 = time.time()
     ToolName = "Visual based self-localization"
     ToolId = "loc-self" 
     PublishingTopic = "fromtool-" + ToolId 
-    client = mqtt.Client(ToolId)
-    client.connect(args.broker_ip)
-    pccl_utils.time_from(t4, "CONNECT TO BROKER", logger, args.debug)
+    if args.broker_ip:
+        t4 = time.time()
+        client = mqtt.Client(ToolId)
+        client.connect(args.broker_ip)
+        pccl_utils.time_from(t4, "CONNECT TO BROKER", logger, args.debug)
 
     # Core loop
-    frame_count = 1
+    if args.queries_glob:
+        queries = glob.glob(args.queries_glob)
+    frame_count = 0
+    n_frames = 1000000000
     inner_args = copy.deepcopy(args)
-    while True:
+    while frame_count < n_frames:
         
         # Set the inner environemnt
         inner_args.output_dir = os.path.join(args.output_dir, str(frame_count))
-        inner_args.query_img = os.path.join(inner_args.output_dir, "last_capture.png")
+        inner_args.query_img = os.path.join(inner_args.output_dir, "last_capture.jpg")
         pccl_utils.mkdir(inner_args.output_dir)
         inner_args.debug = False
         
         # Capture image
-        t5 = time.time()
-        goproCamera.downloadLastMedia(goproCamera.take_photo(timer=0), inner_args.query_img)
-        pccl_utils.time_from(t5, "CAPTURE AND DOWNLOAD IMAGE", logger, args.debug)
+        if not args.queries_glob:
+            t5 = time.time()
+            goproCamera.downloadLastMedia(goproCamera.take_photo(timer=0), inner_args.query_img)
+            pccl_utils.time_from(t5, "CAPTURE AND DOWNLOAD IMAGE", logger, args.debug)
+        else:
+            inner_args.query_img = queries[frame_count]
         
         # Calculate initial positions sub-set
         init_poses_subset = pccl_utils.init_poses_subset(init_poses, init_point_xyz, inner_args.init_point_search_radius_m, device) \
@@ -156,7 +167,7 @@ if __name__ == "__main__":
         # Localization
         t6 = time.time()
         dx, dy, dz, dyaw, dpitch, droll = pccl_pano.pccl_pano(inner_args, logger, room_xyz, room_rgb, room_bbox, init_poses_subset, inner_args.mask_pixel_h)
-        pccl_utils.time_from(t6, "LOCALIZATION", logger, args.debug)
+        pccl_utils.time_from(t6, "Loop number: " + str(frame_count) + " - LOCALIZATION", logger, args.debug)
         
         # Transform to global coordiantes
         lat, lon, alt, hea = pccl_utils.transform_to_earth_coordinates(
@@ -164,13 +175,12 @@ if __name__ == "__main__":
         
         # Make JSON and send to broker
         json_msg = pccl_utils.make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll)
-        client.publish(PublishingTopic, json_msg)
+        with open(os.path.join(inner_args.output_dir, "best.json"), 'w', newline='') as json_file:
+            json_file.write(json_msg)
+        if args.broker_ip:
+            client.publish(PublishingTopic, json_msg)
         
         # Prepare for next frame
         if inner_args.entry_ply:
             init_point_xyz = [dx, dy, dz]
         frame_count += 1
-
-    print("\nIT SHOULD NEVER REACH HERE!")
-    logger.info("\nIT SHOULD NEVER REACH HERE!")
-    
