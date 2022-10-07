@@ -299,7 +299,7 @@
                 "--model_alt", "0.0",
                 "--model_north", "52.0",
                 //"--broker_ip", "192.168.100.12",
-                "--init_point_search_radius_m", "3.0",
+                "--init_point_search_radius_m", "3.5",
                 "--mask_pixel_h", "800",
             ]
         },

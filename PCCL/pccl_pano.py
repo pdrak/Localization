@@ -121,15 +121,16 @@ def pccl_pano(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses, mas
     
     if args_inner.save_best:
         t5 = time.time()
-        # Save best pose as image
+        best_pose_np = best_pose.cpu().detach().numpy()
         f_base = os.path.join(args_inner.output_dir, "best")
+        
+        # Save best pose as image
         pccl_utils.show_or_save_pano(pccl_utils.calculate_extrinsics(best_pose, device), width, height, room_xyz, room_rgb, device, args_inner.dilate_outs,
             path = f_base + ".png")
         
         # Save best pose as csv
         with open(f_base + ".csv", 'w', newline='') as csvfile:
             writer = csv.writer(csvfile)
-            best_pose_np = best_pose.cpu().detach().numpy()
             writer.writerow([str(best_pose_np[0])])
             writer.writerow([str(best_pose_np[1])])
             writer.writerow([str(best_pose_np[2])])
@@ -140,6 +141,12 @@ def pccl_pano(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses, mas
             if args_inner.query_img_poses:
                 writer.writerow([str(best_metric[0].item())])
                 writer.writerow([str(best_metric[1].item())])
+                
+        # Save best pose as ply
+        vertex = np.array([tuple(best_pose_np)],
+            dtype=[('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('yaw', 'f4'), ('pitch', 'f4'), ('roll', 'f4')])
+        el = PlyElement.describe(vertex, 'vertex')
+        PlyData([el], text=True).write(f_base + ".ply")
         
         pccl_utils.time_from(t5, f"FILE SAVES", logger, args_inner.debug)
     
