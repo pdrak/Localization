@@ -134,10 +134,11 @@ if __name__ == "__main__":
         pccl_utils.time_from(t4, "CONNECT TO BROKER", logger, args.debug)
 
     # Core loop
-    if args.queries_glob:
-        queries = glob.glob(args.queries_glob)
     frame_count = 0
     n_frames = 1000000000
+    if args.queries_glob:
+        queries = glob.glob(args.queries_glob)
+        n_frames = len(queries)
     inner_args = copy.deepcopy(args)
     while frame_count < n_frames:
         

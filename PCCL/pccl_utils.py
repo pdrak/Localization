@@ -207,16 +207,16 @@ def sampling_loss_per(room_rgb, sampled_query_img, filter, pose, room_bbox, args
 
 def histogram_loss_pano(room_rgb, sampled_query_img, args_inner):
     room_rgb = room_rgb.cpu().numpy() # in torch 1.10 we will use torch.histogram
-    green_hist_room = np.histogram(room_rgb[:,1], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+    green_hist_room = np.histogram(room_rgb[:,1], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
     if args_inner.full_histo:
-        red_hist_room = np.histogram(room_rgb[:,0], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
-        blue_hist_room = np.histogram(room_rgb[:,2], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+        red_hist_room = np.histogram(room_rgb[:,0], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
+        blue_hist_room = np.histogram(room_rgb[:,2], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
     
     sampled_query_img = sampled_query_img.cpu().detach().numpy()
-    green_hist_query = np.histogram(sampled_query_img[:,1], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+    green_hist_query = np.histogram(sampled_query_img[:,1], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
     if args_inner.full_histo:
-        red_hist_query = np.histogram(sampled_query_img[:,0], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
-        blue_hist_query = np.histogram(sampled_query_img[:,2], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+        red_hist_query = np.histogram(sampled_query_img[:,0], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
+        blue_hist_query = np.histogram(sampled_query_img[:,2], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
 
     rgb_loss = abs(green_hist_room - green_hist_query).mean()
     if args_inner.full_histo:
@@ -230,16 +230,16 @@ def histogram_loss_pano(room_rgb, sampled_query_img, args_inner):
 
 def histogram_loss_per(room_rgb, sampled_query_img, filter, args_inner):
     room_rgb = room_rgb[filter].cpu().numpy() # in torch 1.10 we will use torch.histogram
-    green_hist_room = np.histogram(room_rgb[:,1], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+    green_hist_room = np.histogram(room_rgb[:,1], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
     if args_inner.full_histo:
-        red_hist_room = np.histogram(room_rgb[:,0], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
-        blue_hist_room = np.histogram(room_rgb[:,2], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+        red_hist_room = np.histogram(room_rgb[:,0], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
+        blue_hist_room = np.histogram(room_rgb[:,2], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
     
     sampled_query_img = sampled_query_img.cpu().detach().numpy()
-    green_hist_query = np.histogram(sampled_query_img[:,1], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+    green_hist_query = np.histogram(sampled_query_img[:,1], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
     if args_inner.full_histo:
-        red_hist_query = np.histogram(sampled_query_img[:,0], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
-        blue_hist_query = np.histogram(sampled_query_img[:,2], bins=255//args_inner.histo_bin_size, range=(1,255), density=True)[0]
+        red_hist_query = np.histogram(sampled_query_img[:,0], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
+        blue_hist_query = np.histogram(sampled_query_img[:,2], bins=256//args_inner.histo_bin_size, range=(0,255), density=True)[0]
 
     rgb_loss = abs(green_hist_room - green_hist_query).mean()
     if args_inner.full_histo:
