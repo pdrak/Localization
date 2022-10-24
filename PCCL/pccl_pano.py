@@ -19,18 +19,31 @@ import cv2
 import csv
 
 def pccl_pano(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses, mask_pixel_h=0):
-    # Open query image
+    # Open and prepare query image
     t2 = time.time()
     device = torch.device("cpu") if not torch.cuda.is_available() else torch.device(args_inner.torch_device)
     query_img = cv2.cvtColor(cv2.imread(args_inner.query_img, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    
+    # Apply white noise mask
     query_img[query_img.shape[0]-mask_pixel_h : query_img.shape[0], :, :] = \
-        (np.random.rand(mask_pixel_h, query_img.shape[1], 3) * 256).astype(int) # Apply white noise mask
-    pccl_utils.time_from(t2, "OPEN QUERY IMG", logger, args_inner.debug)
+        (np.random.rand(mask_pixel_h, query_img.shape[1], 3) * 256).astype(int)
+        
+    # Apply image filter
+    #calculate room_rgb metrics
+    #apply corrections to match query metrics to pc
+    
+    # Resize
     width = args_inner.rendering_width
     aspect_ratio = query_img.shape[1] / query_img.shape[0]
     height = int(width/aspect_ratio)
     aspect_ratio = width / height
     if query_img.shape[1] != width: query_img = cv2.resize(query_img, (width, height), interpolation=cv2.INTER_LANCZOS4)
+    pccl_utils.time_from(t2, "OPEN AND PREPARE QUERY IMG", logger, args_inner.debug)
+    
+    if args_inner.show_save_query:
+        cv2.imshow("--show_query", cv2.cvtColor(query_img, cv2.COLOR_RGB2BGR))
+        cv2.waitKey(0)
+        cv2.imwrite(os.path.join(args_inner.output_dir, "query.png"), cv2.cvtColor(query_img, cv2.COLOR_RGB2BGR))
     query_img = torch.tensor(query_img, dtype=torch.float32, device=device)
 
     if not args_inner.skip_histo:
@@ -212,6 +225,8 @@ if __name__ == "__main__":
     parser.add_argument("--init_point_max_translation_m", default=3.0, type=float,
         help="max translation around the --init_point_xyz point to search for random initial points")
     parser.add_argument("--mask_pixel_h", type=int, default=0, help="begining from the bottom, mask's height in pixels")
+    parser.add_argument("--image_filter", action="store_true", help="flag to apply image filter to query images.")
+    parser.add_argument("--show_save_query", action="store_true", help="flag to show and save the filtered query image.")
     args = parser.parse_args()
     
     if args.output_dir: pccl_utils.mkdir(args.output_dir)

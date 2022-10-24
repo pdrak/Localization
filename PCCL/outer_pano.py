@@ -78,6 +78,8 @@ if __name__ == "__main__":
     parser.add_argument("--init_point_search_radius_m", default=2.5, type=float,
         help="the radius around each itteration's solution where to look for the next iteration's initial points")
     parser.add_argument("--mask_pixel_h", type=int, default=0, help="begining from the bottom, mask's height in pixels")
+    parser.add_argument("--image_filter", action="store_true", help="flag to apply image filter to query images.")
+    parser.add_argument("--show_save_query", action="store_true", help="flag to show and save the filtered query image.")
     args = parser.parse_args()
     
     # Start logging
@@ -172,8 +174,8 @@ if __name__ == "__main__":
         
         # Transform to global coordiantes
         lat, lon, alt, hea = pccl_utils.transform_to_earth_coordinates(
-            dx, dy, dz, dyaw, inner_args.model_lat, inner_args.model_lon, inner_args.model_alt, (inner_args.model_north-176.0))
-            # 176 degrees has been manually found to be the ofset of the iPad generated scans, after our axis-swap transformations, with the magnetic north.
+            dx, dy, dz, dyaw, inner_args.model_lat, inner_args.model_lon, inner_args.model_alt, (inner_args.model_north-137.0))
+            # 137 degrees has been manually found to be the ofset of the iPad generated scans, after our axis-swap transformations, with the magnetic north.
         
         # Make JSON and send to broker
         json_msg = pccl_utils.make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll)
