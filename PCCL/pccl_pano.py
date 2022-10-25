@@ -29,8 +29,10 @@ def pccl_pano(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses, mas
         (np.random.rand(mask_pixel_h, query_img.shape[1], 3) * 256).astype(int)
         
     # Apply image filter
-    #calculate room_rgb metrics
-    #apply corrections to match query metrics to pc
+    if args_inner.image_filter:
+        #calculate room_rgb metrics
+        #apply corrections to match query metrics to room_rgb
+        pass
     
     # Resize
     width = args_inner.rendering_width
