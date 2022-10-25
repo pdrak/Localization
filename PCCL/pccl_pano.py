@@ -41,7 +41,7 @@ def pccl_pano(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses, mas
         query_img = pccl_utils.filter_image(room_rgb, query_img)
     
     if args_inner.show_save_query:
-        cv2.imshow("--show_query", cv2.cvtColor(query_img, cv2.COLOR_RGB2BGR))
+        cv2.imshow("--show_save_query", cv2.cvtColor(query_img, cv2.COLOR_RGB2BGR))
         cv2.waitKey(0)
         cv2.imwrite(os.path.join(args_inner.output_dir, "query.png"), cv2.cvtColor(query_img, cv2.COLOR_RGB2BGR))
     query_img = torch.tensor(query_img, dtype=torch.float32, device=device)

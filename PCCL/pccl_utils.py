@@ -20,6 +20,7 @@ import grid
 import cartesian
 import math
 import json
+import histogram_matching
 
 def setup_logger(name:str, save_dir:str, filename:str):
     logger = logging.getLogger(name)
@@ -627,35 +628,8 @@ def align_model_north():
 ################################
 
 def filter_image(pointcloud_torch, query_numpy):
-
-    pointcloud_R_min = torch.min(pointcloud_torch[:,0])
-    pointcloud_R_max = torch.max(pointcloud_torch[:,0])
-    pointcloud_R_mean = torch.mean(pointcloud_torch[:,0])
-    pointcloud_R_std = torch.std(pointcloud_torch[:,0])
-    pointcloud_G_min = torch.min(pointcloud_torch[:,1])
-    pointcloud_G_max = torch.max(pointcloud_torch[:,1])
-    pointcloud_G_mean = torch.mean(pointcloud_torch[:,1])
-    pointcloud_G_std = torch.std(pointcloud_torch[:,1])
-    pointcloud_B_min = torch.min(pointcloud_torch[:,2])
-    pointcloud_B_max = torch.max(pointcloud_torch[:,2])
-    pointcloud_B_mean = torch.mean(pointcloud_torch[:,2])
-    pointcloud_B_std = torch.std(pointcloud_torch[:,2])
-
-    query_R_min = query_numpy[:,:,0].min()
-    query_R_max = query_numpy[:,:,0].max()
-    query_R_mean = query_numpy[:,:,0].mean()
-    query_R_std = query_numpy[:,:,0].std()
-    query_G_min = query_numpy[:,:,1].min()
-    query_G_max = query_numpy[:,:,1].max()
-    query_G_mean = query_numpy[:,:,1].mean()
-    query_G_std = query_numpy[:,:,1].std()
-    query_B_min = query_numpy[:,:,2].min()
-    query_B_max = query_numpy[:,:,2].max()
-    query_B_mean = query_numpy[:,:,2].mean()
-    query_B_std = query_numpy[:,:,2].std()
-    
-    
-    
-    return query_numpy
+    pointcloud_numpy = pointcloud_torch.unsqueeze(0).cpu().detach().numpy()
+    filtered_image = histogram_matching.match_histograms(query_numpy, pointcloud_numpy)
+    return filtered_image
 
 ################################
