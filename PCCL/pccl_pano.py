@@ -27,12 +27,6 @@ def pccl_pano(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses, mas
     # Apply white noise mask
     query_img[query_img.shape[0]-mask_pixel_h : query_img.shape[0], :, :] = \
         (np.random.rand(mask_pixel_h, query_img.shape[1], 3) * 256).astype(int)
-        
-    # Apply image filter
-    if args_inner.image_filter:
-        #calculate room_rgb metrics
-        #apply corrections to match query metrics to room_rgb
-        pass
     
     # Resize
     width = args_inner.rendering_width
@@ -41,6 +35,10 @@ def pccl_pano(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses, mas
     aspect_ratio = width / height
     if query_img.shape[1] != width: query_img = cv2.resize(query_img, (width, height), interpolation=cv2.INTER_LANCZOS4)
     pccl_utils.time_from(t2, "OPEN AND PREPARE QUERY IMG", logger, args_inner.debug)
+    
+    # Apply image filter
+    if args_inner.image_filter:
+        query_img = pccl_utils.filter_image(room_rgb, query_img)
     
     if args_inner.show_save_query:
         cv2.imshow("--show_query", cv2.cvtColor(query_img, cv2.COLOR_RGB2BGR))
