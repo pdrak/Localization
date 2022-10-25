@@ -61,6 +61,8 @@ if __name__ == "__main__":
     parser.add_argument("--itters", default=100, type=int, help="gradient-descend max itterations per pose")
     parser.add_argument("--lr", default=0.04, type=float, help="initial learning-rate")
     parser.add_argument("--sampl_loss", default='L2', help="sampling loss type [\'L1\' \'L2\']")
+    parser.add_argument("--distance_w_lamda", default=0, type=int, help="changes the curve of how much the vertex distance from camera weights the loss. \
+        0=distance does not count. 1=counts linearly. 2+=counts exponentially")
     parser.add_argument("--penalty_factor", default=100, type=float,
         help="loss penalty factor for bounding-box and rotation constraints. Applies only for --constrained_optimization")
     parser.add_argument("--scheduler", default='cos', help="scheduler type [\'no\' \'rop\' \'step\' \'cos\']")

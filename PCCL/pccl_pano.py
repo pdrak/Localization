@@ -52,7 +52,7 @@ def pccl_pano(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses, mas
         hist_loss = []
         for pose in init_Poses:
             extrinsics = pccl_utils.calculate_extrinsics(pose, device)
-            sampled_query_img = pccl_utils.sample_query_img_pano(extrinsics, query_img, width, height, room_xyz, device)
+            sampled_query_img, vertex_dist_from_camera = pccl_utils.sample_query_img_pano(extrinsics, query_img, width, height, room_xyz, device)
             hist_loss.append(pccl_utils.histogram_loss_pano(room_rgb, sampled_query_img, args_inner))
             if args_inner.show_projections: pccl_utils.show_or_save_pano(extrinsics, width, height, room_xyz, room_rgb, device, args_inner.dilate_outs, name="--show_projections")   
 
@@ -96,8 +96,9 @@ def pccl_pano(args_inner, logger, room_xyz, room_rgb, room_bbox, init_Poses, mas
         for j in range(args_inner.itters):
             opt.zero_grad()
             extrinsics = pccl_utils.calculate_extrinsics(pose, device)
-            sampled_query_img = pccl_utils.sample_query_img_pano(extrinsics, query_img, width, height, room_xyz, device)
-            loss = pccl_utils.sampling_loss_pano(room_rgb, sampled_query_img, pose, room_bbox, args_inner, args_inner.sampl_loss, args_inner.penalty_factor)
+            sampled_query_img, vertex_dist_from_camera = pccl_utils.sample_query_img_pano(extrinsics, query_img, width, height, room_xyz, device)
+            loss = pccl_utils.sampling_loss_pano(
+                room_rgb, sampled_query_img, pose, room_bbox, vertex_dist_from_camera, args_inner, args_inner.sampl_loss, args_inner.penalty_factor, args_inner.distance_w_lamda)
             loss.backward()
             
             backup_pose = pose.detach().clone()
@@ -211,6 +212,8 @@ if __name__ == "__main__":
     parser.add_argument("--itters", default=100, type=int, help="gradient-descend max itterations per pose")
     parser.add_argument("--lr", default=0.04, type=float, help="initial learning-rate")
     parser.add_argument("--sampl_loss", default='L2', help="sampling loss type [\'L1\' \'L2\']")
+    parser.add_argument("--distance_w_lamda", default=0, type=int, help="changes the curve of how much the vertex distance from camera weights the loss. \
+        0=distance does not count. 1=counts linearly. 2+=counts exponentially")
     parser.add_argument("--penalty_factor", default=100, type=float,
         help="loss penalty factor for bounding-box and rotation constraints. Applies only for --constrained_optimization")
     parser.add_argument("--scheduler", default='cos', help="scheduler type [\'no\' \'rop\' \'step\' \'cos\']")

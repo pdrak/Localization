@@ -132,11 +132,13 @@ def calculate_metrics_from_name(current_pose, args_inner, device):
 
 ################################
 
-def sampling_loss_pano(room_rgb, sampled_query_img, pose, room_bbox, args_inner, sampl_loss='L2', penalty_factor=100):
+def sampling_loss_pano(room_rgb, sampled_query_img, pose, room_bbox, vertex_dist_from_camera, args_inner, sampl_loss='L2', penalty_factor=100, distance_w_lamda=0):
+    vertex_dist_from_camera = (vertex_dist_from_camera - vertex_dist_from_camera.min()) / vertex_dist_from_camera.max() # normalization [0,...)
+    
     if sampl_loss == 'L1':
-        loss = torch.norm(sampled_query_img - room_rgb, p=1, dim=1).mean()
+        loss = (torch.norm(sampled_query_img - room_rgb, p=1, dim=1) * torch.pow(1 - vertex_dist_from_camera, distance_w_lamda)).mean()
     elif sampl_loss == 'L2':
-        loss = torch.norm(sampled_query_img - room_rgb, p=2, dim=1).mean()
+        loss = (torch.norm(sampled_query_img - room_rgb, p=2, dim=1) * torch.pow(1 - vertex_dist_from_camera, distance_w_lamda)).mean()
     else:
         raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
     
@@ -254,6 +256,8 @@ def histogram_loss_per(room_rgb, sampled_query_img, filter, args_inner):
 
 def sample_query_img_pano(extrinsics, query_img, width, height, room_xyz, device):
     Xformed_pc = torch.matmul(extrinsics, room_xyz)
+    vertex_dist_from_camera = torch.norm(Xformed_pc[0:3], p=2, dim=0) # The order in it is the same like room_xyz and room_rgb arrays.
+    
     # we name X,Y,Z left,down,forward because we use a formula built on this convention.
     left = -Xformed_pc[0]
     down = Xformed_pc[1]
@@ -274,7 +278,7 @@ def sample_query_img_pano(extrinsics, query_img, width, height, room_xyz, device
         align_corners = False)
     
     # to apotelesma exei mikos oso to number of vertices
-    return torch.clamp(sampled_vectorized.permute(0,2,3,1).squeeze(0).squeeze(0), min=0, max=255)
+    return torch.clamp(sampled_vectorized.permute(0,2,3,1).squeeze(0).squeeze(0), min=0, max=255), vertex_dist_from_camera
 
 ################################
 
