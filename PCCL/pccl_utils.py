@@ -133,14 +133,24 @@ def calculate_metrics_from_name(current_pose, args_inner, device):
 ################################
 
 def sampling_loss_pano(room_rgb, sampled_query_img, pose, room_bbox, vertex_dist_from_camera, args_inner, sampl_loss='L2', penalty_factor=100, distance_w_lamda=0):
-    vertex_dist_from_camera = (vertex_dist_from_camera - vertex_dist_from_camera.min()) / vertex_dist_from_camera.max() # normalization [0,...)
-    
-    if sampl_loss == 'L1':
-        loss = (torch.norm(sampled_query_img - room_rgb, p=1, dim=1) * torch.pow(1 - vertex_dist_from_camera, distance_w_lamda)).mean()
-    elif sampl_loss == 'L2':
-        loss = (torch.norm(sampled_query_img - room_rgb, p=2, dim=1) * torch.pow(1 - vertex_dist_from_camera, distance_w_lamda)).mean()
+    # For w_lamda = 0 all vertices count the same. For w_lamda > 0 vertices count less according to their distance. For w_lamda < 0 they count the same up to a
+    # distance of w_lamda. Any further than that they don't count at all. All these methods exist to produce a pseudo-occlusion effect. 
+    # IMPORTANT! If you don't .mean(), it will try to place the camera as far as possible from any vertex.
+    if distance_w_lamda >= 0:
+        vertex_dist_from_camera = (vertex_dist_from_camera - vertex_dist_from_camera.min()) / vertex_dist_from_camera.max() # normalization [0,...)
+        if sampl_loss == 'L1':
+            loss = (torch.norm(sampled_query_img - room_rgb, p=1, dim=1) * torch.pow(1 - vertex_dist_from_camera, distance_w_lamda)).mean()
+        elif sampl_loss == 'L2':
+            loss = (torch.norm(sampled_query_img - room_rgb, p=2, dim=1) * torch.pow(1 - vertex_dist_from_camera, distance_w_lamda)).mean()
+        else:
+            raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
     else:
-        raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
+        if sampl_loss == 'L1':
+            loss = (torch.norm(sampled_query_img - room_rgb, p=1, dim=1) * torch.where(vertex_dist_from_camera + distance_w_lamda <= 0, 1, 0)).mean()
+        elif sampl_loss == 'L2':
+            loss = (torch.norm(sampled_query_img - room_rgb, p=2, dim=1) * torch.where(vertex_dist_from_camera + distance_w_lamda <= 0, 1, 0)).mean()
+        else:
+            raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
     
     # penalize out of "soft" bounding-box (bbox - min_distance_from_end_m) and extreme rotations
     loss += penalty_factor * fn.relu(
