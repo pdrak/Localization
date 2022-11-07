@@ -135,7 +135,7 @@ def calculate_metrics_from_name(current_pose, args_inner, device):
 def sampling_loss_pano(room_rgb, sampled_query_img, pose, room_bbox, vertex_dist_from_camera, args_inner, sampl_loss='L2', penalty_factor=100, distance_w_lamda=0):
     # For w_lamda = 0 all vertices count the same. For w_lamda > 0 vertices count less according to their distance. For w_lamda < 0 they count the same up to a
     # distance of w_lamda. Any further than that they don't count at all. All these methods exist to produce a pseudo-occlusion effect. 
-    # IMPORTANT! If you don't .mean(), it will try to place the camera as far as possible from any vertex.
+    # IMPORTANT! If you don't average loss, it will try to place the camera as far as possible from any vertex.
     if distance_w_lamda >= 0:
         vertex_dist_from_camera = (vertex_dist_from_camera - vertex_dist_from_camera.min()) / vertex_dist_from_camera.max() # normalization [0,...)
         if sampl_loss == 'L1':
@@ -146,13 +146,15 @@ def sampling_loss_pano(room_rgb, sampled_query_img, pose, room_bbox, vertex_dist
             raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
     else:
         if sampl_loss == 'L1':
-            loss = (torch.norm(sampled_query_img - room_rgb, p=1, dim=1) * torch.where(vertex_dist_from_camera + distance_w_lamda <= 0, 1, 0)).mean()
+            loss = (torch.norm(sampled_query_img - room_rgb, p=1, dim=1) * torch.where(vertex_dist_from_camera + distance_w_lamda <= 0, 1, 0)).sum() / \
+                torch.where(vertex_dist_from_camera + distance_w_lamda <= 0, 1, 0).sum()
         elif sampl_loss == 'L2':
-            loss = (torch.norm(sampled_query_img - room_rgb, p=2, dim=1) * torch.where(vertex_dist_from_camera + distance_w_lamda <= 0, 1, 0)).mean()
+            loss = (torch.norm(sampled_query_img - room_rgb, p=2, dim=1) * torch.where(vertex_dist_from_camera + distance_w_lamda <= 0, 1, 0)).sum() / \
+                torch.where(vertex_dist_from_camera + distance_w_lamda <= 0, 1, 0).sum()
         else:
             raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
     
-    # penalize out of "soft" bounding-box (bbox - min_distance_from_end_m) and extreme rotations
+    # soft penalize positions out of bounding-box and extreme rotations
     loss += penalty_factor * fn.relu(
         pose[0] - room_bbox['x_max'] + args_inner.min_distance_from_end_m)
     loss += penalty_factor * fn.relu(
@@ -189,7 +191,7 @@ def sampling_loss_per(room_rgb, sampled_query_img, filter, pose, room_bbox, args
     else:
         raise ValueError(f"sampling loss type = [\'L1\' \'L2\']. Got = {sampl_loss}")
     
-    # penalize out of "soft" bounding-box (bbox - min_distance_from_end_m) and extreme rotations
+    # soft penalize positions out of bounding-box and extreme rotations
     loss += penalty_factor * fn.relu(
         pose[0] - room_bbox['x_max'] + args_inner.min_distance_from_end_m)
     loss += penalty_factor * fn.relu(
