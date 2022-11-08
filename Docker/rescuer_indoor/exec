@@ -11,8 +11,10 @@ echo "** GPU AVAILABLE: " $(python3 -c 'import torch; print(torch.cuda.is_availa
 echo "*****************************"
 
 # EXECUTE WHATEVER YOU WISH
+service dbus start
+service bluetooth start
 cd code
-python3 helloworld.py 
+python3 helloworld.py
 
 # PREVENT DOCKER FROM EXITING
 tail -f /dev/null

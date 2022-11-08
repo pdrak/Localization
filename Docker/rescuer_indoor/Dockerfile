@@ -1,4 +1,4 @@
-# DRAK
+# DRAK @ CERTH-ITI-VCL3D
 
 # INHERIT FROM BASE IMAGE
 FROM nvcr.io/nvidia/cuda:11.6.0-cudnn8-devel-ubuntu20.04
@@ -15,22 +15,26 @@ RUN curl -sS https://bootstrap.pypa.io/get-pip.py | python3.10
 
 # INSTALL THE REST OF THE PACKAGES
 RUN apt install --no-install-recommends -y \
+		bluez \
+		dbus \
 		iputils-ping \
 		nano \
 		python3-opencv \
+		sudo \
 		unzip \
 	&& apt clean
 
 # INSTALL PYTHON PACKAGES
 RUN pip install --upgrade pip
-RUN pip install numpy
-RUN pip install pillow
-RUN pip install argparse
-RUN pip install opencv-python
-RUN pip install plyfile
+RUN pip install configargparse==1.5.3
+RUN pip install goprocam==4.2.0
+RUN pip install matplotlib==3.6.1
+RUN pip install numpy==1.23.3
+RUN pip install opencv-python==4.6.0.66
+RUN pip install open-gopro==0.11.0
+RUN pip install paho-mqtt==1.6.1
+RUN pip install plyfile==0.7.4
 RUN pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu116
-RUN pip install fastapi[all]
-RUN pip install configargparse
 
 # MAKE CONTAINER FILESYSTEM
 RUN mkdir action 
@@ -38,7 +42,7 @@ ADD exec /action
 ADD code /code
 
 # PORT-FORWARDING
-EXPOSE 5000 5500
+EXPOSE 8554/udp
 
 # SET EXECUTION STARTING POINT
 RUN chmod +rx /action/exec
