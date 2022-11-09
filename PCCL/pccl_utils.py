@@ -592,35 +592,44 @@ def transform_to_earth_coordinates(dx, dy, dz, dyaw, model_lat, model_lon, model
 
 ################################
 
-def make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll):
+def make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll, extID, frID):
     # header
     json_msg= {}
-    json_msg['Tool_Name'] = ToolName
-    json_msg['Tool_ID'] = ToolId
-    json_msg['Broadcast'] = True
+    json_msg['toolName'] = ToolName
+    json_msg['toolID'] = ToolId
+    json_msg['broadcast'] = True
             
     # body
     json_data = {}
-    json_coord = {}
-    json_coord['latitude'] = str(lat)
-    json_coord['longitude'] = str(lon)
-    json_data['coordinates'] = json_coord
-    json_data['Heading'] = str(hea)
-    json_data['Altitude'] = str(alt)
-    json_relpos = {}
-    json_relpos['dx'] = str(dx)
-    json_relpos['dy'] = str(dy)
-    json_relpos['dz'] = str(dz)
-    json_relpos['dyaw'] = str(dyaw)
-    json_relpos['dpitch'] = str(dpitch)
-    json_relpos['droll'] = str(droll)
-    json_data['relative_position'] = json_relpos
-    json_data['debug'] = {}
-    
-    json_data = json.dumps(json_data)               
-    json_msg['Payload'] = json_data    
-    json_msg['Tool_Timestamp'] = time.time()
-    
+    json_data['category'] = 'VisualSelfLoc#FRLocation'
+    json_data['startTS'] = datetime.datetime.now().isoformat()
+    json_location = {}
+    json_location['geometryType'] = 'Point'
+    json_location['coordinatePairs'] = [float(lat), float(lon)]
+    json_data['locationData'] = json_location
+    json_source = {}
+    json_source['extID'] = extID
+    json_source['frID'] = frID
+    json_source['deviceSourceType'] = 'VisualSelfLoc'
+    json_indata={}
+    json_indata['type'] = 'SelfLocData'
+    json_indata['creationTS'] = datetime.datetime.now().isoformat()
+    json_indata['source'] = json_source
+    json_tooldata={}
+    json_tooldata['heading'] = float(hea)
+    json_tooldata['altitude'] = float(alt)
+    json_relPos = {}
+    json_relPos['dx'] = float(dx)
+    json_relPos['dy'] = float(dy)
+    json_relPos['dz'] = float(dz)
+    json_relPos['dyaw'] = float(dyaw)
+    json_relPos['dpitch'] = float(dpitch)
+    json_relPos['droll'] = float(droll)
+    json_tooldata['rel_pos'] = json_relPos
+    json_indata['toolData'] = [json_tooldata]
+    json_includedData = [json_indata] 
+    json_data['toolPayload'] = json_includedData
+    json_msg['infoprioPayload'] = json_data    
     return json.dumps(json_msg)   
     
 ################################

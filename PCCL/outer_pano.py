@@ -16,9 +16,6 @@ import pprint
 import numpy as np
 from plyfile import PlyData, PlyElement
 import torch
-from open_gopro import GoPro # IMPORTANT gopro.py (open-gopro==0.11.0) comment-out lines 365-369. Also, add logging.disable() in the beggining of the script.
-from goprocam import GoProCamera # IMPORTANT GoProCamera.py (goprocam==4.2.0) comment-out line 923.
-import paho.mqtt.client as mqtt
 import copy
 import glob
 
@@ -39,6 +36,7 @@ if __name__ == "__main__":
     parser.add_argument("--torch_device", default="cuda", help="[\'cpu\' \'cuda\' \'cuda:0\' etc...]")
     parser.add_argument("--room_ply", required=True, help="path of input room colored pointcloud")
     parser.add_argument("--entry_ply", help="a ply with one vertex on the building entrance")
+    parser.add_argument("--camera_preconnected", action="store_true", help="flag to show if the pc is connected to the camera wifi before start")
     parser.add_argument("--queries_glob", 
             help="a glob path with all the trajectory jpegs. If it exists, it does not connect to the camera and use these images as input instead")
     parser.add_argument("--query_img", default="", help="Do not use it. It is a placeholder to overwrite with the specific image url before passing args to inner script.")
@@ -123,17 +121,23 @@ if __name__ == "__main__":
     # Connect to camera
     if not args.queries_glob:
         t3 = time.time()
-        gopro = GoPro()
-        gopro.open()
+        if not args.camera_preconnected:
+            from open_gopro import GoPro # IMPORTANT gopro.py (open-gopro==0.11.0) comment-out lines 365-369. Also, add logging.disable() in the beggining of the script.
+            gopro = GoPro()
+            gopro.open()
+        from goprocam import GoProCamera # GoProCamera.py (goprocam==4.2.0) comment-out line 923 to disable path prints.
         goproCamera = GoProCamera.GoPro()
         pccl_utils.time_from(t3, "CONNECT TO CAMERA", logger, args.debug)
 
     # Connect to broker
-    ToolName = "Visual based self-localization"
-    ToolId = "loc-self" 
-    PublishingTopic = "fromtool-" + ToolId 
     if args.broker_ip:
+        ToolName = 'Visual based self-Localization'
+        ToolId = 'LOC-SELF' 
+        PublishingTopic = 'fromtool-' + ToolId.lower()
+        extID = 'LOC-SELF_01' 
+        frID = 'FR01'
         t4 = time.time()
+        import paho.mqtt.client as mqtt
         client = mqtt.Client(ToolId)
         client.connect(args.broker_ip)
         pccl_utils.time_from(t4, "CONNECT TO BROKER", logger, args.debug)
@@ -181,7 +185,7 @@ if __name__ == "__main__":
             # 137 degrees has been manually found to be the ofset of the iPad generated scans, after our axis-swap transformations, with the magnetic north.
         
         # Make JSON and send to broker
-        json_msg = pccl_utils.make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll)
+        json_msg = pccl_utils.make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll, extID, frID)
         with open(os.path.join(inner_args.output_dir, "best.json"), 'w', newline='') as json_file:
             json_file.write(json_msg)
         if args.broker_ip:
