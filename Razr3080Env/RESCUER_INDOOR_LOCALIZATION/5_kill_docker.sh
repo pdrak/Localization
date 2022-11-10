@@ -1,0 +1,1 @@
+sudo docker kill indoor_loc
