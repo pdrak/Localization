@@ -310,6 +310,7 @@
                 "--init_point_search_radius_m", "4.0",
                 //"--mask_pixel_h", "700",
                 "--image_filter",
+                "--frID", "FR01"
             ]
         },
         {
