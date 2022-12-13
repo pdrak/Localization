@@ -131,12 +131,12 @@ if __name__ == "__main__":
         pccl_utils.time_from(t3, "CONNECT TO CAMERA", logger, args.debug)
 
     # Connect to broker
+    ToolName = 'Visual based self-Localization'
+    ToolId = 'LOC-SELF' 
+    extID = 'LOC-SELF_01' 
+    frID = args.frID
     if args.broker_ip:
-        ToolName = 'Visual based self-Localization'
-        ToolId = 'LOC-SELF' 
         PublishingTopic = 'fromtool-' + ToolId.lower()
-        extID = 'LOC-SELF_01' 
-        frID = args.frID
         t4 = time.time()
         import paho.mqtt.client as mqtt
         client = mqtt.Client(ToolId)
