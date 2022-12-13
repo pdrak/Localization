@@ -220,4 +220,6 @@ dmypy.json
 *.ply 
 *.obj 
 *.exr 
-*.csv 
+*.csv
+/Dumps
+
