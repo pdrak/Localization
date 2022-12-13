@@ -74,14 +74,13 @@ if __name__ == "__main__":
     parser.add_argument("--model_lat", required=True, type=float, help="3d model axis origin latitude (earth degrees)")
     parser.add_argument("--model_lon", required=True, type=float, help="3d model axis origin longtitude (earth degrees)")
     parser.add_argument("--model_alt", required=True, type=float, help="3d model axis origin altimeter (meters)")
-    parser.add_argument("--model_north", required=True, type=float, help="")
+    parser.add_argument("--model_north", required=True, type=float, help="LOOK ALONG THE 3D MODEL'S Z-AXIS POSITIVE AND ENTER THE COMPASS HEADING IN DEGREES.")
     parser.add_argument("--broker_ip", help="If it exists, sends results to broker")
     parser.add_argument("--init_point_search_radius_m", default=2.5, type=float,
         help="the radius around each itteration's solution where to look for the next iteration's initial points")
     parser.add_argument("--mask_pixel_h", type=int, default=0, help="begining from the bottom, mask's height in pixels")
     parser.add_argument("--image_filter", action="store_true", help="flag to apply image filter to query images.")
     parser.add_argument("--show_save_query", action="store_true", help="flag to show and save the filtered query image.")
-    parser.add_argument("--frID", default="defaultFR", help="")
     args = parser.parse_args()
     
     # Start logging
@@ -136,7 +135,7 @@ if __name__ == "__main__":
         ToolId = 'LOC-SELF' 
         PublishingTopic = 'fromtool-' + ToolId.lower()
         extID = 'LOC-SELF_01' 
-        frID = args.frID
+        frID = 'FR004'
         t4 = time.time()
         import paho.mqtt.client as mqtt
         client = mqtt.Client(ToolId)
@@ -181,7 +180,9 @@ if __name__ == "__main__":
         pccl_utils.time_from(t6, "Loop number: " + str(frame_count) + " - LOCALIZATION", logger, args.debug)
         
         # Transform to global coordiantes
-        lat, lon, alt, hea = pccl_utils.transform_to_earth_coordinates(dx, dy, dz, dyaw, inner_args.model_lat, inner_args.model_lon, inner_args.model_alt, inner_args.model_north)
+        lat, lon, alt, hea = pccl_utils.transform_to_earth_coordinates(
+            dx, dy, dz, dyaw, inner_args.model_lat, inner_args.model_lon, inner_args.model_alt, (inner_args.model_north))
+            # 137 degrees has been manually found to be the ofset of the iPad generated scans, after our axis-swap transformations, with the magnetic north.
         
         # Make JSON and send to broker
         json_msg = pccl_utils.make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll, extID, frID)

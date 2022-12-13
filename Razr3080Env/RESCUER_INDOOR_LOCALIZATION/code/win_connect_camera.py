@@ -4,3 +4,4 @@ print("Connecting to camera...")
 gopro = GoPro()
 gopro.open()
 print("Connected to camera! You can close this window...")
+
