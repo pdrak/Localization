@@ -221,5 +221,5 @@ dmypy.json
 *.obj 
 *.exr 
 *.csv
-/Dumps
+Dumps/
 
