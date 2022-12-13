@@ -47,7 +47,7 @@ python3 outer_pano.py \
 --model_lon "22.998169777202072" \
 --model_alt "0.0" \
 --model_north "189.0" \
---broker_ip "192.168.100.12" \
+--broker_ip "127.0.0.1" \
 --init_point_search_radius_m "5.0" \
 --image_filter
 

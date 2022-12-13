@@ -14,13 +14,13 @@ RUN apt install curl -y
 RUN curl -sS https://bootstrap.pypa.io/get-pip.py | python3.10
 
 # INSTALL THE REST OF THE PACKAGES
+RUN apt-get update
 RUN apt install -y bluez
 RUN apt install -y dbus
 RUN apt install -y iputils-ping
 RUN apt install -y nano
 RUN apt install -y sudo
 RUN apt install -y unzip
-RUN apt-get update
 RUN apt-get install -y python3-opencv
 
 # INSTALL PYTHON PACKAGES
