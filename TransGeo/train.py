@@ -386,7 +386,7 @@ def main_worker(gpu, ngpus_per_node, args):
 
     if args.test:
         if not args.multiprocessing_distributed or args.gpu == 0:
-            print(transgeo_inference(args.image_path, args.dataset, args.dataset_path, args.resume, args.seed, args.gpu))
+            print(transgeo_inference(args.image_path, args.dataset, args.dataset_path, args.resume, args.seed, args.gpu, 1, None, False))
         return
 
     if args.evaluate:
@@ -631,14 +631,14 @@ def transgeo_train(gpu, ngpus_per_node, args):
         scan(val_scan_loader, model, args)
 
 #    train(train_loader, model, criterion, optimizer, epoch, args, train_sampler=None)
-def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed, gpu, ngpus_per_node=1, args=None):
+def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed, gpu, ngpus_per_node=1, args=None, verbose=True):
     if args==None:
         args = InferenceArgs(image_path, dataset, dataset_path, checkpoint_path, seed, gpu)
 
     lat_query = None
     lon_query = None
     
-    ret = None
+    ret = -1, -1 
 
     if not os.path.exists(image_path):
         return ret
@@ -652,7 +652,7 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
         lat_query = data['Latitude']
         lon_query = data['Longitude']
     except KeyError:
-        print("Error accessing longitude and latitude keys in gpsphoto.getGPSData for input image")
+        print("Error accessing longitude and latitude keys in gpsphoto. Might have no GPS signal!")
         return ret
 
     # read panoramic images from configuration file
@@ -707,7 +707,8 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
     shutil.copyfile(samearea_balanced_trainfile,samearea_balanced_trainfile+'.backup')
     shutil.copyfile(samearea_balanced_testfile,samearea_balanced_testfile+'.backup')
 
-    print("[Configuration]:\n" \
+    if verbose:
+        print("[Configuration]:\n" \
           "Panoramic image config file: %s\n" \
           "Panoramic image dir: %s\n" \
           "Satellite-image config: %s\n" \
@@ -768,7 +769,7 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
     parameters = list(filter(lambda p: p.requires_grad, model.parameters()))
     for name, param in model.named_parameters():
         if param.requires_grad:
-            print(name)
+            if verbose: print(name)
 
     # compute_complexity(model, args)  # uncomment to see detailed computation cost
     criterion = SoftTripletBiLoss().cuda(args.gpu)
@@ -786,7 +787,7 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
     # optionally resume from a checkpoint
     if args.resume:
         if os.path.isfile(args.resume):
-            print("=> loading checkpoint '{}'".format(args.resume))
+            if verbose: print("=> loading checkpoint '{}'".format(args.resume))
             if args.gpu is None:
                 checkpoint = torch.load(args.resume)
             else:
@@ -814,7 +815,7 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
             model.load_state_dict(checkpoint['state_dict'])
             if args.op == 'sam' and args.dataset != 'cvact':    # Loading the optimizer status gives better result on CVUSA, but not on CVACT.
                 optimizer.load_state_dict(checkpoint['optimizer'])
-            print("=> loaded checkpoint '{}' (epoch {})"
+            if verbose: print("=> loaded checkpoint '{}' (epoch {})"
                   .format(args.resume, checkpoint['epoch']))
         else:
             print("=> no checkpoint found at '{}'".format(args.resume))

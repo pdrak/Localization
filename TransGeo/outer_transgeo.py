@@ -95,7 +95,6 @@ if __name__ == "__main__":
     parser.add_argument("--dataset_path", required=True, help="path where is the dataset")
     parser.add_argument("--checkpoint_path", required=True, help="path where the inference model is located")
     parser.add_argument("--seed", default=161053, type=int, help="rng seed")
-    parser.add_argument("--save_best", action="store_true", help="flag to save best.csv")
     parser.add_argument("--torch_device", default="cuda", help="[\'cpu\' \'cuda\' \'cuda:0\' etc...]")
     parser.add_argument("--camera_preconnected", action="store_true", help="flag to show if the pc is connected to the camera wifi before start")
     parser.add_argument("--queries_glob", 
@@ -148,7 +147,6 @@ if __name__ == "__main__":
     if args.queries_glob:
         queries = glob.glob(args.queries_glob)
         n_frames = len(queries)
-    inner_args = copy.deepcopy(args)
     while frame_count < n_frames:
         
         # Set the inner environemnt
@@ -167,12 +165,13 @@ if __name__ == "__main__":
         
         # Localization
         t6 = time.time()
-        lat, lon = transgeo_inference(inner_image_path, "Navacerrada", args.dataset_path, args.checkpoint_path, args.seed, int(inner_gpu))
+        lat, lon = transgeo_inference(inner_image_path, "Navacerrada", args.dataset_path, args.checkpoint_path,
+                                        args.seed, int(inner_gpu), 1, None, False)
         time_from(t6, "Loop number: " + str(frame_count) + " - LOCALIZATION", logger, args.debug)
         
         # Make JSON and send to broker
         json_msg = make_json(ToolName, ToolId, lat, lon, 0, 0, 0, 0, 0, 0, 0, 0, extID, frID)
-        with open(os.path.join(inner_args.output_dir, "best.json"), 'w', newline='') as json_file:
+        with open(os.path.join(inner_output_dir, "best.json"), 'w', newline='') as json_file:
             json_file.write(json_msg)
         if args.broker_ip:
             client.publish(PublishingTopic, json_msg)
