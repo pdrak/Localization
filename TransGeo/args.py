@@ -20,6 +20,7 @@ class InferenceArgs:
     seed=None
     gpu=None
     multiprocessing_distributed=True
+    distributed=False
     evaluate=True
     train=False
     dim=1000
@@ -34,7 +35,6 @@ class InferenceArgs:
     sat_res=320
     crop=True
     fov = 0
-    distributed=False
 
     def __init__(self, image_path, dataset, dataset_path, checkpoint_path, seed, gpu):
         self.image_path = image_path

@@ -48,5 +48,24 @@
                 "--gpu", "0",
             ]
         },
+        {
+            "name": "razer3080_transgeo_outer",
+            "type": "python",
+            "request": "launch",
+            "program": "outer_transgeo.py",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--debug",
+                "--output_dir", "/home/vclab/Desktop/output",
+                "--dataset_path", "/home/vclab/Desktop/TransGeo2022/data/Navacerrada",
+                "--checkpoint_path", "/home/vclab/Desktop/TransGeo2022/result_navacerrada/checkpoint.pth.tar",
+                "--queries_glob", "/home/vclab/Desktop/TransGeo2022/mypath/*.jpg",
+                "--save_best",
+                //"--queries_glob", "",
+                "--broker_ip", "127.0.0.1",
+                "--frID", "FR01",
+            ]
+        },
     ]
 }

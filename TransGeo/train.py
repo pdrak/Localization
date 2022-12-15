@@ -741,6 +741,9 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
         # For multiprocessing distributed, DistributedDataParallel constructor
         # should always set the single device scope, otherwise,
         # DistributedDataParallel will use all available devices.
+        if not dist.is_initialized():
+            dist.init_process_group(backend=args.dist_backend, init_method=args.dist_url, world_size=args.world_size, rank=args.rank)
+        
         if args.gpu is not None:
             torch.cuda.set_device(args.gpu)
             model.cuda(args.gpu)
@@ -974,7 +977,7 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
         os.remove(os.path.join(satelliteimage_dir,aerialimage))
 
     # return best-match of GPS coordinates
-    return (gps_tags[max_sim_idx][0], gps_tags[max_sim_idx][1])
+    return gps_tags[max_sim_idx][0], gps_tags[max_sim_idx][1]
 
 def train(train_loader, model, criterion, optimizer, epoch, args, train_sampler=None):
     batch_time = AverageMeter('Time', ':6.3f')
