@@ -168,6 +168,9 @@ if __name__ == "__main__":
         lat, lon = transgeo_inference(inner_image_path, "Navacerrada", args.dataset_path, args.checkpoint_path,
                                         args.seed, int(inner_gpu), 1, None, False)
         time_from(t6, "Loop number: " + str(frame_count) + " - LOCALIZATION", logger, args.debug)
+        if args.debug:
+            print(f"\nPredicted Location:  Lat {lat}  Lon {lon}")
+            logger.info(f"\nPredicted Location: Lat {lat} Lon {lon}")
         
         # Make JSON and send to broker
         json_msg = make_json(ToolName, ToolId, lat, lon, 0, 0, 0, 0, 0, 0, 0, 0, extID, frID)

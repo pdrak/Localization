@@ -61,7 +61,6 @@
                 "--dataset_path", "/home/vclab/Desktop/TransGeo2022/data/Navacerrada",
                 "--checkpoint_path", "/home/vclab/Desktop/TransGeo2022/result_navacerrada/checkpoint.pth.tar",
                 "--queries_glob", "/home/vclab/Desktop/TransGeo2022/mypath/*.jpg",
-                //"--queries_glob", "",
                 "--broker_ip", "127.0.0.1",
                 "--frID", "FR01",
             ]

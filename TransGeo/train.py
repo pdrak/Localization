@@ -846,8 +846,8 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
         dataset = Navacerrada
         mining_sampler = DistributedMiningSampler
 
-    train_dataset = dataset(mode='train', print_bool=True, same_area=(not args.cross),args=args)
-    train_scan_dataset = dataset(mode='scan_train' if args.dataset == 'vigor' else 'train', print_bool=True, same_area=(not args.cross), args=args)
+    train_dataset = dataset(mode='train', print_bool=verbose, same_area=(not args.cross),args=args)
+    train_scan_dataset = dataset(mode='scan_train' if args.dataset == 'vigor' else 'train', print_bool=verbose, same_area=(not args.cross), args=args)
     val_scan_dataset = dataset(mode='scan_val', same_area=(not args.cross), args=args)
     val_query_dataset = dataset(mode='test_query', same_area=(not args.cross), args=args)
     val_reference_dataset = dataset(mode='test_reference', same_area=(not args.cross), args=args)

@@ -13,6 +13,7 @@ import ssl
 import sys
 
 ALLOW_DOWNLOAD = False
+VERBOSE = False
 
 def download_url(lat,lon,tag,folder):
     img_size = 320, 320
@@ -25,7 +26,7 @@ def download_url(lat,lon,tag,folder):
         with open("%s/img_%s_%.6f_%.6f.png" % (folder,tag,lat,lon),"wb") as fp:
             fp.write(req.read())
     except urllib.error.URLError:
-        print("Exception caught in download_url() routine.")
+        if VERBOSE: print("Exception caught in download_url() routine.")
         sys.exit(1)
 
 def meters_to_lat_lon_displacement(m, origin_latitude):
@@ -35,7 +36,7 @@ def meters_to_lat_lon_displacement(m, origin_latitude):
 
 def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satellitedir, path_to_splitsroot, ALLOW_DOWNLOAD=True, ALLOW_LOGGING=True):
     
-    print("download_images: START")
+    if VERBOSE:print("download_images: START")
 
     aerialimage_filenames = []
 
@@ -52,8 +53,8 @@ def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satel
             
             # center
             if ALLOW_DOWNLOAD == True:
-                print("CENTER")
-                print("%.6f %.6f" % (lat_orig,lon_orig))
+                if VERBOSE:print("CENTER")
+                if VERBOSE:print("%.6f %.6f" % (lat_orig,lon_orig))
             
             if ALLOW_DOWNLOAD == True:
                 download_url(lat_orig,lon_orig,"CE",path_to_panoramadir)
@@ -107,26 +108,26 @@ def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satel
             lat_BL_x, lon_BL_y = 133, 133 #get_pixel(lat_orig,lon_orig,lat_BL,lon_BL,20)
 
             if ALLOW_DOWNLOAD == True:
-                print("TR")
-                print("%.6f %.6f" % (lat_TR,lon_TR))
+                if VERBOSE:print("TR")
+                if VERBOSE:print("%.6f %.6f" % (lat_TR,lon_TR))
             if ALLOW_DOWNLOAD == True:
                 download_url(lat_TR,lon_TR,"TR",path_to_satellitedir)
 
             if ALLOW_DOWNLOAD == True:
-                print("TL")
-                print("%.6f %.6f" % (lat_TL,lon_TL))
+                if VERBOSE:print("TL")
+                if VERBOSE:print("%.6f %.6f" % (lat_TL,lon_TL))
             if ALLOW_DOWNLOAD == True:
                 download_url(lat_TL,lon_TL,"TL",path_to_satellitedir)
 
             if ALLOW_DOWNLOAD == True:
-                print("BR")
-                print("%.6f %.6f" % (lat_BR,lon_BR))
+                if VERBOSE:print("BR")
+                if VERBOSE:print("%.6f %.6f" % (lat_BR,lon_BR))
             if ALLOW_DOWNLOAD == True:
                 download_url(lat_BR,lon_BR,"BR",path_to_satellitedir)
 
             if ALLOW_DOWNLOAD == True:
-                print("BL")
-                print("%.6f %.6f" % (lat_BL,lon_BL))
+                if VERBOSE:print("BL")
+                if VERBOSE:print("%.6f %.6f" % (lat_BL,lon_BL))
             if ALLOW_DOWNLOAD == True:
                 download_url(lat_BL,lon_BL,"BL",path_to_satellitedir)
             
@@ -185,6 +186,6 @@ def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satel
                       -lat_BR_x, \
                       lon_BR_y))
 
-    print("download_images: END")
+    if VERBOSE:print("download_images: END")
 
     return aerialimage_filenames
