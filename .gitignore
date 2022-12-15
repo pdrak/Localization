@@ -97,6 +97,7 @@ lint/tmp/
 
 # Windows
 Thumbs.db
+*.exe
 
 # Source for the following rules: https://raw.githubusercontent.com/github/gitignore/master/Python.gitignore
 # Byte-compiled / optimized / DLL files
@@ -211,8 +212,6 @@ venv.bak/
 .dmypy.json
 dmypy.json
 
-*.exe
-
 # runtimefiles
 *.png 
 *.jpg 
@@ -221,5 +220,7 @@ dmypy.json
 *.obj 
 *.exr 
 *.csv
+*.npy
 Dumps/
+save/
 

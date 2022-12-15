@@ -1,0 +1,190 @@
+from math import cos, radians
+
+from coordinate_conversion import get_pixel
+from gps2distance import gps2distance
+
+import urllib.request
+import urllib.error
+import urllib
+import os.path
+import random
+import math
+import ssl
+import sys
+
+ALLOW_DOWNLOAD = False
+
+def download_url(lat,lon,tag,folder):
+    img_size = 320, 320
+    url_ = "https://maps.googleapis.com/maps/api/staticmap?center=%.6f,%.6f&zoom=20&size=%dx%d&scale=2&key=AIzaSyB95w0w7b83HMnCghZleZfCzhNE9ie2g7c&maptype=satellite" % (lat,lon,img_size[0],img_size[1])
+
+    try:
+        context = ssl._create_unverified_context()
+        req = urllib.request.urlopen(url_,context=context)
+    
+        with open("%s/img_%s_%.6f_%.6f.png" % (folder,tag,lat,lon),"wb") as fp:
+            fp.write(req.read())
+    except urllib.error.URLError:
+        print("Exception caught in download_url() routine.")
+        sys.exit(1)
+
+def meters_to_lat_lon_displacement(m, origin_latitude):
+    lat = m/111111
+    lon = m/(111111 * cos(radians(origin_latitude)))
+    return (lat, lon)
+
+def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satellitedir, path_to_splitsroot, ALLOW_DOWNLOAD=True, ALLOW_LOGGING=True):
+    
+    print("download_images: START")
+
+    aerialimage_filenames = []
+
+    with open(path_to_centercoord_file,'r') as fp:
+        for line in fp.readlines():
+            line = line.replace('\n','')
+            
+            parts = line.split(' ')
+
+            lat_orig = float(parts[0])
+            lon_orig = float(parts[1])
+    
+            lat, lon = meters_to_lat_lon_displacement(float(30.0),float(lat_orig))
+            
+            # center
+            if ALLOW_DOWNLOAD == True:
+                print("CENTER")
+                print("%.6f %.6f" % (lat_orig,lon_orig))
+            
+            if ALLOW_DOWNLOAD == True:
+                download_url(lat_orig,lon_orig,"CE",path_to_panoramadir)
+            
+            # top right
+            lat_TR = lat_orig + lat
+            lon_TR = lon_orig + lon
+
+            lat_TR_x, lon_TR_y = get_pixel(lat_orig,lon_orig,lat_TR,lon_TR,20)
+            
+            lat_TR_tometer = (111000/abs(lat))*0.01
+            lon_TR_tometer = (111000/abs(lon))*0.01
+
+            lat_TR_pixels = math.ceil(lat_TR_tometer / 300.0)
+            lon_TR_pixels = math.ceil(lon_TR_tometer / 300.0)
+            
+            # top left
+            lat_TL = lat_orig + lat
+            lon_TL = lon_orig - lon
+
+            lat_TL_tometer = (111000/abs(lat))*0.01
+            lon_TL_tometer = (111000/abs(lon))*0.01
+
+            lat_TL_pixels = math.ceil(lat_TL_tometer / 300.0)
+            lon_TL_pixels = math.ceil(lon_TL_tometer / 300.0)
+
+            lat_TL_x, lon_TL_y = 133, 133 #get_pixel(lat_orig,lon_orig,lat_TL,lon_TL,20)
+
+            # bottom right
+            lat_BR = lat_orig - lat
+            lon_BR = lon_orig + lon
+
+            lat_BR_tometer = (111000/abs(lat))*0.01
+            lon_BR_tometer = (111000/abs(lon))*0.01
+
+            lat_BR_pixels = math.ceil(lat_BR_tometer / 300.0)
+            lon_BR_pixels = math.ceil(lon_BR_tometer / 300.0)
+
+            lat_BR_x, lon_BR_y = 133, 133 #get_pixel(lat_orig,lon_orig,lat_BR,lon_BR,20)
+
+            # bottom left
+            lat_BL = lat_orig - lat
+            lon_BL = lon_orig - lon
+
+            lat_BL_tometer = (111000/abs(lat))*0.01
+            lon_BL_tometer = (111000/abs(lon))*0.01
+
+            lat_BL_pixels = math.ceil(lat_BL_tometer / 300.0)
+            lon_BL_pixels = math.ceil(lon_BL_tometer / 300.0)
+
+            lat_BL_x, lon_BL_y = 133, 133 #get_pixel(lat_orig,lon_orig,lat_BL,lon_BL,20)
+
+            if ALLOW_DOWNLOAD == True:
+                print("TR")
+                print("%.6f %.6f" % (lat_TR,lon_TR))
+            if ALLOW_DOWNLOAD == True:
+                download_url(lat_TR,lon_TR,"TR",path_to_satellitedir)
+
+            if ALLOW_DOWNLOAD == True:
+                print("TL")
+                print("%.6f %.6f" % (lat_TL,lon_TL))
+            if ALLOW_DOWNLOAD == True:
+                download_url(lat_TL,lon_TL,"TL",path_to_satellitedir)
+
+            if ALLOW_DOWNLOAD == True:
+                print("BR")
+                print("%.6f %.6f" % (lat_BR,lon_BR))
+            if ALLOW_DOWNLOAD == True:
+                download_url(lat_BR,lon_BR,"BR",path_to_satellitedir)
+
+            if ALLOW_DOWNLOAD == True:
+                print("BL")
+                print("%.6f %.6f" % (lat_BL,lon_BL))
+            if ALLOW_DOWNLOAD == True:
+                download_url(lat_BL,lon_BL,"BL",path_to_satellitedir)
+            
+            if ALLOW_LOGGING == True:
+                satellite_list = open(os.path.join(path_to_splitsroot,'Navacerrada','satellite_list.txt'),'a')
+                same_area_balanced_test = open(os.path.join(path_to_splitsroot,'Navacerrada','same_area_balanced_test.txt'),'w+')
+                pano_label_balanced = open(os.path.join(path_to_splitsroot,'Navacerrada','pano_label_balanced.txt'),'a')
+
+                satellite_list.write("img_TL_%.6f_%.6f.png\n" % (lat_TL,lon_TL))
+                satellite_list.write("img_TR_%.6f_%.6f.png\n" % (lat_TR,lon_TR))
+                satellite_list.write("img_BL_%.6f_%.6f.png\n" % (lat_BL,lon_BL))
+                satellite_list.write("img_BR_%.6f_%.6f.png\n" % (lat_BR,lon_BR))
+
+                aerialimage_filenames.append("img_TL_%.6f_%.6f.png" % (lat_TL,lon_TL))
+                aerialimage_filenames.append("img_TR_%.6f_%.6f.png" % (lat_TR,lon_TR))
+                aerialimage_filenames.append("img_BL_%.6f_%.6f.png" % (lat_BL,lon_BL))
+                aerialimage_filenames.append("img_BR_%.6f_%.6f.png" % (lat_BR,lon_BR))
+
+                pano_label_balanced.write("IMG_%.6f_%.6f.jpg img_TL_%.6f_%.6f.png %.1f %.1f img_TR_%.6f_%.6f.png %.1f %.1f img_BL_%.6f_%.6f.png %.1f %.1f img_BR_%.6f_%.6f.png %.1f %.1f\n" % \
+                  (lat_orig, \
+                  lon_orig, \
+                  lat_TL, \
+                  lon_TL, \
+                  lat_TL_x, \
+                  -lon_TL_y, \
+                  lat_TR, \
+                  lon_TR, \
+                  lat_TR_x, \
+                  lon_TR_y, \
+                  lat_BL, \
+                  lon_BL, \
+                  -lat_BL_x, \
+                  -lon_BL_y, \
+                  lat_BR, \
+                  lon_BR, \
+                  -lat_BR_x, \
+                  lon_BR_y))
+                
+                same_area_balanced_test.write("IMG_%.6f_%.6f.jpg img_TL_%.6f_%.6f.png %.1f %.1f img_TR_%.6f_%.6f.png %.1f %.1f img_BL_%.6f_%.6f.png %.1f %.1f img_BR_%.6f_%.6f.png %.1f %.1f\n" % \
+                      (lat_orig, \
+                      lon_orig, \
+                      lat_TL, \
+                      lon_TL, \
+                      lat_TL_x, \
+                      -lon_TL_y, \
+                      lat_TR, \
+                      lon_TR, \
+                      lat_TR_x, \
+                      lon_TR_y, \
+                      lat_BL, \
+                      lon_BL, \
+                      -lat_BL_x, \
+                      -lon_BL_y, \
+                      lat_BR, \
+                      lon_BR, \
+                      -lat_BR_x, \
+                      lon_BR_y))
+
+    print("download_images: END")
+
+    return aerialimage_filenames
