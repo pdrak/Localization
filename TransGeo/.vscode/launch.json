@@ -1,0 +1,52 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "noargs",
+            "type": "python",
+            "request": "launch",
+            "program": "${file}",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+            ]
+        },
+        {
+            "name": "razer3080_transgeo_inner_inference",
+            "type": "python",
+            "request": "launch",
+            "program": "train.py",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--evaluate",
+                "--test",
+                "--lr", "0.000005",
+                "--batch_size", "12",
+                "--dist_url", "tcp://localhost:10001",
+                "--multiprocessing_distributed",
+                "--world_size", "1",
+                "--rank", "0",
+                "--epochs", "50",
+                "--resume", "/home/vclab/Desktop/TransGeo2022/result_navacerrada/checkpoint.pth.tar",
+                "--save_path", "/home/vclab/Desktop/TransGeo2022/result_navacerrada",
+                "--op", "sam",
+                "--wd", "0.03",
+                "--dataset", "Navacerrada",
+                "--cos",
+                "--dim", "1000",
+                "--asam",
+                "--rho", "2.5",
+                "--sat_res", "320",
+                "--crop",
+                "--image_path", "/home/vclab/Desktop/TransGeo2022/mypath/my.jpg",
+                "--dataset_path", "/home/vclab/Desktop/TransGeo2022/data/Navacerrada",
+                "--seed", "123",
+                "--gpu", "0",
+            ]
+        },
+    ]
+}

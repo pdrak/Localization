@@ -86,7 +86,6 @@ lint/tmp/
 # Python control
 
 # Editors
-.vscode/
 .idea/
 
 # Vagrant
