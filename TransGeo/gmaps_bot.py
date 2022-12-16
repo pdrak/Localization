@@ -34,7 +34,7 @@ def meters_to_lat_lon_displacement(m, origin_latitude):
     lon = m/(111111 * cos(radians(origin_latitude)))
     return (lat, lon)
 
-def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satellitedir, path_to_splitsroot, ALLOW_DOWNLOAD=True, ALLOW_LOGGING=True):
+def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satellitedir, path_to_splitsroot, dataset_name, WRITE_TRAIN_DATA=False,ALLOW_DOWNLOAD=True, ALLOW_LOGGING=True):
     
     if VERBOSE:print("download_images: START")
 
@@ -132,9 +132,14 @@ def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satel
                 download_url(lat_BL,lon_BL,"BL",path_to_satellitedir)
             
             if ALLOW_LOGGING == True:
-                satellite_list = open(os.path.join(path_to_splitsroot,'Navacerrada','satellite_list.txt'),'a')
-                same_area_balanced_test = open(os.path.join(path_to_splitsroot,'Navacerrada','same_area_balanced_test.txt'),'w+')
-                pano_label_balanced = open(os.path.join(path_to_splitsroot,'Navacerrada','pano_label_balanced.txt'),'a')
+                satellite_list = open(os.path.join(path_to_splitsroot,dataset_name,'satellite_list.txt'),'a')
+
+                if WRITE_TRAIN_DATA == True:
+                    same_area_balanced_test = open(os.path.join(path_to_splitsroot,dataset_name,'same_area_balanced_test.txt'),'w+')
+                else:
+                    same_area_balanced_test = open(os.path.join(path_to_splitsroot,dataset_name,'same_area_balanced_train.txt'),'w+')
+                    
+                pano_label_balanced = open(os.path.join(path_to_splitsroot,dataset_name,'pano_label_balanced.txt'),'a')
 
                 satellite_list.write("img_TL_%.6f_%.6f.png\n" % (lat_TL,lon_TL))
                 satellite_list.write("img_TR_%.6f_%.6f.png\n" % (lat_TR,lon_TR))

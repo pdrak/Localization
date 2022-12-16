@@ -723,7 +723,7 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
         fp.close()
     
     #if not os.path.exists(os.path.join(panoramicimage_dir, 'IMG_%.6f_%.6f.jpg' % (lat_query,lon_query))):
-    aerialimage_filenames = download_images(path_to_coord_file,panoramicimage_dir,satelliteimage_dir,splitsroot_dir,ALLOW_DOWNLOAD=True,ALLOW_LOGGING=True)
+    aerialimage_filenames = download_images(path_to_coord_file,panoramicimage_dir,satelliteimage_dir,splitsroot_dir,dataset_name,WRITE_TRAINDATA=False,ALLOW_DOWNLOAD=True,ALLOW_LOGGING=True)
 
     os.remove(path_to_coord_file)
 
@@ -972,6 +972,66 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
 
     # return best-match of GPS coordinates
     return gps_tags[max_sim_idx][0], gps_tags[max_sim_idx][1]
+
+def transgeo_mkdataset(input_panos, dataset_name, gmaps_downloaded=None):
+    if input_panos[-1] == '/':
+        input_panos[-1] = ''
+        
+    dataset_basedir = os.path.join(os.getcwd(),'data',dataset_name)
+    os.makedirs(dataset_basedir, exist_ok=True)
+
+    dataset_imgbasedir = os.path.join(dataset_basedir,dataset_name)
+    os.makedirs(dataset_imgbasedir, exist_ok=True)
+
+    dataset_splitsdir = os.path.join(dataset_basedir,'splits',dataset_name)
+    os.makedirs(dataset_splitsdir, exist_ok=True)
+
+    panorama_basedir = os.path.join(dataset_imgbasedir,'panorama')
+    os.makesdirs(panorama_basedir, exist_ok=True)
+    
+    satellite_basedir = os.path.join(dataset_imgbasedir,'satellite')
+    os.makedirs(satellite_basedir, exist_ok=True)
+
+    panorama_refbasedir = ''.join(dataset_basedir.split('/')[0:-1])
+
+    # copy panoramic images from 'input_panos'
+    gps_tags_fp_ = open('/tmp/gps_tags.txt','w')
+
+    try:
+        for input_pano in os.listdir(input_panos):
+            data = gpsphoto.getGPSData(os.path.join(panorama_refbasedir,input_pano))
+
+            lat_ = data['Latitude']
+            lon_= data['Longitude']
+
+            newfile_str_ = 'IMG_%.6f_%.6f.jpg' % (lat_,lon_)
+            
+            shutil.copyfile(os.path.join(panorama_refbasedir,input_pano),os.path.join(panorama_basedir,newfile_str_))
+
+            gps_tags_fp_.write('%.6f,%.6f\n' % (lat_,lon_))
+    except KeyError:
+        print("File '%s' in '%s' does not have a GPS tag. Dataset generation cannot proceed without the files in that folder having GPS tags." % (input_pano,input_panos))
+        return False
+    except OSError:
+        print("Copying file '%s' to '%s' cannot proceed." % (input_pano, os.path.join(panorama_basedir,newfile_str_)))
+        return False
+
+    fp.close()
+
+    # download satellite images
+    if gmaps_downloaded == None:
+        from gmaps_bot import download_images
+        
+        path_to_coord_file = '/tmp/gps_tags.txt'
+
+        aerialimage_filenames = download_images(path_to_coord_file,panoramicimage_dir,satelliteimage_dir,splitsroot_dir,dataset_name,WRITE_TRAINDATA=True,ALLOW_DOWNLOAD=True,ALLOW_LOGGING=True)
+
+        os.remove(path_to_coord_file)
+    else:
+        for file in os.listdir(gmaps_downloaded):
+            shutil.copyfile(os.path.join(os.path.basename(gmaps_downloaded),file),os.path.join(satellite_basedir,file))
+    return True
+
 
 def train(train_loader, model, criterion, optimizer, epoch, args, train_sampler=None):
     batch_time = AverageMeter('Time', ':6.3f')

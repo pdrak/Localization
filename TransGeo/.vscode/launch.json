@@ -110,6 +110,7 @@
                 "--rank", "0",
                 "--dataset", "Navacerrada",
                 "--input_panos", "/home/vclab/Desktop/input",
+                //"--gmaps_downloaded", "/home/vclab/Desktop/gmaps",
                 "--dataset_path", "/home/vclab/Desktop/output/Navacerrada",
                 "--output_checkpoint", "/home/vclab/Desktop/output/checkpoint.pth.tar",
                 "--epochs", "2",
