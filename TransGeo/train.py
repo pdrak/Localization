@@ -7,7 +7,6 @@ import random
 import shutil
 import time
 import warnings
-
 import torch
 import torch.nn.parallel
 import torch.backends.cudnn as cudnn
@@ -441,12 +440,6 @@ def transgeo_train(gpu, ngpus_per_node, args):
             pass
         builtins.print = print_pass
 
-    if args.train == True:
-        print("invoking transgeo_train()")
-        transgeo_train(args.gpu, args.ngpus_per_node, args)
-        print("finishing transgeo_train()")
-        return
-
     if args.gpu is not None:
         print("Use GPU: {} for training".format(args.gpu))
 
@@ -652,8 +645,8 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
         lat_query = data['Latitude']
         lon_query = data['Longitude']
     except KeyError:
-        print("Error accessing longitude and latitude keys in gpsphoto. Might have no GPS signal!")
-        return ret
+        #print("Error accessing longitude and latitude keys in gpsphoto. Might have no GPS signal!")
+        pass
 
     # read panoramic images from configuration file
 
@@ -972,7 +965,7 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
     os.remove(samearea_balanced_trainfile+'.backup')
     os.remove(samearea_balanced_testfile+'.backup')
     
-    os.remove(os.path.join(panoramicimage_dir,'IMG_%.6f_%.6f.jpg' % (lat_query,lon_query)))
+    #os.remove(os.path.join(panoramicimage_dir,'IMG_%.6f_%.6f.jpg' % (lat_query,lon_query)))
 
     for aerialimage in aerialimage_filenames:
         os.remove(os.path.join(satelliteimage_dir,aerialimage))
