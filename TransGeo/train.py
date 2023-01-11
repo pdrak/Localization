@@ -2,6 +2,8 @@ import argparse
 import builtins
 import math
 import os
+import ssl
+import urllib
 import os.path
 import random
 import shutil
@@ -34,7 +36,7 @@ from criterion.sam import SAM
 from ptflops import get_model_complexity_info
 
 os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
-os.environ["CUDA_VISIBLE_DEVICES"] = "0"  #
+os.environ["CUDA_VISIBLE_DEVICES"] = "0" 
 
 model_names = sorted(name for name in models.__dict__
     if name.islower() and not name.startswith("__")
@@ -64,21 +66,36 @@ parser.add_argument('--wd', '--weight_decay', default=0, type=float,
                     dest='weight_decay')
 parser.add_argument('-p', '--print_freq', default=10, type=int,
                     metavar='N', help='print frequency (default: 10)')
-parser.add_argument('--resume', default='', type=str, metavar='PATH',
+parser.add_argument('--resume', default='.', type=str, metavar='PATH',
                     help='path to latest checkpoint (default: none)')
-parser.add_argument('--save_path', default='', type=str, metavar='PATH',
+parser.add_argument('--save_path', default='.', type=str, metavar='PATH',
                     help='path to save checkpoint (default: none)')
 
 ### OUR ARGUMENTS ###
 
+parser.add_argument('--download_data', action='store_true',
+                    help='whether to allow TransGeo to download satellite data or use predownloaded data')
+
+parser.add_argument('--download_folder', default='./satellite_download', type=str, metavar='DOWNLOAD_FOLDER',
+                    help='specify folder  which satellite images should be downloaded')
+
+parser.add_argument('--predownloaded_aerial', default=None, type=str, metavar='PREDOWNLOADED_AERIAL',
+                    help='specify path of predownloaded Google Maps aerial images')
+
+parser.add_argument('--latA', default=40.727983, type=float, metavar='LAT_A', help='latitude of point A')
+parser.add_argument('--lonA', default=-4.0134441, type=float, metavar='LON_A', help='longitude of point A')
+parser.add_argument('--latB', default=40.725659, type=float, metavar='LAT_B', help='latitude of point B')
+parser.add_argument('--lonB', default=-4.0024875, type=float, metavar='LON_B', help='longitude of point B')
 parser.add_argument('--test', action='store_true',
                     help='whether to test a TransGeo model on a particular file')
-
 parser.add_argument('--image_path', default='.', type=str, metavar='IMAGE_PATH',
                     help='path to image file')
-
+parser.add_argument('--input_panos', default='.', type=str, metavar='INPUT_PANOS',
+                    help='path to panos')
 parser.add_argument('--dataset_path', default='.', type=str, metavar='DATASET_PATH',
                     help='path to dataset')
+parser.add_argument('--make_dataset', action='store_true',
+                    help='whether to make a new dataset for TransGeo')
 
 ### END OF OUR ARGUMENTS ###
 
@@ -139,6 +156,8 @@ parser.add_argument('--fov', default=0, type=int,
                     help='Fov')
 
 
+
+
 best_acc1 = 0
 
 
@@ -152,23 +171,7 @@ def compute_complexity(model, args):
         size_sat_default = [256, 256]  # [512, 512]
         size_grd = [112, 616]  # [224, 1232]
     elif args.dataset == 'cvact':
-        size_sat = [256, 256]  # [512, 512]
-        size_sat_default = [256, 256]  # [512, 512]
-        size_grd = [112, 616]  # [224, 1232]
-
-    if args.sat_res != 0:
-        size_sat = [args.sat_res, args.sat_res]
-
-    if args.fov != 0:
-        size_grd[1] = int(args.fov /360. * size_grd[1])
-
-    with torch.cuda.device(0):
-        macs_1, params_1 = get_model_complexity_info(model.module.query_net, (3, size_grd[0], size_grd[1]), as_strings=False,
-                                                 print_per_layer_stat=True, verbose=True)
-        macs_2, params_2 = get_model_complexity_info(model.module.reference_net, (3, size_sat[0] , size_sat[1] ),
-                                                     as_strings=False,
-                                                     print_per_layer_stat=True, verbose=True)
-
+        size_sat = [256, 256]  # [download_da
         print('flops:', (macs_1+macs_2)/1e9, 'params:', (params_1+params_2)/1e6)
 
 
@@ -180,12 +183,7 @@ def main():
     if args.seed is not None:
         random.seed(args.seed)
         torch.manual_seed(args.seed)
-        cudnn.deterministic = True
-        warnings.warn('You have chosen to seed training. '
-                      'This will turn on the CUDNN deterministic setting, '
-                      'which can slow down your training considerably! '
-                      'You may see unexpected behavior when restarting '
-                      'from checkpoints.')
+        cudnn.deterministic = True                
 
     if args.gpu is not None:
         warnings.warn('You have chosen a specific GPU. This will completely '
@@ -195,6 +193,21 @@ def main():
         args.world_size = int(os.environ["WORLD_SIZE"])
 
     args.distributed = args.world_size > 1 or args.multiprocessing_distributed
+
+    def print_pass(*args):
+        pass
+    builtins.print = print_pass
+
+    #if args.download_data:
+        #print("downloading satellite images from rectangle")
+
+        #if not(os.path.exists(args.download_folder)):
+        #    os.makedirs(args.download_folder)
+
+        #print("download_satellite: starting...")
+        #transgeo_downloadsatellite_from_rectangle(args.download_folder, args.latA, args.lonA, args.latB, args.lonB)
+        #print("download_satellite: ending...")
+
 
     ngpus_per_node = torch.cuda.device_count()
     if args.multiprocessing_distributed:
@@ -218,6 +231,16 @@ def main_worker(gpu, ngpus_per_node, args):
         def print_pass(*args):
             pass
         builtins.print = print_pass
+
+    if args.make_dataset == True:
+        print("transgeo_mkdataset: starting...")
+
+        if args.download_data:
+            transgeo_mkdataset(args.input_panos,args.dataset,gmaps_downloaded=None,download_from_scratch=True,BASE_DIRECTORY=args.dataset_path)
+        else:
+            transgeo_mkdataset(args.input_panos,args.dataset,gmaps_downloaded=None,download_from_scratch=False,BASE_DIRECTORY=args.dataset_path)
+
+        print("transgeo_mkdataset: ending...")
 
     if args.train == True:
         print("invoking transgeo_train()")
@@ -275,9 +298,7 @@ def main_worker(gpu, ngpus_per_node, args):
     criterion = SoftTripletBiLoss().cuda(args.gpu)
 
     if args.op == 'sgd':
-        optimizer = torch.optim.SGD(model.parameters(), args.lr,
-                                momentum=args.momentum,
-                                weight_decay=args.weight_decay)
+        optimizer = torch.optim.SGD(model.parameters(), args.lr, momentum=args.momentum, weight_decay=args.weight_decay)
     elif args.op == 'adam':
         optimizer = torch.optim.Adam(parameters, args.lr, betas=(0.9, 0.999), eps=1e-08, weight_decay=args.weight_decay)
     elif args.op == 'adamw':
@@ -324,12 +345,11 @@ def main_worker(gpu, ngpus_per_node, args):
     cudnn.benchmark = True
 
     # Data loading code
-    if not args.multiprocessing_distributed or args.gpu == 0:
-        if not os.path.exists(args.save_path):
-            os.mkdir(args.save_path)
-            os.mkdir(os.path.join(args.save_path, 'attention'))
-            os.mkdir(os.path.join(args.save_path, 'attention','train'))
-            os.mkdir(os.path.join(args.save_path, 'attention','val'))
+    if not os.path.exists(args.save_path):
+        os.mkdir(args.save_path)
+        os.mkdir(os.path.join(args.save_path, 'attention'))
+        os.mkdir(os.path.join(args.save_path, 'attention','train'))
+        os.mkdir(os.path.join(args.save_path, 'attention','val'))
 
     if args.dataset == 'vigor':
         dataset = VIGOR
@@ -385,7 +405,7 @@ def main_worker(gpu, ngpus_per_node, args):
 
     if args.test:
         if not args.multiprocessing_distributed or args.gpu == 0:
-            print(transgeo_inference(args.image_path, args.dataset, args.dataset_path, args.resume, args.seed, args.gpu, 1, None, False))
+            print(transgeo_inference(args.image_path, args.dataset, args.dataset_path, args.resume, args.seed, args.gpu, 1, args, False))
         return
 
     if args.evaluate:
@@ -427,6 +447,31 @@ def main_worker(gpu, ngpus_per_node, args):
         scan(train_scan_loader, model, args)
         model.module.reference_net.save = os.path.join(args.save_path, 'attention', 'val')
         scan(val_scan_loader, model, args)
+
+def transgeo_downloadsatellite_from_rectangle(download_folder,latA,lonA,latB,lonB):
+    def download_url(lat,lon,tag,download_folder):
+        img_size = 640, 640
+        url_ = "https://maps.googleapis.com/maps/api/staticmap?center=%.6f,%.6f&zoom=20&size=%dx%d&scale=2&key=AIzaSyB95w0w7b83HMnCghZleZfCzhNE9ie2g7c&maptype=satellite" % (lat,lon,img_size[0],img_size[1])
+        
+        context = ssl._create_unverified_context()
+        req = urllib.request.urlopen(url_,context=context)
+        
+        with open("%s/img_%s_%.6f_%.6f.png" % (download_folder,tag,lat,lon),"wb") as fp:
+            fp.write(req.read())
+
+    step = 0.000495
+    
+    lat_iter=0
+    for lat in list(np.linspace(latB,latA,math.floor(abs(latB-latA)/step))):
+        lon_iter=0
+        for lon in list(np.linspace(lonA,lonB,math.floor(abs(lonA-lonB)/step))):
+            if os.path.exists("%s/img_%s_%.6f_%.6f.png"%(download_folder,'thermi',lat,lon)):
+                continue
+            else:
+                print("downloading image...")
+                download_url(lat,lon,'thermi',download_folder)
+            lon_iter+=1
+        lat_iter+=1
 
 def transgeo_train(gpu, ngpus_per_node, args):
 
@@ -594,7 +639,7 @@ def transgeo_train(gpu, ngpus_per_node, args):
         if args.distributed:
             train_sampler.set_epoch(epoch)
             if args.mining:
-                trargs.resumein_sampler.update_epoch()
+                args.resumein_sampler.update_epoch()
         adjust_learning_rate(optimizer, epoch, args)
 
         # train for one epoch
@@ -617,38 +662,19 @@ def transgeo_train(gpu, ngpus_per_node, args):
                 'optimizer': optimizer.state_dict(),
             }, is_best, filename='checkpoint.pth.tar', args=args) # 'checkpoint_{:04d}.pth.tar'.format(epoch)
 
-    if not args.crop:
-        model.module.reference_net.save = os.path.join(args.save_path, 'attention', 'train')
-        scan(train_scan_loader, model, args)
-        model.module.reference_net.save = os.path.join(args.save_path, 'attention', 'val')
-        scan(val_scan_loader, model, args)
+    #if not args.crop:
+    #    model.module.reference_net.save = os.path.join(args.save_path, 'attention', 'train')
+    #    scan(train_scan_loader, model, args)
+    #    model.module.reference_net.save = os.path.join(args.save_path, 'attention', 'val')
+    #    scan(val_scan_loader, model, args)
 
 #    train(train_loader, model, criterion, optimizer, epoch, args, train_sampler=None)
 def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed, gpu, ngpus_per_node=1, args=None, verbose=True):
     if args==None:
         args = InferenceArgs(image_path, dataset, dataset_path, checkpoint_path, seed, gpu)
 
-    lat_query = None
-    lon_query = None
-    
-    ret = -1, -1 
-
     if not os.path.exists(image_path):
         return ret
-
-    # read GPS tags
-    try:
-        from GPSPhoto import gpsphoto
-
-        data = gpsphoto.getGPSData(image_path)
-        
-        lat_query = data['Latitude']
-        lon_query = data['Longitude']
-    except KeyError:
-        #print("Error accessing longitude and latitude keys in gpsphoto. Might have no GPS signal!")
-        pass
-
-    # read panoramic images from configuration file
 
     # remove trailing slash
     if dataset_path[-1] == '/':
@@ -667,10 +693,10 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
     satelliteimage_configpath = os.path.join(dataset_path,'splits',dataset_name,'satellite_list.txt')
     satelliteimage_dir = os.path.join(dataset_path,dataset_name,'satellite')
     
-    splitsroot_dir = os.path.join(dataset_path,'splits')
+    splitsroot_dir = os.path.join(dataset_path,'splits',dataset_name)
 
-    samearea_balanced_trainfile = os.path.join(splitsroot_dir,dataset_name,'same_area_balanced_train.txt')
-    samearea_balanced_testfile = os.path.join(splitsroot_dir,dataset_name,'same_area_balanced_test.txt')
+    samearea_balanced_trainfile = os.path.join(splitsroot_dir,'same_area_balanced_train.txt')
+    samearea_balanced_testfile = os.path.join(splitsroot_dir,'same_area_balanced_test.txt')
 
     # check if the previous files and folders do exist; otherwise, bail out.
     ret = None
@@ -709,23 +735,9 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
     
     # [1] copy requested input panoramic image into the panoramic images file
     try:
-        shutil.copyfile(image_path, os.path.join(panoramicimage_dir, 'IMG_%.6f_%.6f.jpg' % (lat_query,lon_query)))
+        shutil.copyfile(image_path, os.path.join(panoramicimage_dir,'IMG_query.jpg'))
     except OSError:
-        print("Error copyfing query image '%s' to '%s/IMG_%.6f_%.6f.jpg'" % (panoramicimage_dir,lat_query,lon_query))
-
-    # [2] download reference images given the center coordinates of the query panoramic image
-    from gmaps_bot import download_images
-    
-    path_to_coord_file = '/tmp/coords_file.txt'
-
-    with open(path_to_coord_file,'w+') as fp:
-        fp.write('%.6f %.6f\n' % (lat_query,lon_query))
-        fp.close()
-    
-    #if not os.path.exists(os.path.join(panoramicimage_dir, 'IMG_%.6f_%.6f.jpg' % (lat_query,lon_query))):
-    aerialimage_filenames = download_images(path_to_coord_file,panoramicimage_dir,satelliteimage_dir,splitsroot_dir,dataset_name,WRITE_TRAINDATA=False,ALLOW_DOWNLOAD=True,ALLOW_LOGGING=True)
-
-    os.remove(path_to_coord_file)
+        print("Error copyfing query image 'IMG_query.jpg' to '%s/IMG_query.jpg'" % panoramicimage_dir)
 
     # spaghetti validate() contents; intentionally put here spaghetti-style so that we can
     # manupulate relevant retrieval results and associate them with GPS tags
@@ -836,6 +848,11 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
         dataset = RoadSegment
         mining_sampler = DistributedMiningSampler
     elif args.dataset == 'Navacerrada':
+        # find the nearest neighbor locations and associate the closest GPS tag
+        fp_query = open(samearea_balanced_testfile,'w+')
+        fp_query.write('IMG_query.jpg img_TL_40.556853_23.020569.png 133.0 -133.0 img_TR_40.556853_23.021279.png -202.0 288.0 img_BL_40.556313_23.020569.png -133.0 -133.0 img_BR_40.556313_23.021279.png -133.0 133.0\n')
+        fp_query.close()
+
         dataset = Navacerrada
         mining_sampler = DistributedMiningSampler
 
@@ -894,7 +911,7 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
 
     with torch.no_grad():
         #FIXME: accelerate training features computation by storing features computed previously
-        if not os.path.exists('features.npy'):
+        if True: #not os.path.exists('features.npy'):
             for i, (images, indexes, atten) in enumerate(val_reference_loader):
                 if args.gpu is not None:
                     images = images.cuda(args.gpu, non_blocking=True)
@@ -923,8 +940,7 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
 
             query_features[indexes.cpu().numpy(), :] = query_embed.cpu().numpy()
             query_labels[indexes.cpu().numpy()] = labels.cpu().numpy()
-
-    # find the nearest neighbor locations and associate the closest GPS tag
+    
     gps_tags = []
 
     fp = open(satelliteimage_configpath,'r')
@@ -949,6 +965,14 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
     max_sim_val = similarity[0,0]
     max_sim_idx = 0
 
+    #print(N)
+    #print(M)
+
+    #print(query_features.shape)
+    #print(reference_features.shape)
+    #print(similarity.shape)
+    #print(len(gps_tags))
+
     for j in range(M):
         if similarity[0,j] > max_sim_val:
             max_sim_val = similarity[0,j]
@@ -965,19 +989,20 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
     os.remove(samearea_balanced_trainfile+'.backup')
     os.remove(samearea_balanced_testfile+'.backup')
     
-    #os.remove(os.path.join(panoramicimage_dir,'IMG_%.6f_%.6f.jpg' % (lat_query,lon_query)))
+    os.remove(os.path.join(panoramicimage_dir,'IMG_query.jpg'))
 
-    for aerialimage in aerialimage_filenames:
-        os.remove(os.path.join(satelliteimage_dir,aerialimage))
-
-    # return best-match of GPS coordinates
     return gps_tags[max_sim_idx][0], gps_tags[max_sim_idx][1]
+    #return gps_tags[max_sim_idx]
 
-def transgeo_mkdataset(input_panos, dataset_name, gmaps_downloaded=None):
+def transgeo_mkdataset(input_panos, dataset_name, gmaps_downloaded=None, download_from_scratch=True, BASE_DIRECTORY=None):
     if input_panos[-1] == '/':
         input_panos[-1] = ''
         
-    dataset_basedir = os.path.join(os.getcwd(),'data',dataset_name)
+    if BASE_DIRECTORY == None:
+        dataset_basedir = os.path.join(os.getcwd(),dataset_name)
+    else:
+        dataset_basedir = os.path.join(BASE_DIRECTORY,dataset_name)
+
     os.makedirs(dataset_basedir, exist_ok=True)
 
     dataset_imgbasedir = os.path.join(dataset_basedir,dataset_name)
@@ -987,8 +1012,8 @@ def transgeo_mkdataset(input_panos, dataset_name, gmaps_downloaded=None):
     os.makedirs(dataset_splitsdir, exist_ok=True)
 
     panorama_basedir = os.path.join(dataset_imgbasedir,'panorama')
-    os.makesdirs(panorama_basedir, exist_ok=True)
-    
+    os.makedirs(panorama_basedir, exist_ok=True)
+        
     satellite_basedir = os.path.join(dataset_imgbasedir,'satellite')
     os.makedirs(satellite_basedir, exist_ok=True)
 
@@ -998,17 +1023,19 @@ def transgeo_mkdataset(input_panos, dataset_name, gmaps_downloaded=None):
     gps_tags_fp_ = open('/tmp/gps_tags.txt','w')
 
     try:
+        from GPSPhoto import gpsphoto
+
         for input_pano in os.listdir(input_panos):
-            data = gpsphoto.getGPSData(os.path.join(panorama_refbasedir,input_pano))
+            data = gpsphoto.getGPSData(os.path.join(input_panos,input_pano))
 
             lat_ = data['Latitude']
             lon_= data['Longitude']
 
             newfile_str_ = 'IMG_%.6f_%.6f.jpg' % (lat_,lon_)
-            
-            shutil.copyfile(os.path.join(panorama_refbasedir,input_pano),os.path.join(panorama_basedir,newfile_str_))
+                
+            shutil.copyfile(os.path.join(input_panos,input_pano),os.path.join(panorama_basedir,newfile_str_))
 
-            gps_tags_fp_.write('%.6f,%.6f\n' % (lat_,lon_))
+            gps_tags_fp_.write('%.6f %.6f\n' % (lat_,lon_))
     except KeyError:
         print("File '%s' in '%s' does not have a GPS tag. Dataset generation cannot proceed without the files in that folder having GPS tags." % (input_pano,input_panos))
         return False
@@ -1016,22 +1043,24 @@ def transgeo_mkdataset(input_panos, dataset_name, gmaps_downloaded=None):
         print("Copying file '%s' to '%s' cannot proceed." % (input_pano, os.path.join(panorama_basedir,newfile_str_)))
         return False
 
-    fp.close()
+    gps_tags_fp_.close()
 
     # download satellite images
-    if gmaps_downloaded == None:
-        from gmaps_bot import download_images
+    from gmaps_bot import download_images
+            
+    path_to_coord_file = '/tmp/gps_tags.txt'
+
+    # copy files from there to here
+    #if download_from_scratch == False and gmaps_downloaded != None:
+    #    for filed in os.listdir(gmaps_downloaded):
+    #        shutil.copyfile(os.path.join(gmaps_downloaded,filed),os.path.join(satellite_basedir,filed))
+    #else:
         
-        path_to_coord_file = '/tmp/gps_tags.txt'
+    aerialimage_filenames = download_images(path_to_coord_file,panorama_basedir,satellite_basedir,dataset_splitsdir,dataset_name,WRITE_TRAIN_DATA=True,ALLOW_DOWNLOAD=download_from_scratch,ALLOW_LOGGING=True)
+        
+    os.remove(path_to_coord_file)
 
-        aerialimage_filenames = download_images(path_to_coord_file,panoramicimage_dir,satelliteimage_dir,splitsroot_dir,dataset_name,WRITE_TRAINDATA=True,ALLOW_DOWNLOAD=True,ALLOW_LOGGING=True)
-
-        os.remove(path_to_coord_file)
-    else:
-        for file in os.listdir(gmaps_downloaded):
-            shutil.copyfile(os.path.join(os.path.basename(gmaps_downloaded),file),os.path.join(satellite_basedir,file))
     return True
-
 
 def train(train_loader, model, criterion, optimizer, epoch, args, train_sampler=None):
     batch_time = AverageMeter('Time', ':6.3f')

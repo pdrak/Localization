@@ -12,8 +12,7 @@ import math
 import ssl
 import sys
 
-ALLOW_DOWNLOAD = False
-VERBOSE = False
+VERBOSE = True
 
 def download_url(lat,lon,tag,folder):
     img_size = 320, 320
@@ -41,6 +40,13 @@ def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satel
     aerialimage_filenames = []
 
     with open(path_to_centercoord_file,'r') as fp:
+        satellite_list = open(os.path.join(path_to_splitsroot,'satellite_list.txt'),'w+')
+
+        same_area_balanced_train = open(os.path.join(path_to_splitsroot,'same_area_balanced_train.txt'),'w+')
+        same_area_balanced_test = open(os.path.join(path_to_splitsroot,'same_area_balanced_test.txt'),'w+')
+        
+        pano_label_balanced = open(os.path.join(path_to_splitsroot,'pano_label_balanced.txt'),'w+')
+
         for line in fp.readlines():
             line = line.replace('\n','')
             
@@ -57,7 +63,7 @@ def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satel
                 if VERBOSE:print("%.6f %.6f" % (lat_orig,lon_orig))
             
             if ALLOW_DOWNLOAD == True:
-                download_url(lat_orig,lon_orig,"CE",path_to_panoramadir)
+                download_url(lat_orig,lon_orig,"CE",path_to_satellitedir)
             
             # top right
             lat_TR = lat_orig + lat
@@ -131,65 +137,77 @@ def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satel
             if ALLOW_DOWNLOAD == True:
                 download_url(lat_BL,lon_BL,"BL",path_to_satellitedir)
             
-            if ALLOW_LOGGING == True:
-                satellite_list = open(os.path.join(path_to_splitsroot,dataset_name,'satellite_list.txt'),'a')
+            satellite_list.write("img_TL_%.6f_%.6f.png\n" % (lat_TL,lon_TL))
+            satellite_list.write("img_TR_%.6f_%.6f.png\n" % (lat_TR,lon_TR))
+            satellite_list.write("img_BL_%.6f_%.6f.png\n" % (lat_BL,lon_BL))
+            satellite_list.write("img_BR_%.6f_%.6f.png\n" % (lat_BR,lon_BR))
 
-                if WRITE_TRAIN_DATA == True:
-                    same_area_balanced_test = open(os.path.join(path_to_splitsroot,dataset_name,'same_area_balanced_test.txt'),'w+')
-                else:
-                    same_area_balanced_test = open(os.path.join(path_to_splitsroot,dataset_name,'same_area_balanced_train.txt'),'w+')
-                    
-                pano_label_balanced = open(os.path.join(path_to_splitsroot,dataset_name,'pano_label_balanced.txt'),'a')
+            aerialimage_filenames.append("img_TL_%.6f_%.6f.png" % (lat_TL,lon_TL))
+            aerialimage_filenames.append("img_TR_%.6f_%.6f.png" % (lat_TR,lon_TR))
+            aerialimage_filenames.append("img_BL_%.6f_%.6f.png" % (lat_BL,lon_BL))
+            aerialimage_filenames.append("img_BR_%.6f_%.6f.png" % (lat_BR,lon_BR))
 
-                satellite_list.write("img_TL_%.6f_%.6f.png\n" % (lat_TL,lon_TL))
-                satellite_list.write("img_TR_%.6f_%.6f.png\n" % (lat_TR,lon_TR))
-                satellite_list.write("img_BL_%.6f_%.6f.png\n" % (lat_BL,lon_BL))
-                satellite_list.write("img_BR_%.6f_%.6f.png\n" % (lat_BR,lon_BR))
-
-                aerialimage_filenames.append("img_TL_%.6f_%.6f.png" % (lat_TL,lon_TL))
-                aerialimage_filenames.append("img_TR_%.6f_%.6f.png" % (lat_TR,lon_TR))
-                aerialimage_filenames.append("img_BL_%.6f_%.6f.png" % (lat_BL,lon_BL))
-                aerialimage_filenames.append("img_BR_%.6f_%.6f.png" % (lat_BR,lon_BR))
-
-                pano_label_balanced.write("IMG_%.6f_%.6f.jpg img_TL_%.6f_%.6f.png %.1f %.1f img_TR_%.6f_%.6f.png %.1f %.1f img_BL_%.6f_%.6f.png %.1f %.1f img_BR_%.6f_%.6f.png %.1f %.1f\n" % \
-                  (lat_orig, \
-                  lon_orig, \
-                  lat_TL, \
-                  lon_TL, \
-                  lat_TL_x, \
-                  -lon_TL_y, \
-                  lat_TR, \
-                  lon_TR, \
-                  lat_TR_x, \
-                  lon_TR_y, \
-                  lat_BL, \
-                  lon_BL, \
-                  -lat_BL_x, \
-                  -lon_BL_y, \
-                  lat_BR, \
-                  lon_BR, \
-                  -lat_BR_x, \
-                  lon_BR_y))
+            pano_label_balanced.write("IMG_%.6f_%.6f.jpg img_TL_%.6f_%.6f.png %.1f %.1f img_TR_%.6f_%.6f.png %.1f %.1f img_BL_%.6f_%.6f.png %.1f %.1f img_BR_%.6f_%.6f.png %.1f %.1f\n" % \
+                (lat_orig, \
+                lon_orig, \
+                lat_TL, \
+                lon_TL, \
+                lat_TL_x, \
+                -lon_TL_y, \
+                lat_TR, \
+                lon_TR, \
+                lat_TR_x, \
+                lon_TR_y, \
+                lat_BL, \
+                lon_BL, \
+                -lat_BL_x, \
+                -lon_BL_y, \
+                lat_BR, \
+                lon_BR, \
+                -lat_BR_x, \
+                lon_BR_y))
                 
-                same_area_balanced_test.write("IMG_%.6f_%.6f.jpg img_TL_%.6f_%.6f.png %.1f %.1f img_TR_%.6f_%.6f.png %.1f %.1f img_BL_%.6f_%.6f.png %.1f %.1f img_BR_%.6f_%.6f.png %.1f %.1f\n" % \
-                      (lat_orig, \
-                      lon_orig, \
-                      lat_TL, \
-                      lon_TL, \
-                      lat_TL_x, \
-                      -lon_TL_y, \
-                      lat_TR, \
-                      lon_TR, \
-                      lat_TR_x, \
-                      lon_TR_y, \
-                      lat_BL, \
-                      lon_BL, \
-                      -lat_BL_x, \
-                      -lon_BL_y, \
-                      lat_BR, \
-                      lon_BR, \
-                      -lat_BR_x, \
-                      lon_BR_y))
+            same_area_balanced_test.write("IMG_%.6f_%.6f.jpg img_TL_%.6f_%.6f.png %.1f %.1f img_TR_%.6f_%.6f.png %.1f %.1f img_BL_%.6f_%.6f.png %.1f %.1f img_BR_%.6f_%.6f.png %.1f %.1f\n" % \
+                 (lat_orig, \
+                  lon_orig, \
+                    lat_TL, \
+                    lon_TL, \
+                    lat_TL_x, \
+                    -lon_TL_y, \
+                    lat_TR, \
+                    lon_TR, \
+                    lat_TR_x, \
+                    lon_TR_y, \
+                    lat_BL, \
+                    lon_BL, \
+                    -lat_BL_x, \
+                    -lon_BL_y, \
+                    lat_BR, \
+                    lon_BR, \
+                    -lat_BR_x, \
+                    lon_BR_y))
+
+            same_area_balanced_train.write("IMG_%.6f_%.6f.jpg img_TL_%.6f_%.6f.png %.1f %.1f img_TR_%.6f_%.6f.png %.1f %.1f img_BL_%.6f_%.6f.png %.1f %.1f img_BR_%.6f_%.6f.png %.1f %.1f\n" % \
+                 (lat_orig, \
+                  lon_orig, \
+                    lat_TL, \
+                    lon_TL, \
+                    lat_TL_x, \
+                    -lon_TL_y, \
+                    lat_TR, \
+                    lon_TR, \
+                    lat_TR_x, \
+                    lon_TR_y, \
+                    lat_BL, \
+                    lon_BL, \
+                    -lat_BL_x, \
+                    -lon_BL_y, \
+                    lat_BR, \
+                    lon_BR, \
+                    -lat_BR_x, \
+                    lon_BR_y))
+
+
 
     if VERBOSE:print("download_images: END")
 

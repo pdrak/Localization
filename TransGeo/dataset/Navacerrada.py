@@ -44,7 +44,7 @@ def input_transform(size):
 
 # Same loader from VIGOR, modified for pytorch
 class Navacerrada(torch.utils.data.Dataset):
-    def __init__(self, mode = '', root = '/home/vclab/Desktop/TransGeo2022/data/Navacerrada/', same_area=True, print_bool=False, polar = '', args=None):
+    def __init__(self, mode = '', root = '/home/vclab/Desktop/dataset/Navacerrada', same_area=True, print_bool=False, polar = '', args=None):
         super(Navacerrada, self).__init__()
 
         self.args = args
@@ -149,6 +149,7 @@ class Navacerrada(torch.utils.data.Dataset):
                     label = []
                     for i in [1, 4, 7, 10]:
                         label.append(self.train_sat_index_dict[data[i]])
+
                     label = np.array(label).astype(np.int)
                     delta = np.array([data[2:4], data[5:7], data[8:10], data[11:13]]).astype(float)
                     self.train_list.append(os.path.join(self.root, city, 'panorama', data[0]))
@@ -161,6 +162,8 @@ class Navacerrada(torch.utils.data.Dataset):
                         self.train_sat_cover_dict[label[0]].append(idx)
 
                     idx += 1
+
+            print(self.train_gpstag_list)
 
             if print_bool:
                 print('InputData::__init__: load ', train_label_fname, idx)
