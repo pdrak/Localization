@@ -163,7 +163,7 @@ class Navacerrada(torch.utils.data.Dataset):
 
                     idx += 1
 
-            print(self.train_gpstag_list)
+            #print(self.train_gpstag_list)
 
             if print_bool:
                 print('InputData::__init__: load ', train_label_fname, idx)

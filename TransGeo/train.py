@@ -669,7 +669,7 @@ def transgeo_train(gpu, ngpus_per_node, args):
     #    scan(val_scan_loader, model, args)
 
 #    train(train_loader, model, criterion, optimizer, epoch, args, train_sampler=None)
-def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed, gpu, ngpus_per_node=1, args=None, verbose=True):
+def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed, gpu, ngpus_per_node=1, args=None, verbose=False):
     if args==None:
         args = InferenceArgs(image_path, dataset, dataset_path, checkpoint_path, seed, gpu)
 
@@ -856,8 +856,8 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
         dataset = Navacerrada
         mining_sampler = DistributedMiningSampler
 
-    train_dataset = dataset(mode='train', print_bool=verbose, same_area=(not args.cross),args=args)
-    train_scan_dataset = dataset(mode='scan_train' if args.dataset == 'vigor' else 'train', print_bool=verbose, same_area=(not args.cross), args=args)
+    train_dataset = dataset(mode='train', same_area=(not args.cross),args=args)
+    train_scan_dataset = dataset(mode='scan_train' if args.dataset == 'vigor' else 'train', same_area=(not args.cross), args=args)
     val_scan_dataset = dataset(mode='scan_val', same_area=(not args.cross), args=args)
     val_query_dataset = dataset(mode='test_query', same_area=(not args.cross), args=args)
     val_reference_dataset = dataset(mode='test_reference', same_area=(not args.cross), args=args)
