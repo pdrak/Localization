@@ -849,8 +849,13 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
         mining_sampler = DistributedMiningSampler
     elif args.dataset == 'Navacerrada':
         # find the nearest neighbor locations and associate the closest GPS tag
+        fp_tr = open(samearea_balanced_trainfile+'.backup','r')
+        fp_tr_lines = fp_tr.readlines()
+        fp_tr_sat = fp_tr_lines[0].split(' ')[1]
+        fp_tr.close()
+
         fp_query = open(samearea_balanced_testfile,'w+')
-        fp_query.write('IMG_query.jpg img_TL_40.556853_23.020569.png 133.0 -133.0 img_TR_40.556853_23.021279.png -202.0 288.0 img_BL_40.556313_23.020569.png -133.0 -133.0 img_BR_40.556313_23.021279.png -133.0 133.0\n')
+        fp_query.write('IMG_query.jpg %s 133.0 -133.0 %s -202.0 288.0 %s -133.0 -133.0 %s -133.0 133.0\n' % (fp_tr_sat,fp_tr_sat,fp_tr_sat,fp_tr_sat))
         fp_query.close()
 
         dataset = Navacerrada

@@ -40,11 +40,10 @@ def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satel
     aerialimage_filenames = []
 
     with open(path_to_centercoord_file,'r') as fp:
+        
         satellite_list = open(os.path.join(path_to_splitsroot,'satellite_list.txt'),'w+')
-
         same_area_balanced_train = open(os.path.join(path_to_splitsroot,'same_area_balanced_train.txt'),'w+')
         same_area_balanced_test = open(os.path.join(path_to_splitsroot,'same_area_balanced_test.txt'),'w+')
-        
         pano_label_balanced = open(os.path.join(path_to_splitsroot,'pano_label_balanced.txt'),'w+')
 
         for line in fp.readlines():
@@ -207,7 +206,10 @@ def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satel
                     -lat_BR_x, \
                     lon_BR_y))
 
-
+        satellite_list.close()
+        same_area_balanced_train.close()
+        same_area_balanced_test.close()
+        pano_label_balanced.close()
 
     if VERBOSE:print("download_images: END")
 
