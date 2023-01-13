@@ -1004,9 +1004,9 @@ def transgeo_mkdataset(input_panos, dataset_name, gmaps_downloaded=None, downloa
         input_panos[-1] = ''
         
     if BASE_DIRECTORY == None:
-        dataset_basedir = os.path.join(os.getcwd(),dataset_name)
+        dataset_basedir = os.path.join(os.getcwd())
     else:
-        dataset_basedir = os.path.join(BASE_DIRECTORY,dataset_name)
+        dataset_basedir = os.path.join(BASE_DIRECTORY)
 
     os.makedirs(dataset_basedir, exist_ok=True)
 
