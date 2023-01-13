@@ -214,3 +214,10 @@ def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satel
     if VERBOSE:print("download_images: END")
 
     return aerialimage_filenames
+
+if __name__ == '__main__':
+    # arguments parsing
+
+    # do the job of downloading the images
+
+    pass
