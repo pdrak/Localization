@@ -5,6 +5,8 @@
     "version": "0.2.0",
     "configurations": [
         
+
+        
         {
             "name": "noargs",
             "type": "python",
@@ -82,6 +84,39 @@
             ]
         },
         {
+            "name": "sotoshome_transgeo_inference",
+            "type": "python",
+            "request": "launch",
+            "program": "train.py",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--evaluate",
+                "--test",
+                "--lr", "0.000005",
+                "--batch_size", "6",
+                "--dist_url", "tcp://localhost:10001",
+                "--multiprocessing_distributed",
+                "--world_size", "1",
+                "--rank", "0",
+                "--epochs", "50",
+                "--resume", "/home/sotiris/Desktop/checkpoint/checkpoint.pth.tar",
+                "--op", "sam",
+                "--wd", "0.03",
+                "--dataset", "Navacerrada",
+                "--cos",
+                "--dim", "1000",
+                "--asam",
+                "--rho", "2.5",
+                "--sat_res", "320",
+                "--image_path", "/home/sotiris/Desktop/test.jpg",
+                "--dataset_path", "/home/sotiris/Desktop/dataset/Navacerrada",
+                "--seed", "123",
+                "--gpu", "0",
+                "--workers","1"
+            ]
+        },
+        {
             "name": "razer3080_transgeo_outer",
             "type": "python",
             "request": "launch",
@@ -146,6 +181,40 @@
                 "--world_size", "1",
                 "--rank", "0",
                 "--dataset", "Navacerrada",
+                "--input_panos", "/home/sotiris/Desktop/input",
+                "--save_path", "/home/sotiris/Desktop/checkpoint",
+                "--download_data",
+                //--predownloaded_path, "",
+                "--make_dataset",
+                "--dataset_path", "/home/sotiris/Desktop/dataset/Navacerrada",
+                "--epochs", "2",
+                "--batch_size", "6",
+                "--gpu", "0",
+                "--lr", "0.000005",
+                "--op", "sam",
+                "--wd", "0.03",
+                "--cos",
+                "--dim", "1000",
+                "--asam",
+                "--rho", "2.5",
+                "--sat_res", "320",
+            ]
+        },
+        {
+            "name": "sotos_transgeo_pilot_train",
+            "type": "python",
+            "request": "launch",
+            "program": "train.py",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--train",
+                "--workers","1",
+                "--dist_url", "tcp://localhost:10001",
+                "--multiprocessing_distributed",
+                "--world_size", "1",
+                "--rank", "0",
+                "--dataset", "Navacerrada",
                 "--input_panos", "/home/skaravarsamis/Desktop/input",
                 "--save_path", "/home/skaravarsamis/Desktop/checkpoint",
                 "--download_data",
@@ -173,11 +242,26 @@
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
-                "--predownloaded_path", "",
-                "--latA","1",
-                "--lonA","1",
-                "--latB","1",
-                "--lonB","1",
+                "--predownload_path", "/home/skaravarsamis/Desktop/map_predownload",
+                "--latA","40.738103",
+                "--lonA","-4.047941",
+                "--latB","40.706239",
+                "--lonB","-3.983015",
+            ]
+        },
+        {
+            "name": "sotoshome_download_rectangle",
+            "type": "python",
+            "request": "launch",
+            "program": "gmaps_bot.py",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--predownload_path", "/home/sotiris/Desktop/map_predownload",
+                "--latA","40.738103",
+                "--lonA","-4.047941",
+                "--latB","40.706239",
+                "--lonB","-3.983015",
             ]
         },
     ]

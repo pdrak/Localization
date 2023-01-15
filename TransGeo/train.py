@@ -657,7 +657,7 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
         args = InferenceArgs(image_path, dataset, dataset_path, checkpoint_path, seed, gpu)
 
     if not os.path.exists(image_path):
-        return ret
+        return None
 
     # remove trailing slash
     if dataset_path[-1] == '/':

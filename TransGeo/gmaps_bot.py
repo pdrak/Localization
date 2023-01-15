@@ -5,14 +5,28 @@ from gps2distance import gps2distance
 
 import urllib.request
 import urllib.error
+import argparse
+import shutil
 import urllib
 import os.path
 import random
 import math
 import ssl
 import sys
+import numpy as np
 
 VERBOSE = True
+
+parser = argparse.ArgumentParser(description='PyTorch ImageNet Training')
+
+parser.add_argument('--predownload_path', default='./aerialmap_predownload', type=str, metavar='PREDOWNLOAD_PATH',
+                    help='specify folder  which satellite images should be predownloaded')
+
+parser.add_argument('--latA', default=40.810826, type=float, metavar='LAT_A', help='latitude of point A')
+parser.add_argument('--lonA', default=-4.114784, type=float, metavar='LON_A', help='longitude of point A')
+parser.add_argument('--latB', default=40.655108, type=float, metavar='LAT_B', help='latitude of point B')
+parser.add_argument('--lonB', default=-3.844858, type=float, metavar='LON_B', help='longitude of point B')
+
 
 def download_url(lat,lon,tag,folder):
     img_size = 320, 320
@@ -215,9 +229,46 @@ def download_images(path_to_centercoord_file, path_to_panoramadir, path_to_satel
 
     return aerialimage_filenames
 
+def transgeo_downloadsatellite_from_rectangle(download_folder,latA,lonA,latB,lonB):
+    def download_url(lat,lon,tag,download_folder):
+        img_size = 640, 640
+        url_ = "https://maps.googleapis.com/maps/api/staticmap?center=%.6f,%.6f&zoom=20&size=%dx%d&scale=2&key=AIzaSyB95w0w7b83HMnCghZleZfCzhNE9ie2g7c&maptype=satellite" % (lat,lon,img_size[0],img_size[1])
+
+        context = ssl._create_unverified_context()
+        req = urllib.request.urlopen(url_,context=context)
+
+        with open("%s/img_%s_%.6f_%.6f.png" % (download_folder,tag,lat,lon),"wb") as fp:
+            fp.write(req.read())
+
+    def meters_per_pixel(lat,zoom):
+        return 156543.03392 * math.cos(lat * math.pi / 180.0) / math.pow(2,zoom)
+
+    step = 0.000828001 #92 meters: 92/111.111
+
+    Lats = list(np.linspace(latB,latA,math.floor(abs(latB-latA)/step)))
+    Lons = list(np.linspace(lonA,lonB,math.floor(abs(lonA-lonB)/step)))
+
+    print(len(Lats))
+    print(len(Lons))
+
+    lat_iter=0
+    for lat in Lats:
+        lon_iter=0
+        for lon in Lons:
+            if os.path.exists("%s/img_%s_%.6f_%.6f.png" % (download_folder,'i_%d_j_%d' % (lat_iter,lon_iter),lat,lon)):
+                print(".")
+                continue
+            else:
+                print("downloading image...")
+                download_url(lat,lon,'i_%d_j_%d' % (lat_iter,lon_iter),download_folder)
+            lon_iter+=1
+        lat_iter+=1
+
+
 if __name__ == '__main__':
-    # arguments parsing
+    args = parser.parse_args()
 
-    # do the job of downloading the images
-
-    pass
+    if not(os.path.exists(args.predownload_path)):
+        os.makedirs(args.predownload_path)
+    
+    transgeo_downloadsatellite_from_rectangle(args.predownload_path,args.latA,args.lonA,args.latB,args.lonB)
