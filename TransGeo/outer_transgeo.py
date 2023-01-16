@@ -43,7 +43,7 @@ def time_from(start_time, description, logger, debug=True):
         logger.info("\n" + description + ": " + delta_str)
         
 
-def make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll, extID, frID):
+def make_json(ToolName, ToolId, lat, lon, mount, extID, frID):
     # header
     json_msg= {}
     json_msg['toolName'] = ToolName
@@ -67,16 +67,9 @@ def make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, dr
     json_indata['creationTS'] = datetime.datetime.now().isoformat()
     json_indata['source'] = json_source
     json_tooldata={}
-    json_tooldata['heading'] = float(hea)
-    json_tooldata['altitude'] = float(alt)
-    json_relPos = {}
-    json_relPos['dx'] = float(dx)
-    json_relPos['dy'] = float(dy)
-    json_relPos['dz'] = float(dz)
-    json_relPos['dyaw'] = float(dyaw)
-    json_relPos['dpitch'] = float(dpitch)
-    json_relPos['droll'] = float(droll)
-    json_tooldata['rel_pos'] = json_relPos
+    json_tooldata['latitude'] = float(lat)
+    json_tooldata['longtitude'] = float(lon)
+    json_tooldata['mounting'] = mount
     json_indata['toolData'] = [json_tooldata]
     json_includedData = [json_indata] 
     json_data['toolPayload'] = json_includedData
@@ -173,7 +166,7 @@ if __name__ == "__main__":
             logger.info(f"\nPredicted Location: Lat {lat} Lon {lon}")
         
         # Make JSON and send to broker
-        json_msg = make_json(ToolName, ToolId, lat, lon, 0, 0, 0, 0, 0, 0, 0, 0, extID, frID)
+        json_msg = make_json(ToolName, ToolId, lat, lon, "helmet", extID, frID)
         with open(os.path.join(inner_output_dir, "best.json"), 'w', newline='') as json_file:
             json_file.write(json_msg)
         if args.broker_ip:

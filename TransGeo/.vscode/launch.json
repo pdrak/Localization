@@ -126,9 +126,9 @@
             "args": [
                 "--debug",
                 "--output_dir", "/home/vclab/Desktop/output",
-                "--dataset_path", "/home/vclab/Desktop/TransGeo2022/data/Navacerrada",
+                "--dataset_path", "/home/vclab/Desktop/dataset/Navacerrada",
                 "--checkpoint_path", "/home/vclab/Desktop/checkpoint/checkpoint.pth.tar",
-                //"--queries_glob", "/home/vclab/Desktop/TransGeo2022/mypath/*.jpg",
+                "--queries_glob", "/home/vclab/Desktop/test.jpg",
                 "--broker_ip", "127.0.0.1",
                 "--frID", "FR01",
             ]

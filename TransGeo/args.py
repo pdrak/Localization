@@ -33,7 +33,7 @@ class InferenceArgs:
     asam=True
     rho=2.5
     sat_res=320
-    crop=True
+    crop=False
     fov = 0
 
     def __init__(self, image_path, dataset, dataset_path, checkpoint_path, seed, gpu):
