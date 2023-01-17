@@ -23,24 +23,20 @@ RUN apt install -y sudo
 RUN apt install -y unzip
 RUN apt-get install -y python3-opencv
 
-# INSTALL PYTHON PACKAGES
-RUN pip install --upgrade pip
-RUN pip install configargparse==1.5.3
-RUN pip install goprocam==4.2.0
-RUN pip install numpy==1.23.5
-RUN pip install opencv-python==4.6.0.66
-RUN pip install paho-mqtt==1.6.1
-RUN pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu116
-
 # MAKE CONTAINER FILESYSTEM
 RUN mkdir action
 ADD exec /action
 RUN mkdir dataset
 ADD dataset /dataset
-RUN mkdir checkpoint
-ADD checkpoint /checkpoint
+RUN mkdir checkpoints
+ADD checkpoints /checkpoints
 RUN mkdir output
 ADD code /code
+
+# INSTALL PYTHON PACKAGES (NEED TO BE AFTER FILESYSTEM CREATION TO FIND requirements.txt)
+RUN pip install --upgrade pip
+RUN pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu116
+RUN pip install -r /code/requirements.txt
 
 # PORT-FORWARDING
 #EXPOSE 8554/udp

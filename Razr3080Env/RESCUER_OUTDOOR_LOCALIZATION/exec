@@ -13,12 +13,11 @@ echo "*****************************"
 # EXECUTE WHATEVER YOU WISH
 service dbus start
 service bluetooth start
-cd code
 
-python3 outer_transgeo.py \
+python3 ./code/outer_transgeo.py \
 --debug \
---dataset_path "./dataset" \
---checkpoint_path "./checkpoint" \
+--dataset_path "./dataset/Navacerrada" \
+--checkpoint_path "./checkpoints/checkpoint.pth.tar" \
 --output_dir "./output" \
 --camera_preconnected \
 --broker_ip "127.0.0.1" \

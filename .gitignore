@@ -220,6 +220,8 @@ dmypy.json
 *.exr 
 *.csv
 *.npy
+*.pth
+*.tar
 Dumps/
 save/
 dataset/

@@ -10,6 +10,8 @@ import shutil
 import time
 import warnings
 import torch
+import torch.hub
+torch.hub.set_dir(".")
 import torch.nn.parallel
 import torch.backends.cudnn as cudnn
 import torch.distributed as dist
@@ -685,22 +687,22 @@ def transgeo_inference(image_path, dataset, dataset_path, checkpoint_path, seed,
     ret = None
 
     if not os.path.exists(panoramicimage_configpath):
-        print("The path to pano_label_balanced.txt does not exist. Re-invoke function with a correct path.")
+        print("The path to pano_label_balanced.txt does not exist. Re-invoke function with a correct path: " + panoramicimage_configpath)
         return ret
     elif not os.path.exists(panoramicimage_dir):
-        print("The path to panorama folder does not exist. Re-invoke function with a correct path.")
+        print("The path to panorama folder does not exist. Re-invoke function with a correct path: " + panoramicimage_dir)
         return ret
     elif not os.path.exists(satelliteimage_configpath):
-        print("The path to satellite_list.txt does not exist. Re-invoke function with a correct path.")
+        print("The path to satellite_list.txt does not exist. Re-invoke function with a correct path: " + satelliteimage_configpath)
         return ret
     elif not os.path.exists(splitsroot_dir):
-        print("The path to the splits directory does not exist. Re-invoke function with a correct path.")
+        print("The path to the splits directory does not exist. Re-invoke function with a correct path: " + splitsroot_dir)
         return ret
     elif not os.path.exists(samearea_balanced_trainfile):
-        print("The path to the same_area_balanced_train.txt file does not exist. Re-invoke function with a correct path.")
+        print("The path to the same_area_balanced_train.txt file does not exist. Re-invoke function with a correct path: " + samearea_balanced_trainfile)
         return ret 
     elif not os.path.exists(samearea_balanced_testfile):
-        print("The path to the same_area_balanced_test.txt file does not exist. Re-invoke function with a correct path.")
+        print("The path to the same_area_balanced_test.txt file does not exist. Re-invoke function with a correct path: " + samearea_balanced_testfile)
         return ret
     
     # make backup copies of the configuration files
