@@ -1,0 +1,46 @@
+class InferenceArgs:
+    workers=1
+    epochs=50
+    start_epoch=0
+    batch_size=12
+    lr=0.000005
+    schedule=[120, 160]
+    momentum=0.9
+    weight_decay=0.03
+    print_freq=10
+    resume=''
+    save_path='./save'
+    test=True
+    image_path='.'
+    dataset_path='.'
+    world_size=1
+    rank=0
+    dist_url="tcp://localhost:10001"
+    dist_backend='nccl'
+    seed=None
+    gpu=None
+    multiprocessing_distributed=True
+    distributed=False
+    evaluate=True
+    train=False
+    dim=1000
+    cos=True
+    cross=False
+    dataset='vigor'
+    op='sam'
+    share=False
+    mining=False
+    asam=True
+    rho=2.5
+    sat_res=320
+    crop=False
+    fov = 0
+
+    def __init__(self, image_path, dataset, dataset_path, checkpoint_path, seed, gpu):
+        self.image_path = image_path
+        self.dataset = dataset
+        self.dataset_path = dataset_path
+        self.resume = checkpoint_path
+        self.seed = seed
+        self.gpu = gpu
+        self.distributed = self.world_size > 1 or self.multiprocessing_distributed
