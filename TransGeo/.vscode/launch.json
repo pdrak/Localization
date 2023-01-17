@@ -134,6 +134,17 @@
             ]
         },
         {
+            "name": "razer3080_gather_panos",
+            "type": "python",
+            "request": "launch",
+            "program": "gather_panos.py",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--output_panos", "/home/vclab/Desktop/input2",
+            ]
+        },
+        {
             "name": "razer3080_transgeo_pilot_train",
             "type": "python",
             "request": "launch",

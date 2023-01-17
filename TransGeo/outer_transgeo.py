@@ -1,5 +1,5 @@
 ################################
-### CERTH Drakoulis, Karavarsamis
+### CERTH Drakoulis
 ################################
 import os
 import errno
