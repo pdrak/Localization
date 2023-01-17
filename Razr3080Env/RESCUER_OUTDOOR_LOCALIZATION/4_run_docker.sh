@@ -1,1 +1,1 @@
-sudo docker run -it --gpus all --net=host --privileged --name indoor_loc indoor_loc
+sudo docker run -it --gpus all --net=host --privileged --name outdoor_loc outdoor_loc

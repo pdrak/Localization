@@ -27,16 +27,19 @@ RUN apt-get install -y python3-opencv
 RUN pip install --upgrade pip
 RUN pip install configargparse==1.5.3
 RUN pip install goprocam==4.2.0
-RUN pip install matplotlib==3.6.1
-RUN pip install numpy==1.23.3
+RUN pip install numpy==1.23.5
 RUN pip install opencv-python==4.6.0.66
 RUN pip install paho-mqtt==1.6.1
-RUN pip install plyfile==0.7.4
 RUN pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu116
 
 # MAKE CONTAINER FILESYSTEM
-RUN mkdir action 
+RUN mkdir action
 ADD exec /action
+RUN mkdir dataset
+ADD dataset /dataset
+RUN mkdir checkpoint
+ADD checkpoint /checkpoint
+RUN mkdir output
 ADD code /code
 
 # PORT-FORWARDING

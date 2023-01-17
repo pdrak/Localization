@@ -1,5 +1,5 @@
-sudo docker stop indoor_loc
+sudo docker stop outdoor_loc
 FOLDER=$(date +%Y_%m_%d_%r)
 mkdir -p Dumps
-sudo docker cp "indoor_loc:/code/pccl" "./Dumps/$FOLDER"
-sudo docker rm indoor_loc
+sudo docker cp "outdoor_loc:/code/output" "./Dumps/$FOLDER"
+sudo docker rm outdoor_loc

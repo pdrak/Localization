@@ -222,4 +222,6 @@ dmypy.json
 *.npy
 Dumps/
 save/
+dataset/
+checkpoint/
 
