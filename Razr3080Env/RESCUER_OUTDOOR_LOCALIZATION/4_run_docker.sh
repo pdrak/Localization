@@ -1,1 +1,1 @@
-sudo docker run -it --gpus all --net=host --privileged --name outdoor_loc outdoor_loc
+sudo docker run -it --gpus all --net=host --privileged --shm-size 8gb --name outdoor_loc outdoor_loc
