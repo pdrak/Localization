@@ -90,12 +90,12 @@ if __name__ == "__main__":
     parser.add_argument("--seed", default=161053, type=int, help="rng seed")
     parser.add_argument("--torch_device", default="cuda", help="[\'cpu\' \'cuda\' \'cuda:0\' etc...]")
     parser.add_argument("--camera_preconnected", action="store_true", help="flag to show if the pc is connected to the camera wifi before start")
-    parser.add_argument("--queries_glob", 
-            help="a glob path with all the trajectory jpegs. If it exists, it does not connect to the camera and use these images as input instead")
+    parser.add_argument("--queries_glob", help="a glob path with all the trajectory jpegs. If it exists, it does not connect to the camera and use these images as input instead")
     parser.add_argument("--query_img", default="", help="Do not use it. It is a placeholder to overwrite with the specific image url before passing args to inner script.")
     parser.add_argument("--query_img_poses", help="path to .csv file containing the poses of the query images")
     parser.add_argument("--broker_ip", help="If it exists, sends results to broker")
     parser.add_argument("--frID", default="defaultFR", help="")
+    parser.add_argument("--max_frames", default=1000000000, type=int, help="max count of frames to process")
     args = parser.parse_args()
     
     # Start logging
@@ -126,6 +126,7 @@ if __name__ == "__main__":
     ToolId = 'LOC-SELF' 
     extID = 'LOC-SELF_01' 
     frID = args.frID
+    mounting = "helmet"
     if args.broker_ip:
         PublishingTopic = 'fromtool-' + ToolId.lower()
         t4 = time.time()
@@ -136,11 +137,10 @@ if __name__ == "__main__":
 
     # Core loop
     frame_count = 0
-    n_frames = 1000000000
     if args.queries_glob:
         queries = glob.glob(args.queries_glob)
-        n_frames = len(queries)
-    while frame_count < n_frames:
+        args.max_frames = len(queries)
+    while frame_count < args.max_frames:
         
         # Set the inner environemnt
         inner_output_dir = os.path.join(args.output_dir, str(frame_count))
@@ -158,15 +158,14 @@ if __name__ == "__main__":
         
         # Localization
         t6 = time.time()
-        lat, lon = transgeo_inference(inner_image_path, "Navacerrada", args.dataset_path, args.checkpoint_path,
-                                        args.seed, int(inner_gpu), 1, None, False)
+        lat, lon = transgeo_inference(inner_image_path, "Navacerrada", args.dataset_path, args.checkpoint_path, args.seed, int(inner_gpu), 1, None, False)
         time_from(t6, "Loop number: " + str(frame_count) + " - LOCALIZATION", logger, args.debug)
         if args.debug:
             print(f"\nPredicted Location:  Lat {lat}  Lon {lon}")
             logger.info(f"\nPredicted Location: Lat {lat} Lon {lon}")
         
         # Make JSON and send to broker
-        json_msg = make_json(ToolName, ToolId, lat, lon, "helmet", extID, frID)
+        json_msg = make_json(ToolName, ToolId, lat, lon, mounting, extID, frID)
         with open(os.path.join(inner_output_dir, "best.json"), 'w', newline='') as json_file:
             json_file.write(json_msg)
         if args.broker_ip:
