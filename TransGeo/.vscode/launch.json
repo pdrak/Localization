@@ -43,7 +43,7 @@
                 "--asam",
                 "--rho", "2.5",
                 "--sat_res", "320",
-                "--image_path", "/home/vclab/Desktop/test.jpg",
+                "--image_path", "/home/vclab/Desktop/input/1.jpg",
                 "--dataset_path", "/home/vclab/Documents/GitHub/Localization/Razr3080Env/RESCUER_OUTDOOR_LOCALIZATION/dataset/Navacerrada",
                 "--seed", "123",
                 "--gpu", "0",
@@ -128,7 +128,7 @@
                 "--output_dir", "/home/vclab/Desktop/output",
                 "--dataset_path", "/home/vclab/Documents/GitHub/Localization/Razr3080Env/RESCUER_OUTDOOR_LOCALIZATION/dataset/Navacerrada",
                 "--checkpoint_path", "/home/vclab/Documents/GitHub/Localization/Razr3080Env/RESCUER_OUTDOOR_LOCALIZATION/checkpoints/checkpoint.pth.tar",
-                "--queries_glob", "/home/vclab/Desktop/test.jpg",
+                "--queries_glob", "/home/vclab/Desktop/input/1.jpg",
                 "--broker_ip", "127.0.0.1",
                 "--frID", "FR01",
             ]
@@ -141,7 +141,7 @@
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
-                "--output_panos", "/home/vclab/Desktop/input2",
+                "--output_panos", "/home/vclab/Desktop/input",
             ]
         },
         {

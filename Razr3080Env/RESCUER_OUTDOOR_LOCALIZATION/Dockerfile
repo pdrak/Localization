@@ -23,6 +23,12 @@ RUN apt install -y sudo
 RUN apt install -y unzip
 RUN apt-get install -y python3-opencv
 
+# INSTALL PYTHON PACKAGES
+ADD code /code
+RUN pip install --upgrade pip
+RUN pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu116
+RUN pip install -r /code/requirements.txt
+
 # MAKE CONTAINER FILESYSTEM
 RUN mkdir action
 ADD exec /action
@@ -31,12 +37,6 @@ ADD dataset /dataset
 RUN mkdir checkpoints
 ADD checkpoints /checkpoints
 RUN mkdir output
-ADD code /code
-
-# INSTALL PYTHON PACKAGES (NEED TO BE AFTER FILESYSTEM CREATION TO FIND requirements.txt)
-RUN pip install --upgrade pip
-RUN pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu116
-RUN pip install -r /code/requirements.txt
 
 # PORT-FORWARDING
 #EXPOSE 8554/udp

@@ -39,7 +39,7 @@ if __name__ == "__main__":
         # Capture image
         print("\n" + str(frame_count) + ": IMAGE CAPTURING AND DOWNLOADING...")
         goproCamera.downloadLastMedia(goproCamera.take_photo(timer=0),
-            os.path.join(args.output_panos, str(frame_count)+"jpg"))
+            os.path.join(args.output_panos, str(frame_count) + ".jpg"))
         print("\tIMAGE CAPTURED AND DOWNLOADED")
 
         # Prepare for next frame
