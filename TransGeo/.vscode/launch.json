@@ -131,6 +131,7 @@
                 "--queries_glob", "/home/vclab/Desktop/input/1.jpg",
                 "--broker_ip", "127.0.0.1",
                 "--frID", "FR01",
+                //"--fuse",
             ]
         },
         {

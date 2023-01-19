@@ -97,7 +97,7 @@ if __name__ == "__main__":
     parser.add_argument("--broker_ip", help="If it exists, sends results to broker")
     parser.add_argument("--frID", default="defaultFR", help="")
     parser.add_argument("--max_frames", default=1000000000, type=int, help="max count of frames to process")
-    parser.add_argument("--fuse", type=bool, default=True, help="")
+    parser.add_argument("--fuse", action="store_true", help="use gps to improve accuracy")
     args = parser.parse_args()
     
     # Start logging
