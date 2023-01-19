@@ -14,6 +14,7 @@ import torch
 import copy
 import glob
 import json
+from GPSPhoto import gpsphoto
 from train import transgeo_inference
 
 def setup_logger(name:str, save_dir:str, filename:str):
@@ -96,6 +97,7 @@ if __name__ == "__main__":
     parser.add_argument("--broker_ip", help="If it exists, sends results to broker")
     parser.add_argument("--frID", default="defaultFR", help="")
     parser.add_argument("--max_frames", default=1000000000, type=int, help="max count of frames to process")
+    parser.add_argument("--fuse", type=bool, default=True, help="")
     args = parser.parse_args()
     
     # Start logging
@@ -163,7 +165,18 @@ if __name__ == "__main__":
         if args.debug:
             print(f"\nPredicted Location:  Lat {lat}  Lon {lon}")
             logger.info(f"\nPredicted Location: Lat {lat} Lon {lon}")
-        
+
+        # Fusion
+        if args.fuse:
+            try:
+                meta = gpsphoto.getGPSData(inner_image_path)
+                meta_lat = meta['Latitude']
+                meta_lon = meta['Longitude']
+                lat = np.average([lat, meta_lat])
+                lon = np.average([lon, meta_lon])
+            except:
+                pass
+
         # Make JSON and send to broker
         json_msg = make_json(ToolName, ToolId, lat, lon, mounting, extID, frID)
         with open(os.path.join(inner_output_dir, "best.json"), 'w', newline='') as json_file:
