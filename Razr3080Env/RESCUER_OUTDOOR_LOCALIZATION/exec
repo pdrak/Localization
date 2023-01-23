@@ -20,8 +20,8 @@ python3 ./code/outer_transgeo.py \
 --checkpoint_path "./checkpoints/checkpoint.pth.tar" \
 --output_dir "./output" \
 --camera_preconnected \
---broker_ip "127.0.0.1" \
---frID "defaultFR" \
+--broker_ip "192.168.8.1" \
+--frID "FR4" \
 
 # PREVENT DOCKER FROM EXITING
 tail -f /dev/null

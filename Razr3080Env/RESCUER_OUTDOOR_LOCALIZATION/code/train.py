@@ -388,10 +388,10 @@ def main_worker(gpu, ngpus_per_node, args):
         sampler=torch.utils.data.distributed.DistributedSampler(val_scan_dataset), drop_last=False)
 
     val_query_loader = torch.utils.data.DataLoader(
-        val_query_dataset,batch_size=32, shuffle=False,
+        val_query_dataset,batch_size=args.batch_size, shuffle=False,
         num_workers=args.workers, pin_memory=True) # 512, 64
     val_reference_loader = torch.utils.data.DataLoader(
-        val_reference_dataset, batch_size=64, shuffle=False,
+        val_reference_dataset, batch_size=args.batch_size, shuffle=False,
         num_workers=args.workers, pin_memory=True) # 80, 128
 
     if args.test:
@@ -1392,7 +1392,10 @@ def accuracy(query_features, reference_features, query_labels, test_sat_list, ar
         similarity = np.matmul(query_features/query_features_norm, (reference_features/reference_features_norm).transpose())
 
         for i in range(N):
-            ranking = np.sum((similarity[i,:]>similarity[i,query_labels[i]])*1.)
+            try:
+                ranking = np.sum((similarity[i,:]>similarity[i,query_labels[i]])*1.)
+            except:
+                pass   
 
             for j, k in enumerate(topk):
                 if ranking < k:
