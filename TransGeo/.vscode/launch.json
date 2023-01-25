@@ -125,13 +125,13 @@
             "justMyCode": false,
             "args": [
                 "--debug",
-                "--output_dir", "/home/vclab/Desktop/output",
+                "--output_dir", "/home/vclab/Desktop/output/4",
                 "--dataset_path", "/home/vclab/Documents/GitHub/Localization/Razr3080Env/RESCUER_OUTDOOR_LOCALIZATION/dataset/Navacerrada",
                 "--checkpoint_path", "/home/vclab/Documents/GitHub/Localization/Razr3080Env/RESCUER_OUTDOOR_LOCALIZATION/checkpoints/checkpoint.pth.tar",
-                "--queries_glob", "/home/vclab/Desktop/input/1.jpg",
+                //"--queries_glob", "/home/vclab/Desktop/input/1.jpg",
                 "--broker_ip", "127.0.0.1",
-                "--frID", "FR01",
-                //"--fuse",
+                "--frID", "FR004",
+                "--fuse",
             ]
         },
         {
@@ -165,7 +165,7 @@
                 //"--download_data",
                 //"--make_dataset",
                 "--dataset_path", "/home/vclab/Documents/GitHub/Localization/Razr3080Env/RESCUER_OUTDOOR_LOCALIZATION/dataset/Navacerrada",
-                "--epochs", "80",
+                "--epochs", "150",
                 "--batch_size", "12",
                 "--gpu", "0",
                 "--lr", "0.000005",
