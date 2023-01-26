@@ -69,7 +69,7 @@ def make_json(ToolName, ToolId, lat, lon, mount, extID, frID):
     json_indata['source'] = json_source
     json_tooldata={}
     json_tooldata['latitude'] = float(lat)
-    json_tooldata['longtitude'] = float(lon)
+    json_tooldata['longitude'] = float(lon)
     json_tooldata['mounting'] = mount
     json_indata['toolData'] = [json_tooldata]
     json_includedData = [json_indata] 
@@ -80,7 +80,7 @@ def make_json(ToolName, ToolId, lat, lon, mount, extID, frID):
 
 if __name__ == "__main__":
     
-    # Parse arguments
+    # Parse the arguments
     script_name = os.path.basename(__file__)
     parser = ArgumentParser(description = script_name)
     parser.add_argument("--config", is_config_file=True, help="config file")
@@ -93,14 +93,13 @@ if __name__ == "__main__":
     parser.add_argument("--camera_preconnected", action="store_true", help="flag to show if the pc is connected to the camera wifi before start")
     parser.add_argument("--queries_glob", help="a glob path with all the trajectory jpegs. If it exists, it does not connect to the camera and use these images as input instead")
     parser.add_argument("--query_img", default="", help="Do not use it. It is a placeholder to overwrite with the specific image url before passing args to inner script.")
-    parser.add_argument("--query_img_poses", help="path to .csv file containing the poses of the query images")
     parser.add_argument("--broker_ip", help="If it exists, sends results to broker")
-    parser.add_argument("--frID", default="defaultFR", help="")
-    parser.add_argument("--max_frames", default=1000000000, type=int, help="max count of frames to process")
-    parser.add_argument("--fuse", action="store_true", help="use gps to improve accuracy")
+    parser.add_argument("--frID", default="FR000", help="example: FR00X")
+    parser.add_argument("--max_frames", default=99999, type=int, help="max number of frames to run")
+    parser.add_argument("--fuse", action="store_true", help="fuse with gps to improve accuracy")
     args = parser.parse_args()
     
-    # Start logging
+    # Start logger
     if args.output_dir: mkdir(args.output_dir)
     logger = setup_logger(name = "logger", save_dir = args.output_dir, filename = script_name + ".log")
     print("\nSTART.")
@@ -108,11 +107,11 @@ if __name__ == "__main__":
     print("\nArguments:{}".format(pprint.pformat(args.__dict__)))
     logger.info("\nArguments:{}".format(pprint.pformat(args.__dict__)))
     
-    # Set the environemnt
+    # Set the general environemnt
     device = torch.device("cpu") if not torch.cuda.is_available() else torch.device(args.torch_device)
     random.seed(args.seed)
     
-    # Connect to camera
+    # Connect to the camera
     if not args.queries_glob:
         t3 = time.time()
         if not args.camera_preconnected:
@@ -121,9 +120,9 @@ if __name__ == "__main__":
             gopro.open()
         from goprocam import GoProCamera # GoProCamera.py (goprocam==4.2.0) comment-out line 923 to disable path prints.
         goproCamera = GoProCamera.GoPro()
-        time_from(t3, "CONNECT TO CAMERA", logger, args.debug)
+        time_from(t3, "CONNECTED TO CAMERA", logger, args.debug)
 
-    # Connect to broker
+    # Connect to the broker
     ToolName = 'Visual based self-Localization'
     ToolId = 'LOC-SELF' 
     extID = 'LOC-SELF_01' 
@@ -135,7 +134,7 @@ if __name__ == "__main__":
         import paho.mqtt.client as mqtt
         client = mqtt.Client(ToolId)
         client.connect(args.broker_ip)
-        time_from(t4, "CONNECT TO BROKER", logger, args.debug)
+        time_from(t4, "CONNECTED TO BROKER", logger, args.debug)
 
     # Core loop
     frame_count = 0
@@ -143,6 +142,7 @@ if __name__ == "__main__":
         queries = glob.glob(args.queries_glob)
         args.max_frames = len(queries)
     while frame_count < args.max_frames:
+        t0 = time.time()
         
         # Set the inner environemnt
         inner_output_dir = os.path.join(args.output_dir, str(frame_count))
@@ -150,23 +150,23 @@ if __name__ == "__main__":
         inner_gpu = None if args.torch_device == 'cpu' else args.torch_device.split(":")[-1] if args.torch_device.startswith("cuda:") else 0
         mkdir(inner_output_dir)
         
-        # Capture image
+        # Capture and download image
         if not args.queries_glob:
             t5 = time.time()
             goproCamera.downloadLastMedia(goproCamera.take_photo(timer=0), inner_image_path)
-            time_from(t5, "CAPTURE AND DOWNLOAD IMAGE", logger, args.debug)
+            time_from(t5, "\nCAPTURED AND DOWNLOADED IMAGE", logger, args.debug)
         else:
             inner_image_path = queries[frame_count]
         
-        # Localization
+        # Visual localization
         t6 = time.time()
         lat, lon = transgeo_inference(inner_image_path, "Navacerrada", args.dataset_path, args.checkpoint_path, args.seed, int(inner_gpu), 1, None, False)
-        time_from(t6, "Loop number: " + str(frame_count) + " - LOCALIZATION", logger, args.debug)
+        time_from(t6, "DID LOCALIZATION", logger, args.debug)
         if args.debug:
-            print(f"\nPredicted Location:  Lat {lat}  Lon {lon}")
-            logger.info(f"\nPredicted Location: Lat {lat} Lon {lon}")
+            print(f"\nPredicted Location:  Lat: {lat}  Lon: {lon}")
+            logger.info(f"\nPredicted Location: Lat: {lat} Lon: {lon}")
 
-        # Fusion
+        # Fusion with GPS
         if args.fuse:
             try:
                 meta = gpsphoto.getGPSData(inner_image_path)
@@ -177,12 +177,13 @@ if __name__ == "__main__":
             except:
                 pass
 
-        # Make JSON and send to broker
+        # Make JSON and send it to broker
         json_msg = make_json(ToolName, ToolId, lat, lon, mounting, extID, frID)
         with open(os.path.join(inner_output_dir, "best.json"), 'w', newline='') as json_file:
             json_file.write(json_msg)
         if args.broker_ip:
             client.publish(PublishingTopic, json_msg)
         
-        # Prepare for next frame
+        # Prepare for the next frame
         frame_count += 1
+        time_from(t0, "^^^^^^^^ FINISHED LOOP #" + str(frame_count), logger, args.debug)

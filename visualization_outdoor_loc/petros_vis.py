@@ -18,9 +18,11 @@ def on_disconnect(client, userdata, rc):
    else:
        print('rc value:' + str(rc))
 
-modalities_list = [[51.59052, 6.15917, 'Vision'],
-        [51.59052, 6.15917, 'Inertio'],
-        [51.59052, 6.15917, 'Galileo']]
+modalities_list = [
+    [0, 0, 'Vision'],
+    [0, 0, 'Inertio'],
+    [0, 0, 'Galileo']
+    ]
 
 def on_message_vis(client, userdata, msg):
     print(f"Received `{msg.payload.decode()}` from `{msg.topic}` topic")
