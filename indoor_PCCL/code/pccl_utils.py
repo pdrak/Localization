@@ -21,6 +21,7 @@ import cartesian
 import math
 import json
 import histogram_matching
+import geopy.distance
 
 def setup_logger(name:str, save_dir:str, filename:str):
     logger = logging.getLogger(name)
@@ -466,6 +467,25 @@ def initial_poses_from_pc(room_bbox, args_inner, device):
 
 ################################
 
+def initial_poses_from_inertio(init_point_xyz, room_bbox, args_inner, device):
+    init_poses_subset = np.array([init_point_xyz, [init_point_xyz[0], room_bbox['y_min'] + args_inner.min_dist_from_ceiling_m, init_point_xyz[2]], [init_point_xyz[0], room_bbox['y_max'] - args_inner.min_dist_from_floor_m, init_point_xyz[2]]])
+    init_P = []
+    for k in init_poses_subset:
+        yaw_offset_deg = random.uniform(0, 360)
+        for m in range(args_inner.init_views_per_T):
+            yaw = (m * 360.0 / args_inner.init_views_per_T + yaw_offset_deg) % 360
+            yaw *= np.pi / 180.0
+            pitch = random.uniform(args_inner.min_pitch_deg, args_inner.max_pitch_deg) * (random.getrandbits(1) * 2 - 1)
+            pitch *= np.pi / 180.0
+            roll = random.uniform(args_inner.min_roll_deg, args_inner.max_roll_deg) * (random.getrandbits(1) * 2 - 1)
+            roll *= np.pi / 180.0
+            init_P.append([k[0], k[1], k[2], yaw, pitch, roll])
+        
+    init_P = torch.tensor(init_P, dtype=torch.float32, device=device)
+    return init_P
+
+################################
+
 def initial_poses_around_a_point(room_bbox, args_inner, device):
     # Create translations Ts
     Ts = [np.array(args_inner.init_point_xyz)]
@@ -562,6 +582,23 @@ def init_poses_subset(init_poses, init_point, radius, device):
     L2 = torch.norm(init_poses[:,0:3] - init_point, p=2, dim=1)
     return init_poses[L2 < radius]
     
+################################
+
+def distance_between_global_coordinates(coord_center_lat, coord_center_lon, coord_position_lat, coord_position_lon, model_north):
+    center = (coord_center_lat, coord_center_lon)
+    point_to_measure_lon_distance = (coord_center_lat, coord_position_lon)
+    point_to_measure_lat_distance = (coord_position_lat, coord_center_lon)
+
+    distance_lon = geopy.distance.geodesic(center, point_to_measure_lon_distance).m * np.sign(coord_position_lon - coord_center_lon)
+    distance_lat = geopy.distance.geodesic(center, point_to_measure_lat_distance).m * np.sign(coord_position_lat - coord_center_lat)
+
+    theta = (- model_north) * np.pi / 180
+
+    x = distance_lon*math.cos(theta) - distance_lat*math.sin(theta)
+    z = distance_lat*math.cos(theta) + distance_lon*math.sin(theta)
+
+    return x, z
+
 ################################
 
 def transform_to_earth_coordinates(dx, dy, dz, dyaw, model_lat, model_lon, model_alt, model_north):
