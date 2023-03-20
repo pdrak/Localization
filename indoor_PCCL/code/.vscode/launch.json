@@ -314,6 +314,17 @@
             ]
         },
         {
+            "name": "iti395_outer_pano_configfile",
+            "type": "python",
+            "request": "launch",
+            "program": "outer_pano.py",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--config", ".vscode/args.txt"
+            ]
+        },
+        {
             "name": "legion_outer_pano",
             "type": "python",
             "request": "launch",
