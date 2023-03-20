@@ -167,7 +167,7 @@ if __name__ == "__main__":
         if inner_args.entry_inertio:
             msg = subscribe.simple('fromtool-loc-ibl', inner_args.broker_ip)
             myGlobalMessagePayload  = msg.payload.decode()
-            data = json.loads(myGlobalMessagePayload)['infoprioPayload']['toolPayload'][0]['toolData']
+            data = json.loads(myGlobalMessagePayload)['infoprioPayload']['toolPayload'][0]['toolData'][0]
         elif inner_args.entry_json:
             with open(inner_args.entry_json) as user_file:
                 data = json.loads(user_file.read())['infoprioPayload']['toolPayload'][0]['toolData'][0]
