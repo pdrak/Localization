@@ -321,7 +321,8 @@
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
-                "--config", ".vscode/args.txt"
+                "--config", ".vscode/args.txt",
+                "--best_K", "20",
             ]
         },
         {
