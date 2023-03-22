@@ -15,8 +15,8 @@ service dbus start
 service bluetooth start
 cd code
 
-python3 outer_pano.py \
---config "./args.txt"
+python3 outer_pano_Modane.py \
+--config "./volume/args.txt"
 
 # PREVENT DOCKER FROM EXITING
 tail -f /dev/null

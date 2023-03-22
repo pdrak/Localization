@@ -1,0 +1,36 @@
+# arguments for modane pilot
+best_K = 10
+camera_preconnected = False
+debug = True
+save_init_poses = True
+save_best = True
+output_dir "./pccl"
+room_ply = "./volume/point_cloud.ply"
+entry_inertio = True
+min_distance_from_end_m = 1.8
+min_distance_between_poses_m = 0.8
+min_dist_from_floor_m = 1.2
+min_dist_from_ceiling_m = 0.8
+min_pitch_deg = 0.0
+max_pitch_deg = 8.0
+min_roll_deg = 0.0
+max_roll_deg = 8.0
+init_T = 100
+init_views_per_T = 3
+init_max_attempts = 100
+histo_bin_size = 4
+skip_histo = True
+full_histo = True
+itters = 200
+lr = 0.04
+sampl_loss = "L2"
+distance_w_lamda = 1
+penalty_factor = 100
+scheduler = "cos"
+rendering_width = 926
+broker_ip = "127.0.0.1"
+image_filter = True
+model_lat = 40.56670571088861
+model_lon = 22.998169777202072
+model_alt = 0.0
+model_north = 189.0

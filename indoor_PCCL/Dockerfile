@@ -33,6 +33,7 @@ RUN pip install opencv-python==4.6.0.66
 RUN pip install paho-mqtt==1.6.1
 RUN pip install plyfile==0.7.4
 RUN pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu116
+RUN pip install geopy
 
 # MAKE CONTAINER FILESYSTEM
 RUN mkdir action 

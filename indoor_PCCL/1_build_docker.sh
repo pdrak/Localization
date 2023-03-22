@@ -1,1 +1,1 @@
-sudo docker build . -t indoor_loc:latest
+sudo docker build . -t docker.rescuer.inov.pt/indoor_loc:latest
