@@ -38,7 +38,6 @@ if __name__ == "__main__":
     parser.add_argument("--show_optimization", action="store_true", help="flag to view the optimization as it progresses")
     parser.add_argument("--torch_device", default="cuda", help="[\'cpu\' \'cuda\' \'cuda:0\' etc...]")
     parser.add_argument("--room_ply", required=True, help="path of input room colored pointcloud")
-    parser.add_argument("--entry_inertio", help="read input from imu in world coordinates")
     parser.add_argument("--entry_json", help="path for debugging perpusses to read input from json")
     parser.add_argument("--camera_preconnected", action="store_true", help="flag to show if the pc is connected to the camera wifi before start")
     parser.add_argument("--queries_glob", 
@@ -99,8 +98,6 @@ if __name__ == "__main__":
     # Set the environemnt
     device = torch.device("cpu") if not torch.cuda.is_available() else torch.device(args.torch_device)
     random.seed(args.seed)
-
-
     
     # Load ply and calculate bbox
     t1 = time.time()
@@ -110,7 +107,8 @@ if __name__ == "__main__":
     room_xyz = torch.tensor(room_xyz, dtype=torch.float32, device=device)
     room_rgb = np.stack((room_ply['red'],room_ply['green'],room_ply['blue']), axis=1)
     room_rgb = torch.tensor(room_rgb, dtype=torch.float32, device=device)
-    pccl_utils.time_from(t1, "LOAD PLY AND CALC BBOX", logger, args.debug)
+    pccl_utils.time_from(t1, "LOADED PLY AND CALCULATED ITS BBOX", logger, args.debug)
+    print()
     
     # Connect to camera
     if not args.queries_glob:
@@ -121,34 +119,37 @@ if __name__ == "__main__":
             gopro.open()
         from goprocam import GoProCamera # GoProCamera.py (goprocam==4.2.0) comment-out line 923 to disable path prints.
         goproCamera = GoProCamera.GoPro()
-        pccl_utils.time_from(t3, "CONNECT TO CAMERA", logger, args.debug)
+        pccl_utils.time_from(t3, "CONNECTED TO CAMERA", logger, args.debug)
 
     # Connect to broker
     ToolName = 'Visual based self-Localization'
     ToolId = 'LOC-SELF' 
     extID = 'LOC-SELF_01' 
     frID = args.frID
+    t4 = time.time()
     if args.broker_ip:
         PublishingTopic = 'fromtool-' + ToolId.lower()
-        t4 = time.time()
+        #PublishingTopic = 'fromtool-loc-ibl'
         import paho.mqtt.client as mqtt
         client = mqtt.Client(ToolId)
         client.connect(args.broker_ip)
-        if args.entry_inertio:
-            ToolId_intertio = 'LOC-IBL' 
-            client_intertio = mqtt.Client(ToolId_intertio)
-            client_intertio.connect(args.broker_ip)
-        pccl_utils.time_from(t4, "CONNECT TO BROKER", logger, args.debug)
+        # Retrieve FRID
+        msg = subscribe.simple('config-info', qos=0, retained=False, hostname=args.broker_ip)
+        myGlobalMessagePayload = msg.payload.decode()
+        frID = json.loads(myGlobalMessagePayload)['frID']
+    pccl_utils.time_from(t4, "CONNECTED TO BROKER", logger, args.debug)
+    print()
 
     # Core loop
-    frame_count = 0
+    frame_count = 1
     n_frames = 1000000000
     if args.queries_glob:
         queries = glob.glob(args.queries_glob)
         n_frames = len(queries)
     inner_args = copy.deepcopy(args)
-    while frame_count < n_frames:
-        
+    while frame_count <= n_frames:
+        t0 = time.time()
+
         # Set the inner environemnt
         inner_args.output_dir = os.path.join(args.output_dir, str(frame_count))
         inner_args.query_img = os.path.join(inner_args.output_dir, "last_capture.jpg")
@@ -159,21 +160,23 @@ if __name__ == "__main__":
         if not args.queries_glob:
             t5 = time.time()
             goproCamera.downloadLastMedia(goproCamera.take_photo(timer=0), inner_args.query_img)
-            pccl_utils.time_from(t5, "CAPTURE AND DOWNLOAD IMAGE", logger, args.debug)
+            pccl_utils.time_from(t5, "CAPTURED AND DOWNLOADED IMAGE", logger, args.debug)
         else:
             inner_args.query_img = queries[frame_count]
 
         # Read from Inertio
-        if inner_args.entry_inertio:
-            msg = subscribe.simple('fromtool-loc-ibl', inner_args.broker_ip)
-            myGlobalMessagePayload  = msg.payload.decode()
-            data = json.loads(myGlobalMessagePayload)['infoprioPayload']['toolPayload'][0]['toolData'][0]
-        elif inner_args.entry_json:
+        t55 = time.time()
+        if inner_args.entry_json:
             with open(inner_args.entry_json) as user_file:
                 data = json.loads(user_file.read())['infoprioPayload']['toolPayload'][0]['toolData'][0]
+        else:
+            msg = subscribe.simple('fromtool-loc-ibl', qos=0, retained=False, hostname=inner_args.broker_ip)
+            myGlobalMessagePayload = msg.payload.decode()
+            data = json.loads(myGlobalMessagePayload)['infoprioPayload']['toolPayload'][0]['toolData'][0]
         dx , dz = pccl_utils.distance_between_global_coordinates(inner_args.model_lat, inner_args.model_lon, data['latitude'], data['longitude'], inner_args.model_north)
         dy = (room_bbox['y_min'] + inner_args.min_dist_from_ceiling_m + room_bbox['y_max'] - inner_args.min_dist_from_floor_m) /2
         init_point_xyz = np.array([dx, dy, dz])
+        pccl_utils.time_from(t55, "TOOK INPUT FROM INERTIO", logger, args.debug)
         
         # Calculate initial positions sub-set
         init_poses_subset = pccl_utils.initial_poses_from_inertio(init_point_xyz, room_bbox, inner_args, device)
@@ -186,7 +189,7 @@ if __name__ == "__main__":
         # Localization
         t6 = time.time()
         dx, dy, dz, dyaw, dpitch, droll = pccl_pano.pccl_pano(inner_args, logger, room_xyz, room_rgb, room_bbox, init_poses_subset, inner_args.mask_pixel_h)
-        pccl_utils.time_from(t6, "Loop number: " + str(frame_count) + " - LOCALIZATION", logger, args.debug)
+        pccl_utils.time_from(t6, "LOCALIZED IMAGE", logger, args.debug)
         
         # Transform to global coordiantes
         lat, lon, alt, hea = pccl_utils.transform_to_earth_coordinates(dx, dy, dz, dyaw, inner_args.model_lat, inner_args.model_lon, inner_args.model_alt, inner_args.model_north)
@@ -199,4 +202,6 @@ if __name__ == "__main__":
             client.publish(PublishingTopic, json_msg)
         
         # Prepare for next frame
+        pccl_utils.time_from(t0, "*** LOOP " + str(frame_count) + " TOTAL TIME", logger, args.debug)
+        print()
         frame_count += 1

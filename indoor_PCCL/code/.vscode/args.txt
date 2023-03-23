@@ -1,9 +1,0 @@
-# arguments for modane pilot
-best_K = 10
-camera_preconnected = False
-output_dir = D:/Drakoulis/Local/Datasets/RESCUER_GA_THESSALONIKI_INDOOR/Foyer/pccl
-room_ply = D:/Drakoulis/Local/Datasets/RESCUER_GA_THESSALONIKI_INDOOR/Foyer/scans/point_cloud_200000.ply
-model_lat = 40.56670571088861
-model_lon = 22.998169777202072
-model_alt = 0.0
-model_north = 189.0
