@@ -2,9 +2,9 @@ import cv2
 
 class converts:
     def __init__(self, pin_wanted = [[0,0,"Visual"], [0,0,"Inertio"], [0,0,"Galileo"]], 
-                pin_top_left = [40.740080, -4.005907], pin_bottom_left = [40.739561, -4.005498], top_left = [1118, 224],
-                 bottom_left = [192, 1073], wanted = [2811, 2503], path = './collado_majaespino.png', 
-                 color = [(0,0,255), (255,0,0), (0,255,0), (0, 255, 255), (255, 0, 255), (255, 255, 0)]):
+                pin_top_left = [45.196194652427316, 6.666884558391434], pin_bottom_left = [45.195504458015236, 6.667095560383308], top_left = [66, 24],
+                 bottom_left = [221, 753], wanted = [2811, 2503], path = './modane_map_resized.jpg', 
+                 color = [(0,0,255), (255,0,0), (0,255,0)]): #, (0, 255, 255), (255, 0, 255), (255, 255, 0)
 
         self.pin_wanted = pin_wanted #[latitude, longitude, FRID] # coordinates of the point I want
         self.wanted = wanted # pixel values of the point I want
@@ -39,8 +39,12 @@ class converts:
             self.top_left = [44, 69]
             self.bottom_left = [181, 607]
             self.pin_top_left = [40.752578, -3.993937]
-            self.pin_bottom_left = [40.750786, -3.993333]  
-            
+            self.pin_bottom_left = [40.750786, -3.993333]
+        elif self.path.endswith('./modane_map_resized.jpg'):
+            self.top_left = [66, 24]
+            self.bottom_left = [221, 753]
+            self.pin_top_left = [45.196194652427316, 6.666884558391434]
+            self.pin_bottom_left = [45.195504458015236, 6.667095560383308]
 
 
          
@@ -101,13 +105,10 @@ You can also change the map, by changing the path to one of these options
 
 '''
 
-# emp1 = converts(pin_wanted= [[0, 0, "FR001"],
-#                             [40.804738, -3.969909, "FR002"],
-#                             [0,0, "FR003"], #πετρα
-#                             [0,0, "FR004"],
-#                             [0, 0, "FR005"],
-#                             [40.751447, -3.993013,"FR006"]], 
-#                             path = './la_barranca.png') 
+# emp1 = converts(pin_wanted= [[0, 0, "Visual"],
+#                             [45.19567392091811, 6.667046347228574, "Inertio"],
+#                             [45.19590837559429, 6.667542906092161, "Galileo"]], 
+#                             path = './modane_map_resized.jpg') 
 # emp1.draw_point()
 
 
