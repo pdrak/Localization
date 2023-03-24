@@ -14,7 +14,7 @@
             "args": [
                 "--BrokerIP", "192.168.8.1",
                 "--topic", "fromtool-loc-self",
-                "--image_path", "./fire_station.png",
+                "--image_path", "./modane_map_resized.jpg",
             ]
         }
     ]
