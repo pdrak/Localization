@@ -9,7 +9,7 @@ from datetime import datetime
 
 parser = argparse.ArgumentParser(description='Broker parameters.')
 parser.add_argument('--BrokerIP', default='192.168.8.1', type=str) # 192.168.8.1
-parser.add_argument('--FRID', default = 'FR003', type=str)
+parser.add_argument('--FRID', default = 'FR002', type=str)
 parser.add_argument('--image_path', default = './modane_map_resized.jpg',type=str, help = "It can be './fire_station.png', './collado_majaespino.png', './valdesqui.png', './la_barranca.png' or './modane_map_resized.jpg'")
 args = parser.parse_args()
 dtime = time.strftime("%Y%m%d-%H%M%S")

@@ -337,7 +337,7 @@
                 "--config", "/home/rescuer/Documents/GitHub/Localization/indoor_PCCL/volume/args.txt",
                 "--output_dir", "/home/rescuer/Desktop/indoor_out",
                 "--room_ply", "/home/rescuer/Documents/GitHub/Localization/indoor_PCCL/volume/point_cloud.ply",
-                "--entry_json", "/home/rescuer/Documents/GitHub/Localization/indoor_PCCL/volume/20230202_INERTIO.json",
+                //"--entry_json", "/home/rescuer/Documents/GitHub/Localization/indoor_PCCL/volume/20230202_INERTIO.json",
             ]
         },
         {

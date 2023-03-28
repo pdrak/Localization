@@ -170,9 +170,12 @@ if __name__ == "__main__":
             with open(inner_args.entry_json) as user_file:
                 data = json.loads(user_file.read())['infoprioPayload']['toolPayload'][0]['toolData'][0]
         else:
-            msg = subscribe.simple('fromtool-loc-ibl', qos=0, retained=False, hostname=inner_args.broker_ip)
-            myGlobalMessagePayload = msg.payload.decode()
-            data = json.loads(myGlobalMessagePayload)['infoprioPayload']['toolPayload'][0]['toolData'][0]
+            while(True):
+                msg = subscribe.simple('fromtool-loc-ibl', qos=0, retained=False, hostname=inner_args.broker_ip)
+                myGlobalMessagePayload = msg.payload.decode()
+                if json.loads(myGlobalMessagePayload)['infoprioPayload']['toolPayload'][0]['source']['frID'] == frID:
+                    data = json.loads(myGlobalMessagePayload)['infoprioPayload']['toolPayload'][0]['toolData'][0]
+                    break
         dx , dz = pccl_utils.distance_between_global_coordinates(inner_args.model_lat, inner_args.model_lon, data['latitude'], data['longitude'], inner_args.model_north)
         dy = (room_bbox['y_min'] + inner_args.min_dist_from_ceiling_m + room_bbox['y_max'] - inner_args.min_dist_from_floor_m) /2
         init_point_xyz = np.array([dx, dy, dz])

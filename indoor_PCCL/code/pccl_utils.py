@@ -671,14 +671,18 @@ def align_model_north():
     2) Call it manually and draw on the blueprints all the point produced.
     3) It produces one point for every 10 degrees.
     '''
-    reference_point_x = -4.5
-    reference_point_z = 9.0
-    model_latitude = 40.56670571088861
-    model_longtitude = 22.998169777202072
+    reference_point_x = 0.0
+    reference_point_z = 15.0
+    model_latitude = 45.1959498360304
+    model_longtitude = 6.667389106165433
     for degrees in range(0,359,10):
         [a,b,c,d] = transform_to_earth_coordinates(
             reference_point_x, 0, reference_point_z, 0, model_latitude, model_longtitude, 0, degrees)
         print("[ " + str(a) + ", ", str(b), "],")
+    #degrees = 60
+    #[a,b,c,d] = transform_to_earth_coordinates(
+    #    reference_point_x, 0, reference_point_z, 0, model_latitude, model_longtitude, 0, degrees)
+    #print("[ " + str(a) + ", ", str(b), "],")
         
 ################################
 
