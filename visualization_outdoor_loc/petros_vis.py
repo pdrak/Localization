@@ -66,7 +66,7 @@ def on_message_inert(client, userdata, msg):
     jsonToolPayload = jsonData["toolPayload"]
     jsonFR = jsonToolPayload[0]["source"]["frID"]
     jsontime = jsonToolPayload[0]["creationTS"]
-    time_diff_self.append(jsontime)
+    time_diff_ibl.append(jsontime)
     if jsonFR == args.FRID :
         modalities_list[1] = [latitude, longitude, 'Inertio']
     obj2.create_file(data = data, jsontime = dtime, topic='fromtool-loc-ibl')
@@ -88,7 +88,7 @@ def on_message_gal(client, userdata, msg):
     jsonToolPayload = jsonData["toolPayload"]
     jsonFR = jsonToolPayload[0]["source"]["frID"]
     jsontime = jsonToolPayload[0]["creationTS"]
-    time_diff_self.append(jsontime)
+    time_diff_glt.append(jsontime)
     if jsonFR == args.FRID :
         modalities_list[2] = [latitude, longitude, 'Galileo']
     obj3.create_file(data = data, jsontime = dtime, topic='fromtool-loc-glt')
