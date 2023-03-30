@@ -53,6 +53,7 @@ def on_message_vis(client, userdata, msg):
     ex1 = converts(pin_wanted = modalities_list, path = args.image_path)  
     ex1.draw_point()
     cv2.namedWindow('Map', cv2.WINDOW_AUTOSIZE)
+    cv2.resizeWindow("Map", 946,723)
     cv2.imshow("Map", ex1.im)
     cv2.waitKey(20)
     
@@ -75,6 +76,7 @@ def on_message_inert(client, userdata, msg):
     ex1 = converts(pin_wanted = modalities_list, path = args.image_path) 
     ex1.draw_point()
     cv2.namedWindow('Map', cv2.WINDOW_AUTOSIZE)
+    cv2.resizeWindow("Map", 946,723)
     cv2.imshow("Map", ex1.im)
     cv2.waitKey(20)
     
@@ -97,6 +99,7 @@ def on_message_gal(client, userdata, msg):
     ex1 = converts(pin_wanted = modalities_list, path = args.image_path) 
     ex1.draw_point()
     cv2.namedWindow('Map', cv2.WINDOW_AUTOSIZE)
+    cv2.resizeWindow("Map", 946,723)
     cv2.imshow("Map", ex1.im)
     cv2.waitKey(20)
 
