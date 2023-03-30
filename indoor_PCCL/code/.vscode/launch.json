@@ -337,7 +337,11 @@
                 "--config", "/home/rescuer/Documents/GitHub/Localization/indoor_PCCL/volume/args.txt",
                 "--output_dir", "/home/rescuer/Desktop/indoor_out",
                 "--room_ply", "/home/rescuer/Documents/GitHub/Localization/indoor_PCCL/volume/point_cloud.ply",
-                //"--entry_json", "/home/rescuer/Documents/GitHub/Localization/indoor_PCCL/volume/20230202_INERTIO.json",
+                "--broker_ip", "127.0.0.1",
+                "--entry_json", "/home/rescuer/Documents/GitHub/Localization/indoor_PCCL/volume/20230202_INERTIO.json",
+                "--queries_glob", "/media/rescuer/PETROS28/pccl_dumps/2023_03_29_ 2_06_38 pm WEST/*/last_capture.jpg",
+                "--show_optimization",
+                "--dilate_outs",
             ]
         },
         {
