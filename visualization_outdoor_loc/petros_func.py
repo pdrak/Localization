@@ -3,7 +3,7 @@ import cv2
 class converts:
     def __init__(self, pin_wanted = [[0,0,"Visual"], [0,0,"Inertio"], [0,0,"Galileo"]], 
                 pin_top_left = [45.196194652427316, 6.666884558391434], pin_bottom_left = [45.195504458015236, 6.667095560383308], top_left = [66, 24],
-                 bottom_left = [221, 753], wanted = [2811, 2503], path = './modane_castle.png', 
+                 bottom_left = [221, 753], wanted = [2811, 2503], path = './modane_map_resized.jpg', 
                  color = [(0,0,255), (255,0,0), (0,255,0)]): #, (0, 255, 255), (255, 0, 255), (255, 255, 0)
 
         self.pin_wanted = pin_wanted #[latitude, longitude, FRID] # coordinates of the point I want
@@ -45,11 +45,6 @@ class converts:
             self.bottom_left = [221, 753]
             self.pin_top_left = [45.196194652427316, 6.666884558391434]
             self.pin_bottom_left = [45.195504458015236, 6.667095560383308]
-        elif self.path.endswith('./modane_castle.png'):
-            self.top_left = [759, 915]
-            self.bottom_left = [524, 1080]
-            self.pin_top_left = [45.1987107, 6.6803863]
-            self.pin_bottom_left = [45.1986008, 6.6801889]
 
 
          

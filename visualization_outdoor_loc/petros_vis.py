@@ -9,8 +9,8 @@ from datetime import datetime
 
 parser = argparse.ArgumentParser(description='Broker parameters.')
 parser.add_argument('--BrokerIP', default='192.168.8.1', type=str) # 192.168.8.1
-parser.add_argument('--FRID', default = 'FR002', type=str)
-parser.add_argument('--image_path', default = './modane_castle.png',type=str, help = "It can be './fire_station.png', './modane_map_resized.jpg' or './modane_castle.png'")
+parser.add_argument('--FRID', default = 'FR004', type=str)
+parser.add_argument('--image_path', default = './modane_map_resized.jpg',type=str, help = "It can be './fire_station.png', './collado_majaespino.png', './valdesqui.png', './la_barranca.png' or './modane_map_resized.jpg'")
 args = parser.parse_args()
 dtime = time.strftime("%Y%m%d-%H%M%S")
 time_diff_self = [datetime.now().isoformat()]
@@ -48,14 +48,13 @@ def on_message_vis(client, userdata, msg):
     if jsonFR == args.FRID :
         modalities_list[0] = [latitude, longitude, 'Vision'] 
     obj1.create_file(data = data, jsontime = dtime, topic='fromtool-loc-self')
-    obj1.create_csv(topic = 'fromtool-loc-self', jsontime = dtime, diff = (datetime.strptime(time_diff_self[1], "%Y-%m-%dT%H:%M:%S.%f")-datetime.strptime(time_diff_self[0], "%Y-%m-%dT%H:%M:%S.%f")))     
+    #obj1.create_csv(topic = 'fromtool-loc-self', jsontime = dtime, diff = (datetime.strptime(time_diff_self[1], "%Y-%m-%dT%H:%M:%S.%f")-datetime.strptime(time_diff_self[0], "%Y-%m-%dT%H:%M:%S.%f")))     
     del time_diff_self[0]
     ex1 = converts(pin_wanted = modalities_list, path = args.image_path)  
     ex1.draw_point()
     cv2.namedWindow('Map', cv2.WINDOW_AUTOSIZE)
-    cv2.resizeWindow("Map", 946,723)
     cv2.imshow("Map", ex1.im)
-    cv2.waitKey(20)
+    cv2.waitKey(10)
     
 def on_message_inert(client, userdata, msg):
     print(f"Received `{msg.payload.decode()}` from `{msg.topic}` topic")
@@ -71,14 +70,13 @@ def on_message_inert(client, userdata, msg):
     if jsonFR == args.FRID :
         modalities_list[1] = [latitude, longitude, 'Inertio']
     obj2.create_file(data = data, jsontime = dtime, topic='fromtool-loc-ibl')
-    obj2.create_csv(topic = 'fromtool-loc-ibl', jsontime = dtime, diff = (datetime.strptime(time_diff_ibl[1], "%Y-%m-%dT%H:%M:%S.%f")-datetime.strptime(time_diff_ibl[0], "%Y-%m-%dT%H:%M:%S.%f")))     
+    #obj2.create_csv(topic = 'fromtool-loc-ibl', jsontime = dtime, diff = (datetime.strptime(time_diff_ibl[1], "%Y-%m-%dT%H:%M:%S.%f")-datetime.strptime(time_diff_ibl[0], "%Y-%m-%dT%H:%M:%S.%f")))     
     del time_diff_ibl[0]        
     ex1 = converts(pin_wanted = modalities_list, path = args.image_path) 
     ex1.draw_point()
     cv2.namedWindow('Map', cv2.WINDOW_AUTOSIZE)
-    cv2.resizeWindow("Map", 946,723)
     cv2.imshow("Map", ex1.im)
-    cv2.waitKey(20)
+    cv2.waitKey(10)
     
 def on_message_gal(client, userdata, msg):
     print(f"Received `{msg.payload.decode()}` from `{msg.topic}` topic")
@@ -94,14 +92,13 @@ def on_message_gal(client, userdata, msg):
     if jsonFR == args.FRID :
         modalities_list[2] = [latitude, longitude, 'Galileo']
     obj3.create_file(data = data, jsontime = dtime, topic='fromtool-loc-glt')
-    obj3.create_csv(topic = 'fromtool-loc-glt', jsontime = dtime, diff = (datetime.strptime(time_diff_glt[1], "%Y-%m-%dT%H:%M:%S.%f")-datetime.strptime(time_diff_glt[0], "%Y-%m-%dT%H:%M:%S.%f")))     
+    #obj3.create_csv(topic = 'fromtool-loc-glt', jsontime = dtime, diff = (datetime.strptime(time_diff_glt[1], "%Y-%m-%dT%H:%M:%S.%f")-datetime.strptime(time_diff_glt[0], "%Y-%m-%dT%H:%M:%S.%f")))     
     del time_diff_glt[0]           
     ex1 = converts(pin_wanted = modalities_list, path = args.image_path) 
     ex1.draw_point()
     cv2.namedWindow('Map', cv2.WINDOW_AUTOSIZE)
-    cv2.resizeWindow("Map", 946,723)
     cv2.imshow("Map", ex1.im)
-    cv2.waitKey(20)
+    cv2.waitKey(10)
 
 client_vis = mqtt.Client('fromtool-loc-self')
 client_inert = mqtt.Client('fromtool-loc-ibl')
