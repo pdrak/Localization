@@ -18,6 +18,7 @@ from plyfile import PlyData, PlyElement
 import torch
 import copy
 import glob
+import datetime
 
 if __name__ == "__main__":
     
@@ -131,10 +132,12 @@ if __name__ == "__main__":
         pccl_utils.time_from(t3, "CONNECT TO CAMERA", logger, args.debug)
 
     # Connect to broker
-    ToolName = 'Visual based self-Localization'
     ToolId = 'LOC-SELF' 
-    extID = 'LOC-SELF_01' 
     frID = args.frID
+    Role = 'FR'
+    sourceID = frID + '#' + Role
+    category = 'VisualSelfLoc#FRLocation'
+    
     if args.broker_ip:
         PublishingTopic = 'fromtool-' + ToolId.lower()
         t4 = time.time()
@@ -185,6 +188,7 @@ if __name__ == "__main__":
         
         # Make JSON and send to broker
         json_msg = pccl_utils.make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll, extID, frID)
+        #json_msg = pccl_utils.make_json_new(ToolId, sourceID, category, datetime.datetime.now().isoformat(), lat, lon, hea, alt, "helmet")
         with open(os.path.join(inner_args.output_dir, "best.json"), 'w', newline='') as json_file:
             json_file.write(json_msg)
         if args.broker_ip:

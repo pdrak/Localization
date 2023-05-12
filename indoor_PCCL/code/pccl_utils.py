@@ -664,6 +664,34 @@ def make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, dr
     
 ################################
 
+def make_json_new(toolID, sourceID, category, startTS, latitude=None, longitude=None, heading=None, altitude=None, mounting=None, quality=None, qualityHeading=None, outdoor=None, broadcast=True):
+    json_msg= {}
+    json_msg['toolID'] = toolID
+    json_msg['sourceID'] = sourceID
+    json_msg['broadcast'] = broadcast
+
+    json_infopriopayload = {}
+    json_infopriopayload['category'] = category
+    json_infopriopayload['startTS'] = startTS
+
+    json_tooldata={}
+    if latitude != None: json_tooldata['latitude'] = float(latitude)
+    if longitude != None: json_tooldata['longitude'] = float(longitude)
+    if heading != None: json_tooldata['heading'] = float(heading)
+    if altitude != None: json_tooldata['altitude'] = float(altitude)
+    if mounting != None: json_tooldata['mounting'] = str(mounting)
+    if quality != None: json_tooldata['quality'] = float(quality)
+    if qualityHeading != None: json_tooldata['qualityHeading'] = float(qualityHeading)
+    if outdoor != None: json_tooldata['outdoor'] = bool(outdoor)
+    
+    json_tooldata_list = [json_tooldata]
+    json_infopriopayload['toolData'] = json_tooldata_list
+    json_msg['infoprioPayload'] = json_infopriopayload
+     
+    return json.dumps(json_msg)   
+    
+################################
+
 def align_model_north():
     '''
     To use: 
