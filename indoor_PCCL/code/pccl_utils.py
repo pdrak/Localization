@@ -601,6 +601,15 @@ def distance_between_global_coordinates(coord_center_lat, coord_center_lon, coor
 
 ################################
 
+'''
+    X = right
+    Y = down
+    Z = forward
+    dx (meters), dy (meters), dz (meters) = 3d model's local coordinates according to the assumptions above
+    model_lat (GPS), model_lon (GPS), model_alt (meters) = 3d model's global gps coordinates
+    dyaw (radians), model_north (degrees) = right rotation. model_north is the offset of the model's forward axis (Z) with the North
+'''
+
 def transform_to_earth_coordinates(dx, dy, dz, dyaw, model_lat, model_lon, model_alt, model_north):
     # based on FASTER codebase
     r1 = 6378137
