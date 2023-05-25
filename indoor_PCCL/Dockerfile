@@ -1,4 +1,4 @@
-# DRAK @ CERTH-ITI-VCL3D
+# CERTH-ITI-VCL3D
 
 # INHERIT FROM BASE IMAGE
 FROM nvcr.io/nvidia/cuda:11.6.0-cudnn8-devel-ubuntu20.04
