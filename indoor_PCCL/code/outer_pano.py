@@ -137,6 +137,7 @@ if __name__ == "__main__":
     Role = 'FR'
     sourceID = frID + '#' + Role
     category = 'VisualSelfLoc#FRLocation'
+    type = 'SelfLocData' 
     
     if args.broker_ip:
         PublishingTopic = 'fromtool-' + ToolId.lower()
@@ -188,7 +189,7 @@ if __name__ == "__main__":
         
         # Make JSON and send to broker
         json_msg = pccl_utils.make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, droll, extID, frID)
-        #json_msg = pccl_utils.make_json_new(ToolId, sourceID, category, datetime.datetime.now().isoformat(), lat, lon, hea, alt, "helmet")
+        #json_msg = pccl_utils.make_json_new(ToolId, sourceID, category, type, datetime.datetime.now().isoformat(), lat, lon, hea, alt, "helmet")
         with open(os.path.join(inner_args.output_dir, "best.json"), 'w', newline='') as json_file:
             json_file.write(json_msg)
         if args.broker_ip:

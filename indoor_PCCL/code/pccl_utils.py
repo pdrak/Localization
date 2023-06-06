@@ -673,7 +673,7 @@ def make_json(ToolName, ToolId, lat, lon, alt, hea, dx, dy, dz, dyaw, dpitch, dr
     
 ################################
 
-def make_json_new(toolID, sourceID, category, startTS, latitude=None, longitude=None, heading=None, altitude=None, mounting=None, quality=None, qualityHeading=None, outdoor=None, broadcast=True):
+def make_json_new(toolID, sourceID, category, type, startTS, latitude=None, longitude=None, heading=None, altitude=None, mounting=None, quality=None, qualityHeading=None, outdoor=None, broadcast=True):
     json_msg= {}
     json_msg['toolID'] = toolID
     json_msg['sourceID'] = sourceID
@@ -681,6 +681,7 @@ def make_json_new(toolID, sourceID, category, startTS, latitude=None, longitude=
 
     json_infopriopayload = {}
     json_infopriopayload['category'] = category
+    json_infopriopayload['type'] = type
     json_infopriopayload['startTS'] = startTS
 
     json_tooldata={}
