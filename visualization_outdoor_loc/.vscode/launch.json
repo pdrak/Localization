@@ -8,11 +8,11 @@
             "name": "vis",
             "type": "python",
             "request": "launch",
-            "program": "${file}",
+            "program": "petros_vis.py",
             "console": "integratedTerminal",
             "justMyCode": true,
             "args": [
-                
+                "--BrokerIP", "195.251.117.218"
             ]
         }
     ]
