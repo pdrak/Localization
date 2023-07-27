@@ -5,6 +5,7 @@ import cv2
 import argparse
 import time
 from datetime import datetime
+import random
 
 parser = argparse.ArgumentParser(description='Broker parameters.')
 parser.add_argument('--BrokerIP', default='192.168.8.1', type=str) # 192.168.8.1
@@ -100,9 +101,9 @@ def on_message_gal(client, userdata, msg):
     cv2.imshow("Map", ex1.im)
     cv2.waitKey(10)
 
-client_vis = mqtt.Client('fromtool-loc-self')
-client_inert = mqtt.Client('fromtool-loc-ibl')
-client_gal = mqtt.Client('fromtool-loc-glt')
+client_vis = mqtt.Client('fromtool-loc-self.' + str(random.randint(0, 2000000000)))
+client_inert = mqtt.Client('fromtool-loc-ibl.' + str(random.randint(0, 2000000000)))
+client_gal = mqtt.Client('fromtool-loc-glt.' + str(random.randint(0, 2000000000)))
 
 def run():
     client_vis.connect(args.BrokerIP)
