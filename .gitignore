@@ -212,9 +212,6 @@ venv.bak/
 dmypy.json
 
 # runtimefiles
-*.png 
-*.jpg 
-*.jpeg 
 *.ply 
 *.obj 
 *.exr 
