@@ -12,7 +12,8 @@
             "console": "integratedTerminal",
             "justMyCode": true,
             "args": [
-                "--BrokerIP", "192.168.100.12"
+                "--FRID", "FR002",
+                "--BrokerIP", "195.251.117.218"
             ]
         }
     ]

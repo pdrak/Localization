@@ -46,8 +46,8 @@ class converts:
             self.pin_top_left = [45.196194652427316, 6.666884558391434]
             self.pin_bottom_left = [45.195504458015236, 6.667095560383308]
         elif self.path.endswith('./certh_salvanou.png'):
-            self.top_left = [154, 72]
-            self.bottom_left = [680, 9]
+            self.top_left = [72, 154]
+            self.bottom_left = [9, 680]
             self.pin_top_left = [40.55800225003983, 23.021687461056768]
             self.pin_bottom_left = [40.55755157396428, 23.02160291674994]
 

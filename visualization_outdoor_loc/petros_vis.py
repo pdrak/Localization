@@ -8,7 +8,7 @@ from datetime import datetime
 
 parser = argparse.ArgumentParser(description='Broker parameters.')
 parser.add_argument('--BrokerIP', default='192.168.8.1', type=str) # 192.168.8.1
-parser.add_argument('--FRID', default = 'FR002', type=str)
+parser.add_argument('--FRID', default = 'FR001', type=str)
 parser.add_argument('--image_path', default = './certh_salvanou.png',type=str, help = "It can be './fire_station.png', './certh_salvanou.png', './modane_castle.png' or './modane_map_resized.jpg'")
 parser.add_argument('--save', action="store_true", help='save session messages')
 args = parser.parse_args()
@@ -44,7 +44,7 @@ def on_message_vis(client, userdata, msg):
     jsonData = data['infoprioPayload']
     latitude = jsonData["toolData"][0]["latitude"]
     longitude = jsonData["toolData"][0]["longitude"]
-    jsonFR = data["sourceID"].split("#")[1]
+    jsonFR = data["sourceID"].split("#")[0]
     jsontime = jsonData["startTS"]
     time_diff_self.append(jsontime)
     if jsonFR == args.FRID :
@@ -65,7 +65,7 @@ def on_message_inert(client, userdata, msg):
     jsonData = data['infoprioPayload']
     latitude = jsonData["toolData"][0]["latitude"]
     longitude = jsonData["toolData"][0]["longitude"]
-    jsonFR = data["sourceID"].split("#")[1]
+    jsonFR = data["sourceID"].split("#")[0]
     jsontime = jsonData["startTS"]
     time_diff_ibl.append(jsontime)
     if jsonFR == args.FRID :
@@ -86,7 +86,7 @@ def on_message_gal(client, userdata, msg):
     jsonData = data['infoprioPayload']
     latitude = jsonData["toolData"][0]["latitude"]
     longitude = jsonData["toolData"][0]["longitude"]
-    jsonFR = data["sourceID"].split("#")[1]
+    jsonFR = data["sourceID"].split("#")[0]
     jsontime = jsonData["startTS"]
     time_diff_glt.append(jsontime)
     if jsonFR == args.FRID :
