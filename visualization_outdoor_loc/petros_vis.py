@@ -4,22 +4,25 @@ import json
 import cv2
 import argparse
 import time
-from saving_messages import obj1, obj2, obj3, create_folder, create_subfolder
 from datetime import datetime
 
 parser = argparse.ArgumentParser(description='Broker parameters.')
 parser.add_argument('--BrokerIP', default='192.168.8.1', type=str) # 192.168.8.1
 parser.add_argument('--FRID', default = 'FR002', type=str)
 parser.add_argument('--image_path', default = './certh_salvanou.png',type=str, help = "It can be './fire_station.png', './certh_salvanou.png', './modane_castle.png' or './modane_map_resized.jpg'")
+parser.add_argument('--save', action="store_true", help='save session messages')
 args = parser.parse_args()
 dtime = time.strftime("%Y%m%d-%H%M%S")
 time_diff_self = [datetime.now().isoformat()]
 time_diff_ibl = [datetime.now().isoformat()]
 time_diff_glt = [datetime.now().isoformat()]
-create_folder(jsontime = dtime)
-create_subfolder(topic='fromtool-loc-self', jsontime = dtime)
-create_subfolder(topic='fromtool-loc-ibl', jsontime = dtime)
-create_subfolder(topic='fromtool-loc-glt', jsontime = dtime)
+
+if args.save:
+    from saving_messages import obj1, obj2, obj3, create_folder, create_subfolder
+    create_folder(jsontime = dtime)
+    create_subfolder(topic='fromtool-loc-self', jsontime = dtime)
+    create_subfolder(topic='fromtool-loc-ibl', jsontime = dtime)
+    create_subfolder(topic='fromtool-loc-glt', jsontime = dtime)
 
 def on_disconnect(client, userdata, rc):
    print("Client Got Disconnected")
@@ -46,7 +49,8 @@ def on_message_vis(client, userdata, msg):
     time_diff_self.append(jsontime)
     if jsonFR == args.FRID :
         modalities_list[0] = [latitude, longitude, 'Vision'] 
-    obj1.create_file(data = data, jsontime = dtime, topic='fromtool-loc-self')
+    if args.save:
+        obj1.create_file(data = data, jsontime = dtime, topic='fromtool-loc-self')
     del time_diff_self[0]
     ex1 = converts(pin_wanted = modalities_list, path = args.image_path)  
     ex1.draw_point()
@@ -66,7 +70,8 @@ def on_message_inert(client, userdata, msg):
     time_diff_ibl.append(jsontime)
     if jsonFR == args.FRID :
         modalities_list[1] = [latitude, longitude, 'Inertio']
-    obj2.create_file(data = data, jsontime = dtime, topic='fromtool-loc-ibl')
+    if args.save:
+        obj2.create_file(data = data, jsontime = dtime, topic='fromtool-loc-ibl')
     del time_diff_ibl[0]        
     ex1 = converts(pin_wanted = modalities_list, path = args.image_path) 
     ex1.draw_point()
@@ -86,7 +91,8 @@ def on_message_gal(client, userdata, msg):
     time_diff_glt.append(jsontime)
     if jsonFR == args.FRID :
         modalities_list[2] = [latitude, longitude, 'Galileo']
-    obj3.create_file(data = data, jsontime = dtime, topic='fromtool-loc-glt')
+    if args.save:
+        obj3.create_file(data = data, jsontime = dtime, topic='fromtool-loc-glt')
     del time_diff_glt[0]           
     ex1 = converts(pin_wanted = modalities_list, path = args.image_path) 
     ex1.draw_point()
