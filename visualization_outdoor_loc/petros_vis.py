@@ -44,7 +44,7 @@ def on_message_vis(client, userdata, msg):
     jsonData = data['infoprioPayload']
     latitude = jsonData["toolData"][0]["latitude"]
     longitude = jsonData["toolData"][0]["longitude"]
-    jsonFR = data["sourceID"].split("#")[0]
+    jsonFR = data["sourceID"].split("#")[1]
     jsontime = jsonData["startTS"]
     time_diff_self.append(jsontime)
     if jsonFR == args.FRID :
@@ -65,7 +65,7 @@ def on_message_inert(client, userdata, msg):
     jsonData = data['infoprioPayload']
     latitude = jsonData["toolData"][0]["latitude"]
     longitude = jsonData["toolData"][0]["longitude"]
-    jsonFR = data["sourceID"].split("#")[0]
+    jsonFR = data["sourceID"].split("#")[1]
     jsontime = jsonData["startTS"]
     time_diff_ibl.append(jsontime)
     if jsonFR == args.FRID :
@@ -86,7 +86,7 @@ def on_message_gal(client, userdata, msg):
     jsonData = data['infoprioPayload']
     latitude = jsonData["toolData"][0]["latitude"]
     longitude = jsonData["toolData"][0]["longitude"]
-    jsonFR = data["sourceID"].split("#")[0]
+    jsonFR = data["sourceID"].split("#")[1]
     jsontime = jsonData["startTS"]
     time_diff_glt.append(jsontime)
     if jsonFR == args.FRID :
