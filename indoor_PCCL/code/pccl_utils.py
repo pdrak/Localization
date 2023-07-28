@@ -609,7 +609,6 @@ def distance_between_global_coordinates(coord_center_lat, coord_center_lon, coor
     model_lat (GPS), model_lon (GPS), model_alt (meters) = 3d model's global gps coordinates
     dyaw (radians), model_north (degrees) = right rotation. model_north is the offset of the model's forward axis (Z) with the North
 '''
-
 def transform_to_earth_coordinates(dx, dy, dz, dyaw, model_lat, model_lon, model_alt, model_north):
     # based on FASTER codebase
     r1 = 6378137
@@ -619,8 +618,16 @@ def transform_to_earth_coordinates(dx, dy, dz, dyaw, model_lat, model_lon, model
             ((r1*math.cos(model_lat*math.pi/180))**2 +(r2*math.sin(model_lat*math.pi/180))**2 ))
     
     d = math.sqrt(dx*dx + dz*dz) # distance from local 0,0
-    b = math.atan(dx/dz) * 180 / np.pi # angle on local XZ plane
-    b += model_north
+
+    if dz==0:
+        b = 90*np.sign(dx)
+    else:
+        if dz>0:
+            b = math.atan(dx/dz) * 180 / np.pi # angle on local XZ plane
+        else:
+            b = 180 + math.atan(-dx/dz) * 180 / np.pi
+
+    b += model_north % 360
     
     lat = math.degrees(math.asin( math.sin(math.radians(model_lat))*math.cos((d/R)) +
             math.cos(math.radians(model_lat))*math.sin((d/R))*math.cos(math.radians(b)) ))
@@ -633,7 +640,7 @@ def transform_to_earth_coordinates(dx, dy, dz, dyaw, model_lat, model_lon, model
     alt = model_alt - dy
     
     hea = (dyaw * 180 / np.pi + model_north) % 360
-    
+
     return lat, lon, alt, hea
 
 ################################
