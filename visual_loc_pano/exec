@@ -1,0 +1,63 @@
+#!/bin/bash
+################################
+### CERTH Drakoulis, Karavarsamis
+################################
+
+# IMPORTANT!: There is a discrepancy between DOS and UNIX carriage return (\r). This script must be UNIX encoded. e.g. Notepad++: Edit>EOL Conversion>Unix (LF)
+
+export EXTERNALIP=`curl http://ifconfig.me/ip`
+
+echo "*****************************"
+echo "** YOU ARE INSIDE: exec.sh"
+echo "** USER: " $(whoami)
+echo "** PWD: " $(pwd)
+echo "** LS: " $(ls)
+echo "** EXTERNAL IP: $EXTERNALIP"
+echo "** DISPLAY: $DISPLAY"
+echo "*****************************"
+
+# EXECUTE WHATEVER YOU WISH
+service dbus start
+service bluetooth start
+
+cp /tmp/stella_vslam/build/*.txt ./
+
+if [ "$MODE" = "MAP" ]; then
+    ./tmp/stella_vslam/build/run_camera_slam -v "/tmp/stella_vslam/build/orb_vocab.fbow" -G 0 -n 0 -c "/tmp/stella_vslam/example/aist/equirectangular.yaml" -P 0.0 -M -d 1 -H "10.5.5.9" -p 8554 --map-db-out "/tmp/stella_vslam/build/map.msg" & 
+       
+    sleep 2 && python3 /code/run_readcamera_poses.py --socket_path "/tpf_unix_sock.server"
+
+elif [ "$MODE" = "USE_MAP" ]; then
+    ./tmp/stella_vslam/build/run_camera_slam -v "/tmp/stella_vslam/build/orb_vocab.fbow" -G 0 -n 0 -c "/tmp/stella_vslam/example/aist/equirectangular.yaml" -P 0.0 -M -d 1 -H "10.5.5.9" -p 8554 --disable-mapping --map-db-in "/home/rescuer/Desktop/visual_loc_pano/map.msg" &    
+
+    sleep 2 && python3 /code/outer_slam_pano.py \
+    --debug \
+    --cap_fps $CAP_FPS \
+    --output_dir "/out" \
+    --broker_ip $BROKER_IP \
+    --socket_path "/tpf_unix_sock.server" \
+    --model_lat $MODEL_LAT \
+    --model_lon $MODEL_LON \
+    --model_alt $MODEL_ALT \
+    --model_north $MODEL_NORTH \
+    --scale_factor $SCALE_FACTOR
+
+elif [ "$MODE" = "LOC_ONESHOT" ]; then
+    ./tmp/stella_vslam/build/run_camera_slam -v "/tmp/stella_vslam/build/orb_vocab.fbow" -G 0 -n 0 -c "/tmp/stella_vslam/example/aist/equirectangular.yaml" -P 0.0 -M -d 1 -H "10.5.5.9" -p 8554 &    
+
+    sleep 2 && python3 /code/outer_slam_pano.py \
+    --debug \
+    --cap_fps $CAP_FPS \
+    --output_dir "/out" \
+    --broker_ip $BROKER_IP \
+    --socket_path "/tpf_unix_sock.server" \
+    --model_lat $MODEL_LAT \
+    --model_lon $MODEL_LON \
+    --model_alt $MODEL_ALT \
+    --model_north $MODEL_NORTH \
+    --scale_factor $SCALE_FACTOR
+fi
+
+# PREVENT DOCKER FROM EXITING
+echo "END EXEC!"
+tail -f /dev/null

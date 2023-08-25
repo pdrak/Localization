@@ -1,0 +1,22 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "razer",
+            "type": "python",
+            "request": "launch",
+            "program": "outer_slam_pano.py",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--debug",
+                "--output_dir", "/home/rescuer/Desktop/out1/",
+                "--broker_ip", "0.0.0.0",
+                "--socket_path", "/home/rescuer/stella_vslam/build/tpf_unix_sock.server"
+            ]
+        }
+    ]
+}

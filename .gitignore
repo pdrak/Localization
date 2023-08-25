@@ -224,3 +224,4 @@ save/
 dataset/
 checkpoint/
 localization_session*/
+visual_loc_pano/.Xauthority
