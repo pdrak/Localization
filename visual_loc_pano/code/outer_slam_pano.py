@@ -15,6 +15,8 @@ import datetime
 import json
 import socket
 import sys
+from PIL import Image
+from pyzbar.pyzbar import decode
 
 def setup_logger(name:str, save_dir:str, filename:str):
     logger = logging.getLogger(name)
@@ -75,6 +77,37 @@ def transform_to_earth_coordinates(dx, dy, dz, dyaw, model_lat, model_lon, model
 
     return lat, lon, alt, hea
 
+def detect_QR(equ):
+    results = []
+    found = False
+    thetaphis = [(-90,0),(0,-180),(0,-90),(0,0),(0,90),(90,0)] # cuboid decomposition
+
+    for thetaphi in thetaphis:
+        theta = thetaphi[0]
+        phi = thetaphi[1]
+
+        if found == True:
+            return (True,results[0][2])
+
+        img = equ.GetPerspective(90, theta, phi, 256, 256) # Specify parameters(FOV, theta, phi, height, width)
+        im = Image.fromarray(np.uint8(img))
+        b, g, r = im.split()
+        im = Image.merge("RGB", (r, g, b))
+
+        #im.save('qrcode_theta_%d_phi_%d.png' % (theta,phi))
+
+        ret = decode(img)
+        if ret  == []:
+            continue
+
+        for barcode in ret:
+            myData = barcode.data.decode("utf-8")
+            results.append((theta,phi,myData))
+            found = True
+            break
+
+    return (False,None)
+
 def make_json_new(toolID, sourceID, category, type, startTS, latitude=None, longitude=None, heading=None, altitude=None, mounting=None, quality=None, qualityHeading=None, outdoor=None, broadcast=True):
     json_msg= {}
     json_msg['toolID'] = toolID
@@ -108,6 +141,7 @@ if __name__ == "__main__":
     script_name = os.path.basename(__file__)
     parser = ArgumentParser(description = script_name)
     parser.add_argument("--config", is_config_file=True, help="config file")
+    parser.add_argument("--from_vs_code", action="store_true", help="flag so that the script knows it is called in vscode and not docker")
     parser.add_argument("--debug", action="store_true", help="save various intermediate files")
     parser.add_argument("--output_dir", required=True, help="path where to save output files")
     parser.add_argument("--model_lat", default=0.0, type=float, help="3d model axis origin latitude (earth degrees)")
@@ -116,11 +150,23 @@ if __name__ == "__main__":
     parser.add_argument("--model_north", default=0.0, type=float, help="3d model axis allignment to the north")
     parser.add_argument("--scale_factor", default=1.0, type=float, help="scale factor of model to reality")
     parser.add_argument("--broker_ip", help="If it exists, sends results to broker")
-    parser.add_argument("--socket_path", default="stella_vslam/build/tpf_unix_sock.server", help="path to unix-domain socket")
+    parser.add_argument("--socket_path", default="", help="path to unix-domain socket")
     parser.add_argument("--frID", default="defaultFR", help="")
-    parser.add_argument("--cap_fps", default=5.0, type=float, help="fps limiter")
+    parser.add_argument("--cap_fps", default=2.0, type=float, help="fps limiter")
     args = parser.parse_args()
     
+    # Executed in vscode only code
+    if args.from_vs_code:
+        import subprocess
+        os.environ['LD_LIBRARY_PATH'] = os.environ['LD_LIBRARY_PATH'] + ":" + "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/lib"
+        pwd = os.path.dirname(args.socket_path)
+        socket_file = os.path.basename(args.socket_path)
+
+        if os.path.exists(args.socket_path):
+            os.remove(args.socket_path)
+
+        subprocess.Popen("./run_camera_slam -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -M -d 1 -H 10.5.5.9 -p 8554 -S " + socket_file, cwd=pwd, shell=True)
+        
     # Start logging
     if args.output_dir: mkdir(args.output_dir)
     logger = setup_logger(name = "logger", save_dir = args.output_dir, filename = script_name + ".log")

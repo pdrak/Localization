@@ -77,6 +77,8 @@ RUN pip3 install --upgrade pip
 RUN pip3 install configargparse==1.5.3
 RUN pip3 install numpy==1.23.3
 RUN pip3 install paho-mqtt==1.6.1
+RUN pip3 install Pillow==10.0.0
+RUN pip3 install pyzbar==0.1.9
 
 ARG CMAKE_INSTALL_PREFIX=/usr/local
 ARG NUM_THREADS=16

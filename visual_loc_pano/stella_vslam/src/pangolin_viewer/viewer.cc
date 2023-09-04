@@ -49,7 +49,8 @@ viewer::viewer(const YAML::Node& yaml_node,
                const std::shared_ptr<stella_vslam::system>& system,
                const std::shared_ptr<stella_vslam::publish::frame_publisher>& frame_publisher,
                const std::shared_ptr<stella_vslam::publish::map_publisher>& map_publisher,
-	       const bool enable_debug)
+	       const bool enable_debug,
+	       const std::string socket_file)
     : system_(system), frame_publisher_(frame_publisher), map_publisher_(map_publisher),
       interval_ms_(1000.0f / yaml_node["fps"].as<float>(30.0)),
       viewpoint_x_(yaml_node["viewpoint_x"].as<float>(0.0)),
@@ -87,7 +88,7 @@ viewer::viewer(const YAML::Node& yaml_node,
         }
     
         server_sockaddr.sun_family = AF_UNIX;
-        strcpy(server_sockaddr.sun_path, SOCK_PATH);
+        strcpy(server_sockaddr.sun_path, socket_file.c_str());
         len = sizeof(server_sockaddr);
 
         unlink(SOCK_PATH);
@@ -201,7 +202,7 @@ void viewer::run() {
 	        for(int j = 0; j < 4; j++)
 	        {
 	            var_cpy_buff += std::to_string((float)eig_m.coeff(j,i));
-	            if(i < 15)
+	            if(j != 3 || i != 3)
 	            {
                         var_cpy_buff += ",";
 	            }

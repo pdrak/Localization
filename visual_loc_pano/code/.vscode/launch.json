@@ -12,10 +12,17 @@
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
+                "--from_vs_code",
                 "--debug",
-                "--output_dir", "/home/rescuer/Desktop/out1/",
-                "--broker_ip", "0.0.0.0",
-                "--socket_path", "/home/rescuer/stella_vslam/build/tpf_unix_sock.server"
+                "--cap_fps", "2",
+                "--output_dir", "/home/rescuer/Desktop/out/", 
+                "--broker_ip", "0.0.0.0", 
+                "--socket_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/tpf_unix_sock.server", 
+                "--model_lat", "40.55777395",
+                "--model_lon", "23.02202422", 
+                "--model_alt", "0.0", 
+                "--model_north", "0.0", 
+                "--scale_factor", "1.0"
             ]
         }
     ]

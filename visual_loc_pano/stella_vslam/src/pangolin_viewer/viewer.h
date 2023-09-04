@@ -53,7 +53,8 @@ public:
            const std::shared_ptr<stella_vslam::system>& system,
            const std::shared_ptr<stella_vslam::publish::frame_publisher>& frame_publisher,
            const std::shared_ptr<stella_vslam::publish::map_publisher>& map_publisher,
-	   const bool enable_debug);
+	   const bool enable_debug,
+	   const std::string socket_file);
     
     ~viewer();
 

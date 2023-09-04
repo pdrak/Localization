@@ -361,7 +361,8 @@ int equirectangular_tracking(const std::shared_ptr<stella_vslam::system>& slam,
 			     const std::string& save_path,
 			     const bool enable_debug,
 			     const bool enable_ultra_debug,
-                  	     const bool disable_gui) {
+                  	     const bool disable_gui,
+			     const std::string socket_file) {
 
     (void)cam_num;
     (void)scale;
@@ -375,7 +376,7 @@ int equirectangular_tracking(const std::shared_ptr<stella_vslam::system>& slam,
     // and pass the frame_publisher and the map_publisher
 #ifdef USE_PANGOLIN_VIEWER
     pangolin_viewer::viewer viewer(
-        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), enable_debug);
+        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), enable_debug, socket_file);
 #elif USE_SOCKET_PUBLISHER
     socket_publisher::publisher publisher(
         stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "SocketPublisher"), slam, slam->get_frame_publisher(), slam->get_map_publisher());
@@ -659,7 +660,8 @@ int mono_tracking(const std::shared_ptr<stella_vslam::system>& slam,
                   const std::string& mask_img_path,
                   const float scale,
                   const std::string& map_db_path,
-                  const bool disable_gui) {
+                  const bool disable_gui,
+		  const std::string socket_file) {
 
     (void)cfg;
 
@@ -670,7 +672,7 @@ int mono_tracking(const std::shared_ptr<stella_vslam::system>& slam,
     // and pass the frame_publisher and the map_publisher
 #ifdef USE_PANGOLIN_VIEWER
     pangolin_viewer::viewer viewer(
-        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), disable_gui);
+        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), disable_gui, socket_file);
 #elif USE_SOCKET_PUBLISHER
     socket_publisher::publisher publisher(
         stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "SocketPublisher"), slam, slam->get_frame_publisher(), slam->get_map_publisher());
@@ -762,14 +764,15 @@ int stereo_tracking(const std::shared_ptr<stella_vslam::system>& slam,
                     const std::string& mask_img_path,
                     const float scale,
                     const std::string& map_db_path,
-                    const bool disable_gui) {
+                    const bool disable_gui,
+		    const std::string socket_file) {
     const cv::Mat mask = mask_img_path.empty() ? cv::Mat{} : cv::imread(mask_img_path, cv::IMREAD_GRAYSCALE);
 
     // create a viewer object
     // and pass the frame_publisher and the map_publisher
 #ifdef USE_PANGOLIN_VIEWER
     pangolin_viewer::viewer viewer(
-        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), disable_gui);
+        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), disable_gui, socket_file);
 #elif USE_SOCKET_PUBLISHER
     socket_publisher::publisher publisher(
         stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "SocketPublisher"), slam, slam->get_frame_publisher(), slam->get_map_publisher());
@@ -887,6 +890,7 @@ int main(int argc, char* argv[]) {
     auto use_gpmax = op.add<popl::Implicit<bool>>("M", "usegopromax", "connect to a GoPro Max camera via WiFi", true);
     auto hostname = op.add<popl::Value<std::string>>("H", "hostname", "hostname or IP address of GoPro Max camera", "10.5.5.9");
     auto port = op.add<popl::Value<int>>("p", "portnumber", "port number of the GoPro Max", 8554);
+    auto socket_file = op.add<popl::Value<std::string>>("S","unix-socket path", "path to Unix-domain socket", "tpf_unix_sock.server");
 
     try {
         op.parse(argc, argv);
@@ -981,7 +985,8 @@ int main(int argc, char* argv[]) {
 				       save_path->value(),
 				       enable_debug->value(),
 				       enable_ultra_debug->value(),
-                                       disable_gui->value());
+                                       disable_gui->value(),
+				       socket_file->value());
     }
     else if (slam->get_camera()->setup_type_ == stella_vslam::camera::setup_type_t::Monocular)
     {
@@ -991,7 +996,8 @@ int main(int argc, char* argv[]) {
                             mask_img_path->value(),
                             scale->value(),
                             map_db_path_out->value(),
-                            disable_gui->value());
+                            disable_gui->value(),
+			    socket_file->value());
     }
     else if (slam->get_camera()->setup_type_ == stella_vslam::camera::setup_type_t::Stereo) {
         ret = stereo_tracking(slam,
@@ -1000,7 +1006,8 @@ int main(int argc, char* argv[]) {
                               mask_img_path->value(),
                               scale->value(),
                               map_db_path_out->value(),
-                              disable_gui->value());
+                              disable_gui->value(),
+			      socket_file->value());
     } else {
         throw std::runtime_error("Invalid setup type: " + slam->get_camera()->get_setup_type_string());
     }

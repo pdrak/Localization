@@ -31,7 +31,8 @@ int run(const std::shared_ptr<stella_vslam::config>& cfg,
         const bool auto_term,
         const bool eval_log,
         const std::string& map_db_path,
-        const bool disable_gui) {
+        const bool disable_gui,
+	const std::string socket_file) {
     // build a SLAM system
     auto slam = std::make_shared<stella_vslam::system>(cfg, vocab_file_path);
     bool need_initialize = false;
@@ -46,7 +47,7 @@ int run(const std::shared_ptr<stella_vslam::config>& cfg,
     // and pass the frame_publisher and the map_publisher
 #ifdef USE_PANGOLIN_VIEWER
     pangolin_viewer::viewer viewer(
-        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), false);
+        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), false, socket_file);
 #elif USE_SOCKET_PUBLISHER
     socket_publisher::publisher publisher(
         stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "SocketPublisher"), slam, slam->get_frame_publisher(), slam->get_map_publisher());
@@ -121,6 +122,8 @@ int main(int argc, char* argv[]) {
     auto eval_log = op.add<popl::Switch>("", "eval-log", "store trajectory for evaluation");
     auto map_db_path = op.add<popl::Value<std::string>>("p", "map-db", "store a map database at this path after SLAM", "");
     auto disable_gui = op.add<popl::Switch>("", "disable-gui", "run without GUI");
+    auto socket_file = op.add<popl::Value<std::string>>("S","unix-socket path", "path to Unix-domain socket", "tpf_unix_sock.server");
+
     try {
         op.parse(argc, argv);
     }
@@ -176,7 +179,8 @@ int main(int argc, char* argv[]) {
                   auto_term->is_set(),
                   eval_log->is_set(),
                   map_db_path->value(),
-                  disable_gui->value());
+                  disable_gui->value(),
+		  socket_file->value());
 
 #ifdef USE_GOOGLE_PERFTOOLS
     ProfilerStop();
