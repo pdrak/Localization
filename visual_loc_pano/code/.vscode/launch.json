@@ -5,7 +5,7 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "razer",
+            "name": "razer_one_shot",
             "type": "python",
             "request": "launch",
             "program": "outer_slam_pano.py",
@@ -14,7 +14,7 @@
             "args": [
                 "--from_vs_code",
                 "--debug",
-                "--cap_fps", "2",
+                "--cap_fps", "3",
                 "--output_dir", "/home/rescuer/Desktop/out/", 
                 "--broker_ip", "0.0.0.0", 
                 "--socket_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/tpf_unix_sock.server", 

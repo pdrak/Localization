@@ -254,7 +254,7 @@ private:
     struct sockaddr_un server_sockaddr;
     struct sockaddr_un client_sockaddr;
 
-    char buf[8192];
+    char buf[1000000];
 
     int backlog = 10;
 };

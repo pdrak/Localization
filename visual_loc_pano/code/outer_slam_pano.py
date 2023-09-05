@@ -210,7 +210,7 @@ if __name__ == "__main__":
         idx_end = -1
 
         # Read from camera
-        data = sock.recv(8192)
+        data = sock.recv(1000000)
         if len(data) == 0:
             sys.exit(1)
 
@@ -222,7 +222,12 @@ if __name__ == "__main__":
             continue
         if circ_buff[idx_start:idx_end+len('--END-BUF--')] == "":
             continue
-        nums = [float(x) for x in circ_buff[idx_start+len('--START-BUF--'):idx_end].split(',')[0:16]]
+        tokens = circ_buff[idx_start+len('--START-BUF--'):idx_end].split(',')
+        nums = [float(x) for x in tokens[0:16]]
+        image_b64 = tokens[16]
+
+
+
         if args.debug:
             print("\n" + str(nums))
             logger.info("\n" + str(nums))
