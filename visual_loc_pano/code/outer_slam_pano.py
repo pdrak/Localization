@@ -17,6 +17,10 @@ import socket
 import sys
 from PIL import Image
 from pyzbar.pyzbar import decode
+import base64
+import cv2
+from io import StringIO
+from Equirec2Perspec import Equirectangular
 
 def setup_logger(name:str, save_dir:str, filename:str):
     logger = logging.getLogger(name)
@@ -80,7 +84,12 @@ def transform_to_earth_coordinates(dx, dy, dz, dyaw, model_lat, model_lon, model
 def detect_QR(equ):
     results = []
     found = False
-    thetaphis = [(-90,0),(0,-180),(0,-90),(0,0),(0,90),(90,0)] # cuboid decomposition
+
+    #thetaphis = [(-90,0),(0,-180),(0,-90),(0,0),(0,90),(90,0)] # cuboid decomposition
+    thetaphis = []
+    for i in range(-90,90,45):
+        for j in range(-90,90,45):
+            thetaphis.append((i,j))
 
     for thetaphi in thetaphis:
         theta = thetaphi[0]
@@ -89,7 +98,7 @@ def detect_QR(equ):
         if found == True:
             return (True,results[0][2])
 
-        img = equ.GetPerspective(90, theta, phi, 256, 256) # Specify parameters(FOV, theta, phi, height, width)
+        img = equ.GetPerspective(90, theta, phi, 512, 512) # Specify parameters(FOV, theta, phi, height, width)
         im = Image.fromarray(np.uint8(img))
         b, g, r = im.split()
         im = Image.merge("RGB", (r, g, b))
@@ -155,16 +164,18 @@ if __name__ == "__main__":
     parser.add_argument("--cap_fps", default=2.0, type=float, help="fps limiter")
     args = parser.parse_args()
     
+    # Initial arrangements
+    pwd = os.path.dirname(args.socket_path)
+    socket_file = os.path.basename(args.socket_path)
+    if os.path.exists(os.path.join(pwd, ".SendImage")):
+        os.remove(os.path.join(pwd, ".SendImage"))
+
     # Executed in vscode only code
     if args.from_vs_code:
         import subprocess
         os.environ['LD_LIBRARY_PATH'] = os.environ['LD_LIBRARY_PATH'] + ":" + "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/lib"
-        pwd = os.path.dirname(args.socket_path)
-        socket_file = os.path.basename(args.socket_path)
-
         if os.path.exists(args.socket_path):
             os.remove(args.socket_path)
-
         subprocess.Popen("./run_camera_slam -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -M -d 1 -H 10.5.5.9 -p 8554 -S " + socket_file, cwd=pwd, shell=True)
         
     # Start logging
@@ -209,11 +220,12 @@ if __name__ == "__main__":
         idx_start = -1
         idx_end = -1
 
-        # Read from camera
-        data = sock.recv(1000000)
+        # Read from camera socket
+        data = sock.recv(2500000)
         if len(data) == 0:
             sys.exit(1)
 
+        # Get matrix values
         data = data.decode('utf-8')
         circ_buff += data
         idx_start = circ_buff.rfind('--START-BUF--')
@@ -224,13 +236,22 @@ if __name__ == "__main__":
             continue
         tokens = circ_buff[idx_start+len('--START-BUF--'):idx_end].split(',')
         nums = [float(x) for x in tokens[0:16]]
-        image_b64 = tokens[16]
 
-
+        # Get image - calibration mode
+        calibrating = False
+        if len(tokens) == 17:
+            calibrating = True
+            image_b64 = tokens[16][:-1] # trim /n at the end
+            bin_data = base64.b64decode(image_b64)
+            img_arr = np.asarray(bytearray(bin_data), dtype=np.uint8)
+            img_cv2 = cv2.imdecode(img_arr, cv2.IMREAD_COLOR)
+            equ = Equirectangular(img_cv2)
+            found, qr = detect_QR(equ)
 
         if args.debug:
-            print("\n" + str(nums))
-            logger.info("\n" + str(nums))
+            print("\n" + ("CALIBRATING!! " if calibrating else "") + str(nums))
+            logger.info("\n" + ("CALIBRATING!! " if calibrating else "") + str(nums))
+
         circ_buff = circ_buff.replace(circ_buff[idx_start:idx_end+len('--END-BUF--')], "")
         idx_start = -1
         idx_end = -1

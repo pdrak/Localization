@@ -244,6 +244,7 @@ private:
 
     //FILE *fp;
 
+    std::string socket_file_;
     int server_sock;
     int client_sock;
     int error;
@@ -254,7 +255,7 @@ private:
     struct sockaddr_un server_sockaddr;
     struct sockaddr_un client_sockaddr;
 
-    char buf[1000000];
+    char buf[2500000];
 
     int backlog = 10;
 };

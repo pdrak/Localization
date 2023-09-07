@@ -21,6 +21,7 @@
 #include <cstring>
 #include <unistd.h>
 #include <sys/types.h>
+#include <sys/stat.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <eigen3/Eigen/Core>
@@ -211,6 +212,7 @@ viewer::viewer(const YAML::Node& yaml_node,
       loop_detection_mode_(system->loop_detector_is_enabled()) {
     
     allow_debug = enable_debug;
+    socket_file_ = socket_file;
 
     //if(allow_debug == true)
     if(true)
@@ -220,7 +222,7 @@ viewer::viewer(const YAML::Node& yaml_node,
     	memset(&server_sockaddr, 0, sizeof(struct sockaddr_un));
         memset(&client_sockaddr, 0, sizeof(struct sockaddr_un));
 
-        memset(buf, 0, 1000000);
+        memset(buf, 0, 2500000);
 
         server_sock = socket(AF_UNIX, SOCK_STREAM, 0);
         if(server_sock == -1)
@@ -337,6 +339,10 @@ void viewer::run() {
         {
             Matrix<double,4,4> eig_m = pangolin::ToEigen<double>(gl_cam_pose_wc.Transpose());
 
+	    std::string lockfile_path_ = ".SendImage";
+
+	    bool lockfile_exists = access(lockfile_path_.c_str(), F_OK) == 0;
+
     	    std::string var_cpy_buff = "--START-BUF--";
 
             for(int i = 0; i < 4; i++)
@@ -344,27 +350,35 @@ void viewer::run() {
 	        for(int j = 0; j < 4; j++)
 	        {
 	            var_cpy_buff += std::to_string((float)eig_m.coeff(j,i));
-	            //if(j != 3 || i != 3)
-	            //{
-                    //    var_cpy_buff += ",";
-	            //}
-		    var_cpy_buff += ",";
+		    if(i != 3 || j != 3)
+		    {
+		        var_cpy_buff += ",";
+		    }
 	        }
             }
 
             // encode image from frame publisher and send it via the socket
-	    std::vector<uchar> buf_uc;
-            cv::imencode(".png", frame_publisher_->draw_frame(), buf_uc);
+	    if(lockfile_exists)
+	    {
+		var_cpy_buff += ",";
 
-	    size_t outlen;
-            unsigned char * b64enc_str = base64_encode(reinterpret_cast<unsigned char*>(buf_uc.data()), (size_t)buf_uc.size(), &outlen);
-            
-	    var_cpy_buff += std::string((char *)b64enc_str);
+	        std::vector<uchar> buf_uc;
+                cv::imencode(".bmp", frame_publisher_->draw_frame(), buf_uc);
+
+	        size_t outlen = -1;
+                unsigned char * b64enc_str = base64_encode(reinterpret_cast<unsigned char*>(buf_uc.data()), (size_t)buf_uc.size(), &outlen);
+                
+		var_cpy_buff += std::string((char *)b64enc_str);
+	        free(b64enc_str);
+            }
+	    
 	    var_cpy_buff += "--END-BUF--";
 
-	    free(b64enc_str);
-
-	    memset(buf, 0, 1000000);
+	    //
+	    //
+	    //
+            
+	    memset(buf, 0, 2500000);
             strcpy(buf, var_cpy_buff.c_str());
    
 	    //if(error != 0)
