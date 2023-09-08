@@ -153,15 +153,17 @@ if __name__ == "__main__":
     parser.add_argument("--from_vs_code", action="store_true", help="flag so that the script knows it is called in vscode and not docker")
     parser.add_argument("--debug", action="store_true", help="save various intermediate files")
     parser.add_argument("--output_dir", required=True, help="path where to save output files")
-    parser.add_argument("--model_lat", default=0.0, type=float, help="3d model axis origin latitude (earth degrees)")
-    parser.add_argument("--model_lon", default=0.0, type=float, help="3d model axis origin longtitude (earth degrees)")
-    parser.add_argument("--model_alt", default=0.0, type=float, help="3d model axis origin altimeter (meters)")
-    parser.add_argument("--model_north", default=0.0, type=float, help="3d model axis allignment to the north")
-    parser.add_argument("--scale_factor", default=1.0, type=float, help="scale factor of model to reality")
     parser.add_argument("--broker_ip", help="If it exists, sends results to broker")
     parser.add_argument("--socket_path", default="", help="path to unix-domain socket")
     parser.add_argument("--frID", default="defaultFR", help="")
-    parser.add_argument("--cap_fps", default=2.0, type=float, help="fps limiter")
+    parser.add_argument("--cap_fps", default=2.0, type=float, help="qr coordinates")
+    parser.add_argument("--qr1_lat", default=0.0, type=float, help="qr coordinates")
+    parser.add_argument("--qr1_lon", default=0.0, type=float, help="qr coordinates")
+    parser.add_argument("--qr1_alt", default=0.0, type=float, help="qr coordinates")
+    parser.add_argument("--qr2_lat", default=0.0, type=float, help="qr coordinates")
+    parser.add_argument("--qr2_lon", default=0.0, type=float, help="qr coordinates")
+    parser.add_argument("--qr2_alt", default=0.0, type=float, help="qr coordinates")
+    parser.add_argument("--use_galileo", action="store_true", help="use galileo for qr coordinates")
     args = parser.parse_args()
     
     # Initial arrangements
@@ -195,8 +197,11 @@ if __name__ == "__main__":
         client = mqtt.Client(ToolId)
         t4 = time.time()
         client.connect(args.broker_ip)
+        
         # Retrieve FRID
         msg = subscribe.simple('config-info', qos=0, retained=False, hostname=args.broker_ip)
+        print("\nRETRIEVING FRID FROM BROCKER (topic: config-info produced by DSO)...")
+        logger.info("\nRETRIEVING FRID FROM BROCKER (topic: config-info produced by DSO)...")
         time_from(t4, "CONNECTED TO BROKER", logger, args.debug)
         myGlobalMessagePayload = msg.payload.decode()
         frID = json.loads(myGlobalMessagePayload)['frID']

@@ -51,11 +51,13 @@ elif [ "$MODE" = "LOC_ONESHOT" ]; then
     --output_dir "/out" \
     --broker_ip $BROKER_IP \
     --socket_path "/tpf_unix_sock.server" \
-    --model_lat $MODEL_LAT \
-    --model_lon $MODEL_LON \
-    --model_alt $MODEL_ALT \
-    --model_north $MODEL_NORTH \
-    --scale_factor $SCALE_FACTOR
+    --qr1_lat $QR1_LAT \
+    --qr1_lon $QR1_LON \
+    --qr1_alt $QR1_ALT \
+    --qr2_lat $QR2_LAT \
+    --qr2_lon $QR2_LON \
+    --qr2_alt $QR2_ALT \
+    --use_galileo $USE_GALILEO
 fi
 
 # PREVENT DOCKER FROM EXITING

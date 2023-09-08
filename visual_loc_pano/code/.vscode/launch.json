@@ -14,15 +14,17 @@
             "args": [
                 "--from_vs_code",
                 "--debug",
-                "--cap_fps", "3",
+                "--cap_fps", "2",
                 "--output_dir", "/home/rescuer/Desktop/out/", 
                 "--broker_ip", "0.0.0.0", 
                 "--socket_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/tpf_unix_sock.server", 
-                "--model_lat", "40.55777395",
-                "--model_lon", "23.02202422", 
-                "--model_alt", "0.0", 
-                "--model_north", "0.0", 
-                "--scale_factor", "1.0"
+                "--qr1_lat", "40.557833899717856",
+                "--qr1_lon", "23.0220689859009",
+                "--qr1_alt", "1.9",
+                "--qr2_lat", "40.557731679992216",
+                "--qr2_lon", "23.02202569187514",
+                "--qr2_alt", "1.9",
+                "--use_galileo",
             ]
         }
     ]
