@@ -266,7 +266,7 @@ if __name__ == "__main__":
                                                             0, args.model_lat, args.model_lon, args.model_alt, args.model_north)
         
         # Make JSON and send to broker
-        json_msg = make_json_new(ToolId, frID+"#FR", "VisualSelfLoc#FRLocation", "SelfLocData", "timestamp", lat, lon, hea, alt, "helmet")
+        json_msg = make_json_new(ToolId, frID+"#FR", "VisualSelfLoc#FRLocation", datetime.datetime.utcnow(), "timestamp", lat, lon, hea, alt, "helmet")
         mkdir(os.path.join(args.output_dir, str(frame_count)))
         with open(os.path.join(args.output_dir, str(frame_count), "best.json"), 'w', newline='') as json_file:
             json_file.write(json_msg)
