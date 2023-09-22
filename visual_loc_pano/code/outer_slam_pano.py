@@ -293,11 +293,14 @@ if __name__ == "__main__":
 
     # Core loop
     frame_count = 1
-    local_point1 = (0,0)
-    local_point2 = (1,1)
-    local_point3 = (2,2)
+    local_point1 = None
+    local_point2 = None
+    local_point3 = None
     previous_lat_lon = (args.qr3_lat, args.qr3_lon)
     total_distance_m = 0.0
+    speed = 0.0
+    hea = 0.0
+    dist = 0.0
     while True:
         t0 = time.time()
         circ_buff = ""
@@ -376,7 +379,7 @@ if __name__ == "__main__":
             dist = GD((lat, lon), previous_lat_lon).m
             previous_lat_lon = (lat, lon)
             total_distance_m += dist
-            alt = 0.123
+            alt = 0
             speed = 0.123
             hea = 0.123
 
