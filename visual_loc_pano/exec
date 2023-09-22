@@ -36,11 +36,16 @@ elif [ "$MODE" = "USE_MAP" ]; then
     --output_dir "/out" \
     --broker_ip $BROKER_IP \
     --socket_path "/tpf_unix_sock.server" \
-    --model_lat $MODEL_LAT \
-    --model_lon $MODEL_LON \
-    --model_alt $MODEL_ALT \
-    --model_north $MODEL_NORTH \
-    --scale_factor $SCALE_FACTOR
+    --qr1_lat $QR1_LAT \
+    --qr1_lon $QR1_LON \
+    --qr1_alt $QR1_ALT \
+    --qr2_lat $QR2_LAT \
+    --qr2_lon $QR2_LON \
+    --qr2_alt $QR2_ALT \
+    --qr3_lat $QR3_LAT \
+    --qr3_lon $QR3_LON \
+    --qr3_alt $QR3_ALT \
+    --use_galileo $USE_GALILEO
 
 elif [ "$MODE" = "LOC_ONESHOT" ]; then
     ./tmp/stella_vslam/build/run_camera_slam -v "/tmp/stella_vslam/build/orb_vocab.fbow" -G 0 -n 0 -c "/tmp/stella_vslam/example/aist/equirectangular.yaml" -P 0.0 -M -d 1 -H "10.5.5.9" -p 8554 &    
@@ -57,6 +62,9 @@ elif [ "$MODE" = "LOC_ONESHOT" ]; then
     --qr2_lat $QR2_LAT \
     --qr2_lon $QR2_LON \
     --qr2_alt $QR2_ALT \
+    --qr3_lat $QR3_LAT \
+    --qr3_lon $QR3_LON \
+    --qr3_alt $QR3_ALT \
     --use_galileo $USE_GALILEO
 fi
 

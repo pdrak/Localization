@@ -1,6 +1,6 @@
-################################
+#################################
 ### CERTH Drakoulis, Karavarsamis
-################################
+#################################
 
 import time
 import os
@@ -21,6 +21,13 @@ import base64
 import cv2
 from io import StringIO
 from Equirec2Perspec import Equirectangular
+from pynput import keyboard
+from geopy.distance import geodesic as GD
+
+# Global variables
+frID = None
+found = False
+qr = None
 
 def setup_logger(name:str, save_dir:str, filename:str):
     logger = logging.getLogger(name)
@@ -47,7 +54,7 @@ def time_from(start_time, description, logger, debug=True):
         logger.info("\n" + description + ": " + delta_str)
     return end_time
 
-def transform_to_earth_coordinates(dx, dy, dz, dyaw, model_lat, model_lon, model_alt, model_north):
+def _transform_to_earth_coordinates(dx, dy, dz, dyaw, model_lat, model_lon, model_alt, model_north):
     # based on FASTER codebase
     r1 = 6378137
     r2 = 6356752
@@ -85,17 +92,22 @@ def detect_QR(equ):
     results = []
     found = False
 
-    #thetaphis = [(-90,0),(0,-180),(0,-90),(0,0),(0,90),(90,0)] # cuboid decomposition
-    thetaphis = []
-    for i in range(-90,90,45):
-        for j in range(-90,90,45):
-            thetaphis.append((i,j))
+    thetaphis = [(-90,0),(0,-180),(0,-90),(0,0),(0,90),(90,0)] # cuboid decomposition
 
     for thetaphi in thetaphis:
         theta = thetaphi[0]
         phi = thetaphi[1]
 
         if found == True:
+            if results[0][2] == "1":
+                print("\nFOUND QR1!")
+                logger.info("\nFOUND QR1!")
+            elif results[0][2] == "2":
+                print("\nFOUND QR2!")
+                logger.info("\nFOUND QR2!")
+            elif results[0][2] == "3":
+                print("\nFOUND QR3!")
+                logger.info("\nFOUND QR3!")
             return (True,results[0][2])
 
         img = equ.GetPerspective(90, theta, phi, 512, 512) # Specify parameters(FOV, theta, phi, height, width)
@@ -144,6 +156,57 @@ def make_json_new(toolID, sourceID, category, type, startTS, latitude=None, long
      
     return json.dumps(json_msg)
 
+def placeholder(lat, lon, frame_count):
+    return lat+frame_count*0.00005, lon+frame_count*0.00005
+
+def on_receiving_remote_msg(client, userdata, msg):
+    global frID
+    global found
+    global qr
+    msg  = msg.payload.decode()
+    msg = json.loads(msg)
+    _frID = msg["sourceID"].split("#")[0]
+    if _frID == frID:
+        if msg["QR"] == "1":
+            found = True
+            qr = "1"
+            print("\nFOUND QR1!")
+            logger.info("\nFOUND QR1!")
+        elif msg["QR"] == "2":
+            found = True
+            qr = "2"
+            print("\nFOUND QR2!")
+            logger.info("\nFOUND QR2!")
+        elif msg["QR"] == "3":
+            found = True
+            qr = "3"
+            print("\nFOUND QR3!")
+            logger.info("\nFOUND QR3!")
+
+def on_press(key):
+    global found
+    global qr
+    try:
+        if key.char == "1":
+            found = True
+            qr = "1"
+            print("\nFOUND QR1!")
+            logger.info("\nFOUND QR1!")
+        elif key.char == "2":
+            found = True
+            qr = "2"
+            print("\nFOUND QR2!")
+            logger.info("\nFOUND QR2!")
+        elif key.char == "3":
+            found = True
+            qr = "3"
+            print("\nFOUND QR3!")
+            logger.info("\nFOUND QR3!")
+
+    except AttributeError:
+        print('special key {0} pressed'.format(
+            key))
+
 if __name__ == "__main__":
     
     # Parse arguments
@@ -156,21 +219,27 @@ if __name__ == "__main__":
     parser.add_argument("--broker_ip", help="If it exists, sends results to broker")
     parser.add_argument("--socket_path", default="", help="path to unix-domain socket")
     parser.add_argument("--frID", default="defaultFR", help="")
-    parser.add_argument("--cap_fps", default=2.0, type=float, help="qr coordinates")
-    parser.add_argument("--qr1_lat", default=0.0, type=float, help="qr coordinates")
-    parser.add_argument("--qr1_lon", default=0.0, type=float, help="qr coordinates")
-    parser.add_argument("--qr1_alt", default=0.0, type=float, help="qr coordinates")
-    parser.add_argument("--qr2_lat", default=0.0, type=float, help="qr coordinates")
-    parser.add_argument("--qr2_lon", default=0.0, type=float, help="qr coordinates")
-    parser.add_argument("--qr2_alt", default=0.0, type=float, help="qr coordinates")
+    parser.add_argument("--cap_fps", default=1.0, type=float, help="qr coordinates")
+    parser.add_argument("--qr1_lat", required=True, type=float, help="qr coordinates")
+    parser.add_argument("--qr1_lon", required=True, type=float, help="qr coordinates")
+    parser.add_argument("--qr1_alt", default=1.9, type=float, help="qr coordinates")
+    parser.add_argument("--qr2_lat", required=True, type=float, help="qr coordinates")
+    parser.add_argument("--qr2_lon", required=True, type=float, help="qr coordinates")
+    parser.add_argument("--qr2_alt", default=1.9, type=float, help="qr coordinates")
+    parser.add_argument("--qr3_lat", required=True, type=float, help="qr coordinates")
+    parser.add_argument("--qr3_lon", required=True, type=float, help="qr coordinates")
+    parser.add_argument("--qr3_alt", default=1.9, type=float, help="qr coordinates")
     parser.add_argument("--use_galileo", action="store_true", help="use galileo for qr coordinates")
     args = parser.parse_args()
     
     # Initial arrangements
     pwd = os.path.dirname(args.socket_path)
     socket_file = os.path.basename(args.socket_path)
-    if os.path.exists(os.path.join(pwd, ".SendImage")):
-        os.remove(os.path.join(pwd, ".SendImage"))
+    if not os.path.exists(os.path.join(pwd, ".SendImage")):
+        # Oso yparxei to .SendImage to c++ code tou Stella, stelnei kai tin eikona.
+        open(os.path.join(pwd, ".SendImage"), "w").close()
+    listener = keyboard.Listener(on_press=on_press)
+    listener.start()
 
     # Executed in vscode only code
     if args.from_vs_code:
@@ -206,6 +275,11 @@ if __name__ == "__main__":
         myGlobalMessagePayload = msg.payload.decode()
         frID = json.loads(myGlobalMessagePayload)['frID']
 
+        # Subscribe the existing client to the remote control topic
+        client.subscribe(topic='fromtool-android-app', qos=0)
+        client.on_message = on_receiving_remote_msg
+        client.loop_start() # Non-blocking
+
     # Connection to camera
     t3 = time.time()
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -219,6 +293,11 @@ if __name__ == "__main__":
 
     # Core loop
     frame_count = 1
+    local_point1 = (0,0)
+    local_point2 = (1,1)
+    local_point3 = (2,2)
+    previous_lat_lon = (args.qr3_lat, args.qr3_lon)
+    total_distance_m = 0.0
     while True:
         t0 = time.time()
         circ_buff = ""
@@ -251,30 +330,66 @@ if __name__ == "__main__":
             img_arr = np.asarray(bytearray(bin_data), dtype=np.uint8)
             img_cv2 = cv2.imdecode(img_arr, cv2.IMREAD_COLOR)
             equ = Equirectangular(img_cv2)
-            found, qr = detect_QR(equ)
+
+            if not found:
+                found, qr = detect_QR(equ)
+
+            if found and qr == "1":
+                local_point1 = (nums[3], nums[11])
+                found = False
+                qr = None
+            elif found and qr == "2":
+                local_point2 = (nums[3], nums[11])
+                found = False
+                qr = None
+            elif found and qr == "3":
+                local_point3 = (nums[3], nums[11])
+                found = False
+                qr = None
+            else:
+                found = False
+                qr = None
+
+            # Terminate calibration
+            if local_point1 != None and local_point2 != None and local_point3 != None \
+            and local_point1 != local_point2 and local_point1 != local_point3 and local_point2 != local_point3:
+                if os.path.exists(os.path.join(pwd, ".SendImage")):
+                    os.remove(os.path.join(pwd, ".SendImage"))
+                client.unsubscribe('fromtool-android-app')
+                listener.stop()
+                print("\n****** FINISHED CALIBRATION! Local Coordinates: QR1[{}, {}] QR2[{}, {}] QR3[{}, {}] ******".format(local_point1[0], local_point1[1], local_point2[0], local_point2[1], local_point3[0], local_point3[1]))
+                logger.info("\n****** FINISHED CALIBRATION! Local Coordinates: QR1[{}, {}] QR2[{}, {}] QR3[{}, {}] ******".format(local_point1[0], local_point1[1], local_point2[0], local_point2[1], local_point3[0], local_point3[1]))
 
         if args.debug:
-            print("\n" + ("CALIBRATING!! " if calibrating else "") + str(nums))
-            logger.info("\n" + ("CALIBRATING!! " if calibrating else "") + str(nums))
+            print("\n" + ("CALIBRATING! QR[" + ("1:NONE" if local_point1==None else "1:FOUND") + ", " + ("2:NONE" if local_point2==None else "2:FOUND") + ", " + ("3:NONE" if local_point3==None else "3:FOUND") + "] " if calibrating else "CALIBRATED! ") + "Local Coordinates: [" + str(nums[3]) + ", " + str(nums[11]) + "]")
+            logger.info("\n" + ("CALIBRATING! QR[" + ("1:NONE" if local_point1==None else "1:FOUND") + ", " + ("2:NONE" if local_point2==None else "2:FOUND") + ", " + ("3:NONE" if local_point3==None else "3:FOUND") + "] " if calibrating else "CALIBRATED! ") + "Local Coordinates: [" + str(nums[3]) + ", " + str(nums[11]) + "]")
 
         circ_buff = circ_buff.replace(circ_buff[idx_start:idx_end+len('--END-BUF--')], "")
         idx_start = -1
         idx_end = -1
         
         # Transform to global coordiantes
-        lat, lon, alt, hea = transform_to_earth_coordinates(args.scale_factor*nums[3], 0, args.scale_factor*nums[11], \
-                                                            0, args.model_lat, args.model_lon, args.model_alt, args.model_north)
-        
-        # Make JSON and send to broker
-        json_msg = make_json_new(ToolId, frID+"#FR", "VisualSelfLoc#FRLocation", "SelfLocData", "timestamp", lat, lon, hea, alt, "helmet")
-        mkdir(os.path.join(args.output_dir, str(frame_count)))
-        with open(os.path.join(args.output_dir, str(frame_count), "best.json"), 'w', newline='') as json_file:
-            json_file.write(json_msg)
-        if args.broker_ip:
-            client.publish(PublishingTopic, json_msg)
+        if local_point1 != None and local_point2 != None and local_point3 != None \
+        and local_point1 != local_point2 and local_point1 != local_point3 and local_point2 != local_point3:
+            
+            lat, lon = placeholder(args.qr1_lat, args.qr1_lon, frame_count)
+            dist = GD((lat, lon), previous_lat_lon).m
+            previous_lat_lon = (lat, lon)
+            total_distance_m += dist
+            alt = 0.123
+            speed = 0.123
+            hea = 0.123
+
+            # Make JSON and send to broker
+            json_msg = make_json_new(ToolId, frID+"#FR", "VisualSelfLoc#FRLocation", "SelfLocData", "timestamp", lat, lon, hea, alt, "helmet")
+            mkdir(os.path.join(args.output_dir, str(frame_count)))
+            with open(os.path.join(args.output_dir, str(frame_count), "best.json"), 'w', newline='') as json_file:
+                json_file.write(json_msg)
+            if args.broker_ip:
+                client.publish(PublishingTopic, json_msg)
         
         # Prepare for next frame
-        frame_time = time_from(t0, "*** LOOP " + str(frame_count) + " TOTAL TIME", logger, args.debug)
+        frame_time = time_from(t0, "*** LOOP: " + str(frame_count) + " | SPEED: " + str(round(speed, 1)) + "m/s | HEADING: " + str(round(hea, 1)) + "\u00b0 | TOTAL DISTANCE: " + str(round(total_distance_m, 2)) + "m (+" + str(round(dist ,2)) + "m) | TOTAL TIME", logger, args.debug)
         frame_count += 1
         wait_for = 1.0 / args.cap_fps - frame_time
         if wait_for > 0:
