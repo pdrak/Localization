@@ -3,10 +3,12 @@
 #################################
 
 import time
+import datetime
 import os
 from configargparse import ArgumentParser
 import pprint
 import numpy as np
+import numpy.linalg as npl
 import paho.mqtt.subscribe as subscribe
 import errno
 import math
@@ -23,6 +25,7 @@ from io import StringIO
 from Equirec2Perspec import Equirectangular
 from pynput import keyboard
 from geopy.distance import geodesic as GD
+from geographiclib.geodesic import Geodesic
 
 # Global variables
 frID = None
@@ -53,40 +56,6 @@ def time_from(start_time, description, logger, debug=True):
         print("\n" + description + ": " + delta_str)
         logger.info("\n" + description + ": " + delta_str)
     return end_time
-
-def _transform_to_earth_coordinates(dx, dy, dz, dyaw, model_lat, model_lon, model_alt, model_north):
-    # based on FASTER codebase
-    r1 = 6378137
-    r2 = 6356752
-    
-    R = math.sqrt( ( (r1**2*math.cos(model_lat*math.pi/180))**2 + (r2**2*math.sin(model_lat*math.pi/180))**2) /
-            ((r1*math.cos(model_lat*math.pi/180))**2 +(r2*math.sin(model_lat*math.pi/180))**2 ))
-    
-    d = math.sqrt(dx*dx + dz*dz) # distance from local 0,0
-
-    if dz==0:
-        b = 90*np.sign(dx)
-    else:
-        if dz>0:
-            b = math.atan(dx/dz) * 180 / np.pi # angle on local XZ plane
-        else:
-            b = 180 + math.atan(-dx/dz) * 180 / np.pi
-
-    b += model_north % 360
-    
-    lat = math.degrees(math.asin( math.sin(math.radians(model_lat))*math.cos((d/R)) +
-            math.cos(math.radians(model_lat))*math.sin((d/R))*math.cos(math.radians(b)) ))
-    
-    lon = model_lon + math.degrees(math.atan2( 
-            math.sin(math.radians(b))*math.sin( (d/R))*math.cos(math.radians(model_lat)),
-            math.cos( (d/R))-math.sin(math.radians(model_lat))*math.sin(math.radians(lat)) 
-            ))
-    
-    alt = model_alt - dy
-    
-    hea = (dyaw * 180 / np.pi + model_north) % 360
-
-    return lat, lon, alt, hea
 
 def detect_QR(equ):
     results = []
@@ -156,8 +125,13 @@ def make_json_new(toolID, sourceID, category, type, startTS, latitude=None, long
      
     return json.dumps(json_msg)
 
-def placeholder(lat, lon, frame_count):
-    return lat+frame_count*0.00005, lon+frame_count*0.00005
+def xy2latlon(qLL, QR1, QR2, QR3, QR1_c, QR2_c, QR3_c):
+    L = np.matrix([[QR1[0], QR2[0], QR3[0]],[QR1[1], QR2[1], QR3[1]],[1, 1, 1]])
+    C = np.matrix([[QR1_c[0], QR2_c[0], QR3_c[0]],[QR1_c[1], QR2_c[1], QR3_c[1]],[1, 1, 1]])
+    T = C*npl.inv(L)
+    Tinv = npl.inv(T)
+    qLL_T = Tinv * np.matrix([qLL[0],qLL[1],1]).T
+    return float(qLL_T[0]), float(qLL_T[1]) # lat, lon
 
 def on_receiving_remote_msg(client, userdata, msg):
     global frID
@@ -297,10 +271,12 @@ if __name__ == "__main__":
     local_point2 = None
     local_point3 = None
     previous_lat_lon = (args.qr3_lat, args.qr3_lon)
+    previous_lat_lon_time = time.time()
     total_distance_m = 0.0
     speed = 0.0
     hea = 0.0
     dist = 0.0
+    scale_loc2met = 0.0
     while True:
         t0 = time.time()
         circ_buff = ""
@@ -360,12 +336,13 @@ if __name__ == "__main__":
                     os.remove(os.path.join(pwd, ".SendImage"))
                 client.unsubscribe('fromtool-android-app')
                 listener.stop()
-                print("\n****** FINISHED CALIBRATION! Local Coordinates: QR1[{}, {}] QR2[{}, {}] QR3[{}, {}] ******".format(local_point1[0], local_point1[1], local_point2[0], local_point2[1], local_point3[0], local_point3[1]))
-                logger.info("\n****** FINISHED CALIBRATION! Local Coordinates: QR1[{}, {}] QR2[{}, {}] QR3[{}, {}] ******".format(local_point1[0], local_point1[1], local_point2[0], local_point2[1], local_point3[0], local_point3[1]))
+                scale_loc2met = GD((args.qr1_lat, args.qr1_lon), (args.qr2_lat, args.qr2_lon)).m / math.dist([local_point1[0],local_point1[1]], [local_point2[0],local_point2[1]])
+                print("\n****** FINISHED CALIBRATION! Local Coordinates: QR1[{}, {}] QR2[{}, {}] QR3[{}, {}] 1 local unit = {} meters ******".format(local_point1[0], local_point1[1], local_point2[0], local_point2[1], local_point3[0], local_point3[1], scale_loc2met))
+                logger.info("\n****** FINISHED CALIBRATION! Local Coordinates: QR1[{}, {}] QR2[{}, {}] QR3[{}, {}] 1 local unit = {} meters ******".format(local_point1[0], local_point1[1], local_point2[0], local_point2[1], local_point3[0], local_point3[1], scale_loc2met))
 
         if args.debug:
-            print("\n" + ("CALIBRATING! QR[" + ("1:NONE" if local_point1==None else "1:FOUND") + ", " + ("2:NONE" if local_point2==None else "2:FOUND") + ", " + ("3:NONE" if local_point3==None else "3:FOUND") + "] " if calibrating else "CALIBRATED! ") + "Local Coordinates: [" + str(nums[3]) + ", " + str(nums[11]) + "]")
-            logger.info("\n" + ("CALIBRATING! QR[" + ("1:NONE" if local_point1==None else "1:FOUND") + ", " + ("2:NONE" if local_point2==None else "2:FOUND") + ", " + ("3:NONE" if local_point3==None else "3:FOUND") + "] " if calibrating else "CALIBRATED! ") + "Local Coordinates: [" + str(nums[3]) + ", " + str(nums[11]) + "]")
+            print("\n" + ("CALIBRATING! QR[" + ("1:NONE" if local_point1==None else "1:FOUND") + ", " + ("2:NONE" if local_point2==None else "2:FOUND") + ", " + ("3:NONE" if local_point3==None else "3:FOUND") + "] " if calibrating else "CALIBRATED! ") + "Local Coordinates: [x:" + str(nums[3]) + ", y:" + str(nums[11]) + ", h:" + str(nums[7])  + "]")
+            logger.info("\n" + ("CALIBRATING! QR[" + ("1:NONE" if local_point1==None else "1:FOUND") + ", " + ("2:NONE" if local_point2==None else "2:FOUND") + ", " + ("3:NONE" if local_point3==None else "3:FOUND") + "] " if calibrating else "CALIBRATED! ") + "Local Coordinates: [x:" + str(nums[3]) + ", y:" + str(nums[11]) + ", h:" + str(nums[7])  + "]")
 
         circ_buff = circ_buff.replace(circ_buff[idx_start:idx_end+len('--END-BUF--')], "")
         idx_start = -1
@@ -374,17 +351,21 @@ if __name__ == "__main__":
         # Transform to global coordiantes
         if local_point1 != None and local_point2 != None and local_point3 != None \
         and local_point1 != local_point2 and local_point1 != local_point3 and local_point2 != local_point3:
-            
-            lat, lon = placeholder(args.qr1_lat, args.qr1_lon, frame_count)
+            lat, lon = xy2latlon((nums[3],nums[11]), \
+                (args.qr1_lat,args.qr1_lon), (args.qr2_lat,args.qr2_lon), (args.qr3_lat,args.qr3_lon), \
+                local_point1, local_point2, local_point3)
             dist = GD((lat, lon), previous_lat_lon).m
-            previous_lat_lon = (lat, lon)
             total_distance_m += dist
-            alt = 0
-            speed = 0.123
-            hea = 0.123
+            hea = Geodesic.WGS84.Inverse(previous_lat_lon[0], previous_lat_lon[1], lat, lon)['azi1'] # outputs [-180,180]
+            if hea < 0:
+                hea = 360 + hea # convert to [0,360]
+            speed = dist / (time.time() - previous_lat_lon_time)
+            previous_lat_lon = (lat, lon)
+            previous_lat_lon_time = time.time()
+            alt = (args.qr1_alt + args.qr2_alt + args.qr3_alt) / 3 + nums[7] * scale_loc2met
 
             # Make JSON and send to broker
-            json_msg = make_json_new(ToolId, frID+"#FR", "VisualSelfLoc#FRLocation", "SelfLocData", "timestamp", lat, lon, hea, alt, "helmet")
+            json_msg = make_json_new(ToolId, frID+"#FR", "VisualSelfLoc#FRLocation", "SelfLocData", datetime.datetime.utcnow().isoformat(), lat, lon, hea, alt, "helmet")
             mkdir(os.path.join(args.output_dir, str(frame_count)))
             with open(os.path.join(args.output_dir, str(frame_count), "best.json"), 'w', newline='') as json_file:
                 json_file.write(json_msg)
