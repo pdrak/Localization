@@ -192,17 +192,25 @@ if __name__ == "__main__":
     parser.add_argument("--output_dir", required=True, help="path where to save output files")
     parser.add_argument("--broker_ip", help="If it exists, sends results to broker")
     parser.add_argument("--socket_path", default="", help="path to unix-domain socket")
+    parser.add_argument("--stella_lib_path", default="test", help="path to stella built lib. REQUIRED if from_vs_code==True")
+    parser.add_argument("--map", help="path to stella pre-scanned map")
     parser.add_argument("--frID", default="defaultFR", help="")
     parser.add_argument("--cap_fps", default=1.0, type=float, help="qr coordinates")
     parser.add_argument("--qr1_lat", required=True, type=float, help="qr coordinates")
     parser.add_argument("--qr1_lon", required=True, type=float, help="qr coordinates")
-    parser.add_argument("--qr1_alt", default=1.9, type=float, help="qr coordinates")
+    parser.add_argument("--qr1_alt", default=1.9, type=float, help="qr altitude")
+    parser.add_argument("--qr1_x", type=float, help="qr local coordinates")
+    parser.add_argument("--qr1_y", type=float, help="qr local coordinates")
     parser.add_argument("--qr2_lat", required=True, type=float, help="qr coordinates")
     parser.add_argument("--qr2_lon", required=True, type=float, help="qr coordinates")
-    parser.add_argument("--qr2_alt", default=1.9, type=float, help="qr coordinates")
+    parser.add_argument("--qr2_alt", default=1.9, type=float, help="qr altitude")
+    parser.add_argument("--qr2_x", type=float, help="qr local coordinates")
+    parser.add_argument("--qr2_y", type=float, help="qr local coordinates")
     parser.add_argument("--qr3_lat", required=True, type=float, help="qr coordinates")
     parser.add_argument("--qr3_lon", required=True, type=float, help="qr coordinates")
-    parser.add_argument("--qr3_alt", default=1.9, type=float, help="qr coordinates")
+    parser.add_argument("--qr3_alt", default=1.9, type=float, help="qr altitude")
+    parser.add_argument("--qr3_x", type=float, help="qr local coordinates")
+    parser.add_argument("--qr3_y", type=float, help="qr local coordinates")
     parser.add_argument("--use_galileo", action="store_true", help="use galileo for qr coordinates")
     args = parser.parse_args()
     
@@ -218,10 +226,13 @@ if __name__ == "__main__":
     # Executed in vscode only code
     if args.from_vs_code:
         import subprocess
-        os.environ['LD_LIBRARY_PATH'] = os.environ['LD_LIBRARY_PATH'] + ":" + "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/lib"
+        os.environ['LD_LIBRARY_PATH'] = os.environ['LD_LIBRARY_PATH'] + ":" + args.stella_lib_path
         if os.path.exists(args.socket_path):
             os.remove(args.socket_path)
-        subprocess.Popen("./run_camera_slam -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -M -d 1 -H 10.5.5.9 -p 8554 -S " + socket_file, cwd=pwd, shell=True)
+        if not args.map:
+            subprocess.Popen("./run_camera_slam -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -M -d 1 -H 10.5.5.9 -p 8554 -S " + socket_file, cwd=pwd, shell=True)
+        else:
+            subprocess.Popen("./run_camera_slam -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -M -d 1 -H 10.5.5.9 -p 8554 -S " + socket_file + " --disable-mapping --map-db-in " + args.map, cwd=pwd, shell=True)
         
     # Start logging
     if args.output_dir: mkdir(args.output_dir)
@@ -267,9 +278,9 @@ if __name__ == "__main__":
 
     # Core loop
     frame_count = 1
-    local_point1 = None
-    local_point2 = None
-    local_point3 = None
+    local_point1 = None if (not args.qr1_x or not args.qr1_y) else (args.qr1_x, args.qr1_y) 
+    local_point2 = None if (not args.qr2_x or not args.qr2_y) else (args.qr2_x, args.qr2_y) 
+    local_point3 = None if (not args.qr3_x or not args.qr3_y) else (args.qr3_x, args.qr3_y) 
     previous_lat_lon = (args.qr3_lat, args.qr3_lon)
     previous_lat_lon_time = time.time()
     total_distance_m = 0.0

@@ -39,12 +39,18 @@ elif [ "$MODE" = "USE_MAP" ]; then
     --qr1_lat $QR1_LAT \
     --qr1_lon $QR1_LON \
     --qr1_alt $QR1_ALT \
+    \
+    \
     --qr2_lat $QR2_LAT \
     --qr2_lon $QR2_LON \
     --qr2_alt $QR2_ALT \
+    \
+    \
     --qr3_lat $QR3_LAT \
     --qr3_lon $QR3_LON \
     --qr3_alt $QR3_ALT \
+    \
+    \
     --use_galileo $USE_GALILEO
 
 elif [ "$MODE" = "LOC_ONESHOT" ]; then
