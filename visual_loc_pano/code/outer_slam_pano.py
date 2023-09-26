@@ -373,7 +373,7 @@ if __name__ == "__main__":
             speed = dist / (time.time() - previous_lat_lon_time)
             previous_lat_lon = (lat, lon)
             previous_lat_lon_time = time.time()
-            alt = (args.qr1_alt + args.qr2_alt + args.qr3_alt) / 3 + nums[7] * scale_loc2met
+            alt = (args.qr1_alt + args.qr2_alt + args.qr3_alt) / 3 - nums[7] * scale_loc2met # local height axis is negative
 
             # Make JSON and send to broker
             json_msg = make_json_new(ToolId, frID+"#FR", "VisualSelfLoc#FRLocation", "SelfLocData", datetime.datetime.utcnow().isoformat(), lat, lon, hea, alt, "helmet")

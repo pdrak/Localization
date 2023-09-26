@@ -5,7 +5,7 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "razer_one_shot",
+            "name": "linux_one_shot",
             "type": "python",
             "request": "launch",
             "program": "outer_slam_pano.py",
@@ -32,7 +32,7 @@
             ]
         },
         {
-            "name": "razer_use_map",
+            "name": "linux_use_map",
             "type": "python",
             "request": "launch",
             "program": "outer_slam_pano.py",
@@ -66,7 +66,7 @@
             ]
         },
         {
-            "name": "petros_one_shot",
+            "name": "windows_one_shot",
             "type": "python",
             "request": "launch",
             "program": "outer_slam_pano.py",
@@ -93,7 +93,7 @@
             ]
         },
         {
-            "name": "petros_use_map",
+            "name": "windows_use_map",
             "type": "python",
             "request": "launch",
             "program": "outer_slam_pano.py",
