@@ -15,7 +15,6 @@ export QR2_ALT="1.9"
 export QR3_LAT="40.55798197609298"
 export QR3_LON="23.022104546800165"
 export QR3_ALT="1.9"
-export USE_GALILEO=FALSE
 export MODE="LOC_ONESHOT"
 
 sudo docker run \
@@ -32,7 +31,6 @@ sudo docker run \
     --env QR3_LAT=$QR3_LAT \
     --env QR3_LON=$QR3_LON \
     --env QR3_ALT=$QR3_ALT \
-    --env USE_GALILEO=$USE_GALILEO \
     --env MODE=$MODE \
     --name visual_loc_pano docker.rescuer.inov.pt/visual_loc_pano:latest
     

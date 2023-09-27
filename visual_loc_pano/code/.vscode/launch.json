@@ -19,6 +19,33 @@
                 "--broker_ip", "0.0.0.0", 
                 "--socket_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/tpf_unix_sock.server",
                 "--stella_lib_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/lib", 
+                "--qr1_lat", "40.5578374",
+                "--qr1_lon", "23.0220602",
+                "--qr1_alt", "1.9",
+                "--qr2_lat", "40.5578705",
+                "--qr2_lon", "23.0219697",
+                "--qr2_alt", "1.9",
+                "--qr3_lat", "40.5578288",
+                "--qr3_lon", "23.0219523",
+                "--qr3_alt", "1.9",
+            ]
+        },
+        {
+            "name": "linux_use_map",
+            "type": "python",
+            "request": "launch",
+            "program": "outer_slam_pano.py",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--from_vs_code",
+                "--debug",
+                "--cap_fps", "1",
+                "--output_dir", "/home/rescuer/Desktop/out/", 
+                "--broker_ip", "0.0.0.0", 
+                "--socket_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/tpf_unix_sock.server",
+                "--stella_lib_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/lib", 
+                "--map", "/home/rescuer/Desktop/visual_loc_pano/map.msg",
                 "--qr1_lat", "40.557833899717856",
                 "--qr1_lon", "23.0220689859009",
                 "--qr1_alt", "1.9",
@@ -28,11 +55,10 @@
                 "--qr3_lat", "40.55798197609298",
                 "--qr3_lon", "23.022104546800165",
                 "--qr3_alt", "1.9",
-                //"--use_galileo",
             ]
         },
         {
-            "name": "linux_use_map",
+            "name": "linux_use_map_calibrated",
             "type": "python",
             "request": "launch",
             "program": "outer_slam_pano.py",
@@ -62,7 +88,6 @@
                 "--qr3_alt", "1.9",
                 "--qr3_x", "3",
                 "--qr3_y", "4",
-                //"--use_galileo",
             ]
         },
         {
@@ -89,11 +114,37 @@
                 "--qr3_lat", "40.55798197609298",
                 "--qr3_lon", "23.022104546800165",
                 "--qr3_alt", "1.9",
-                //"--use_galileo",
             ]
         },
         {
             "name": "windows_use_map",
+            "type": "python",
+            "request": "launch",
+            "program": "outer_slam_pano.py",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--from_vs_code",
+                "--debug",
+                "--cap_fps", "1",
+                "--output_dir", "C:\\Users\\petro\\Desktop\\out", 
+                "--broker_ip", "0.0.0.0", 
+                "--socket_path", "C:\\Users\\petro\\Local\\GitHub\\Localization\\visual_loc_pano\\stella_vslam\\build\\tpf_unix_sock.server",
+                "--stella_lib_path", "test",
+                "--map", "test",
+                "--qr1_lat", "40.557833899717856",
+                "--qr1_lon", "23.0220689859009",
+                "--qr1_alt", "1.9",
+                "--qr2_lat", "40.557731679992216",
+                "--qr2_lon", "23.02202569187514",
+                "--qr2_alt", "1.9",
+                "--qr3_lat", "40.55798197609298",
+                "--qr3_lon", "23.022104546800165",
+                "--qr3_alt", "1.9",
+            ]
+        },
+        {
+            "name": "windows_use_map_calibrated",
             "type": "python",
             "request": "launch",
             "program": "outer_slam_pano.py",
@@ -123,7 +174,6 @@
                 "--qr3_alt", "1.9",
                 "--qr3_x", "3",
                 "--qr3_y", "4",
-                //"--use_galileo",
             ]
         }
     ]

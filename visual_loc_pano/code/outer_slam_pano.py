@@ -211,7 +211,6 @@ if __name__ == "__main__":
     parser.add_argument("--qr3_alt", default=1.9, type=float, help="qr altitude")
     parser.add_argument("--qr3_x", type=float, help="qr local coordinates")
     parser.add_argument("--qr3_y", type=float, help="qr local coordinates")
-    parser.add_argument("--use_galileo", action="store_true", help="use galileo for qr coordinates")
     args = parser.parse_args()
     
     # Initial arrangements
