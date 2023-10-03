@@ -46,13 +46,14 @@ elif [ "$MODE" = "USE_MAP" ]; then
     --qr2_alt $QR2_ALT \
     --qr3_lat $QR3_LAT \
     --qr3_lon $QR3_LON \
-    --qr3_alt $QR3_ALT 
+    --qr3_alt $QR3_ALT \
+    --map "/home/rescuer/Desktop/visual_loc_pano/map.msg"
 
 elif [ "$MODE" = "USE_MAP_CALIBRATED" ]; then
     echo "IN MODE: USE_MAP_CALIBRATED"
     ./tmp/stella_vslam/build/run_camera_slam -v "/tmp/stella_vslam/build/orb_vocab.fbow" -G 0 -n 0 -c "/tmp/stella_vslam/example/aist/equirectangular.yaml" -P 0.0 -M -d 1 -H "10.5.5.9" -p 8554 --disable-mapping --map-db-in "/home/rescuer/Desktop/visual_loc_pano/map.msg" &    
 
-    sleep 3 && python3 /code/outer_slam_pano.py \
+    sleep 10 && python3 /code/outer_slam_pano.py \
     --debug \
     --cap_fps $CAP_FPS \
     --output_dir "/out" \
@@ -61,18 +62,14 @@ elif [ "$MODE" = "USE_MAP_CALIBRATED" ]; then
     --qr1_lat $QR1_LAT \
     --qr1_lon $QR1_LON \
     --qr1_alt $QR1_ALT \
-    --qr1_x $QR1_X \
-    --qr1_y $QR1_Y \
     --qr2_lat $QR2_LAT \
     --qr2_lon $QR2_LON \
     --qr2_alt $QR2_ALT \
-    --qr2_x $QR2_X \
-    --qr2_y $QR2_Y \
     --qr3_lat $QR3_LAT \
     --qr3_lon $QR3_LON \
     --qr3_alt $QR3_ALT \
-    --qr3_x $QR3_X \
-    --qr3_y $QR3_Y 
+    --map "/home/rescuer/Desktop/visual_loc_pano/map.msg" \
+    --calibrated "/home/rescuer/Desktop/visual_loc_pano/local_points.txt"
 
 elif [ "$MODE" = "LOC_ONESHOT" ]; then
     echo "IN MODE: LOC_ONESHOT"

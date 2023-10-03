@@ -194,23 +194,19 @@ if __name__ == "__main__":
     parser.add_argument("--socket_path", default="", help="path to unix-domain socket")
     parser.add_argument("--stella_lib_path", default="test", help="path to stella built lib. REQUIRED if from_vs_code==True")
     parser.add_argument("--map", help="path to stella pre-scanned map")
+    parser.add_argument("--create_map", action="store_true", help="map area and save it at map path")
+    parser.add_argument("--calibrated", help="path to local points calibration file")
     parser.add_argument("--frID", default="defaultFR", help="")
     parser.add_argument("--cap_fps", default=1.0, type=float, help="qr coordinates")
     parser.add_argument("--qr1_lat", required=True, type=float, help="qr coordinates")
     parser.add_argument("--qr1_lon", required=True, type=float, help="qr coordinates")
     parser.add_argument("--qr1_alt", default=1.9, type=float, help="qr altitude")
-    parser.add_argument("--qr1_x", type=float, help="qr local coordinates")
-    parser.add_argument("--qr1_y", type=float, help="qr local coordinates")
     parser.add_argument("--qr2_lat", required=True, type=float, help="qr coordinates")
     parser.add_argument("--qr2_lon", required=True, type=float, help="qr coordinates")
     parser.add_argument("--qr2_alt", default=1.9, type=float, help="qr altitude")
-    parser.add_argument("--qr2_x", type=float, help="qr local coordinates")
-    parser.add_argument("--qr2_y", type=float, help="qr local coordinates")
     parser.add_argument("--qr3_lat", required=True, type=float, help="qr coordinates")
     parser.add_argument("--qr3_lon", required=True, type=float, help="qr coordinates")
     parser.add_argument("--qr3_alt", default=1.9, type=float, help="qr altitude")
-    parser.add_argument("--qr3_x", type=float, help="qr local coordinates")
-    parser.add_argument("--qr3_y", type=float, help="qr local coordinates")
     args = parser.parse_args()
     
     # Initial arrangements
@@ -221,6 +217,15 @@ if __name__ == "__main__":
         open(os.path.join(pwd, ".SendImage"), "w").close()
     listener = keyboard.Listener(on_press=on_press)
     listener.start()
+    local_point1 = None
+    local_point2 = None
+    local_point3 = None
+    if args.map and args.calibrated:
+        with open(args.calibrated) as f:
+            lines = f.readlines()
+            local_point1 = (float(lines[0].split(',')[0]), float(lines[0].split(',')[1]))
+            local_point2 = (float(lines[1].split(',')[0]), float(lines[1].split(',')[1]))
+            local_point3 = (float(lines[2].split(',')[0]), float(lines[2].split(',')[1]))
 
     # Executed in vscode only code
     if args.from_vs_code:
@@ -230,8 +235,16 @@ if __name__ == "__main__":
             os.remove(args.socket_path)
         if not args.map:
             subprocess.Popen("./run_camera_slam -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -M -d 1 -H 10.5.5.9 -p 8554 -S " + socket_file, cwd=pwd, shell=True)
+            time.sleep(3)
         else:
-            subprocess.Popen("./run_camera_slam -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -M -d 1 -H 10.5.5.9 -p 8554 -S " + socket_file + " --disable-mapping --map-db-in " + args.map, cwd=pwd, shell=True)
+            if not args.create_map:
+                subprocess.Popen("./run_camera_slam -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -M -d 1 -H 10.5.5.9 -p 8554 -S " + socket_file + " --disable-mapping --map-db-in " + args.map, cwd=pwd, shell=True)
+                time.sleep(10)
+            else:
+                subprocess.Popen("./run_camera_slam -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -M -d 1 -H 10.5.5.9 -p 8554 -S " + socket_file + " --map-db-out " + args.map, cwd=pwd, shell=True)
+                time.sleep(3)
+                subprocess.Popen("python3 ../../code/run_readcamera_poses.py --socket_path " + socket_file, cwd=pwd, shell=True)
+                time.sleep(999999999) # wait you to scan the area and push the gui button of pangolin to save the file
         
     # Start logging
     if args.output_dir: mkdir(args.output_dir)
@@ -277,9 +290,6 @@ if __name__ == "__main__":
 
     # Core loop
     frame_count = 1
-    local_point1 = None if (not args.qr1_x or not args.qr1_y) else (args.qr1_x, args.qr1_y) 
-    local_point2 = None if (not args.qr2_x or not args.qr2_y) else (args.qr2_x, args.qr2_y) 
-    local_point3 = None if (not args.qr3_x or not args.qr3_y) else (args.qr3_x, args.qr3_y) 
     previous_lat_lon = (args.qr3_lat, args.qr3_lon)
     previous_lat_lon_time = time.time()
     total_distance_m = 0.0
@@ -342,6 +352,11 @@ if __name__ == "__main__":
             # Terminate calibration
             if local_point1 != None and local_point2 != None and local_point3 != None \
             and local_point1 != local_point2 and local_point1 != local_point3 and local_point2 != local_point3:
+                if args.map and not args.calibrated:
+                    with open(os.path.join(os.path.dirname(args.map),'local_points.txt'),'w+') as fp:
+                        fp.write('%f,%f\n' % (local_point1[0], local_point1[1]))
+                        fp.write('%f,%f\n' % (local_point2[0], local_point2[1]))
+                        fp.write('%f,%f\n' % (local_point3[0], local_point3[1]))
                 if os.path.exists(os.path.join(pwd, ".SendImage")):
                     os.remove(os.path.join(pwd, ".SendImage"))
                 client.unsubscribe('fromtool-android-app')
@@ -361,26 +376,27 @@ if __name__ == "__main__":
         # Transform to global coordiantes
         if local_point1 != None and local_point2 != None and local_point3 != None \
         and local_point1 != local_point2 and local_point1 != local_point3 and local_point2 != local_point3:
-            lat, lon = xy2latlon((nums[3],nums[11]), \
-                (args.qr1_lat,args.qr1_lon), (args.qr2_lat,args.qr2_lon), (args.qr3_lat,args.qr3_lon), \
-                local_point1, local_point2, local_point3)
-            dist = GD((lat, lon), previous_lat_lon).m
-            total_distance_m += dist
-            hea = Geodesic.WGS84.Inverse(previous_lat_lon[0], previous_lat_lon[1], lat, lon)['azi1'] # outputs [-180,180]
-            if hea < 0:
-                hea = 360 + hea # convert to [0,360]
-            speed = dist / (time.time() - previous_lat_lon_time)
-            previous_lat_lon = (lat, lon)
-            previous_lat_lon_time = time.time()
-            alt = (args.qr1_alt + args.qr2_alt + args.qr3_alt) / 3 - nums[7] * scale_loc2met # local height axis is negative
+            if sum(nums) != 4: # Ean exei prolavei na kanei tracking to slam kai na epistrefei kati valid
+                lat, lon = xy2latlon((nums[3],nums[11]), \
+                    (args.qr1_lat,args.qr1_lon), (args.qr2_lat,args.qr2_lon), (args.qr3_lat,args.qr3_lon), \
+                    local_point1, local_point2, local_point3)
+                dist = GD((lat, lon), previous_lat_lon).m
+                total_distance_m += dist
+                hea = Geodesic.WGS84.Inverse(previous_lat_lon[0], previous_lat_lon[1], lat, lon)['azi1'] # outputs [-180,180]
+                if hea < 0:
+                    hea = 360 + hea # convert to [0,360]
+                speed = dist / (time.time() - previous_lat_lon_time)
+                previous_lat_lon = (lat, lon)
+                previous_lat_lon_time = time.time()
+                alt = (args.qr1_alt + args.qr2_alt + args.qr3_alt) / 3 - nums[7] * scale_loc2met # local height axis is negative
 
-            # Make JSON and send to broker
-            json_msg = make_json_new(ToolId, frID+"#FR", "VisualSelfLoc#FRLocation", "SelfLocData", datetime.datetime.utcnow().isoformat(), lat, lon, hea, alt, "helmet")
-            mkdir(os.path.join(args.output_dir, str(frame_count)))
-            with open(os.path.join(args.output_dir, str(frame_count), "best.json"), 'w', newline='') as json_file:
-                json_file.write(json_msg)
-            if args.broker_ip:
-                client.publish(PublishingTopic, json_msg)
+                # Make JSON and send to broker
+                json_msg = make_json_new(ToolId, frID+"#FR", "VisualSelfLoc#FRLocation", "SelfLocData", datetime.datetime.utcnow().isoformat(), lat, lon, hea, alt, "helmet")
+                mkdir(os.path.join(args.output_dir, str(frame_count)))
+                with open(os.path.join(args.output_dir, str(frame_count), "best.json"), 'w', newline='') as json_file:
+                    json_file.write(json_msg)
+                if args.broker_ip:
+                    client.publish(PublishingTopic, json_msg)
         
         # Prepare for next frame
         frame_time = time_from(t0, "*** LOOP: " + str(frame_count) + " | SPEED: " + str(round(speed, 1)) + "m/s | HEADING: " + str(round(hea, 1)) + "\u00b0 | TOTAL DISTANCE: " + str(round(total_distance_m, 2)) + "m (+" + str(round(dist ,2)) + "m) | TOTAL TIME", logger, args.debug)

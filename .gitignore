@@ -226,3 +226,5 @@ checkpoint/
 localization_session*/
 visual_loc_pano/.Xauthority
 *.msg
+visual_loc_pano/local_points.txt
+*.SendImage
