@@ -29,7 +29,6 @@ class MqttHelper(val context: Context,
     private var isCheckingConnectionStatus = false
     var allowAutomaticReconnect = true
     private val debouncedReconnect = debounce(2000L) { actualReconnect() }
-    private var connectionCheckRunnable: Runnable? = null
 
 
     init {
@@ -37,10 +36,9 @@ class MqttHelper(val context: Context,
     }
 
     private fun reconnect() {
-        if (!allowAutomaticReconnect || initialConnectionSuccess != true) return
+        if (!allowAutomaticReconnect) return
         debouncedReconnect()
     }
-
     private fun actualReconnect() {
         val persistence = MemoryPersistence()
         if (client == null) {
@@ -86,7 +84,7 @@ class MqttHelper(val context: Context,
         if (isCheckingConnectionStatus) return // Return if it's already checking
 
         val checkInterval = 1000L // 1000 milliseconds = 1 second
-        connectionCheckRunnable = object : Runnable {
+        handler.postDelayed(object : Runnable {
             override fun run() {
                 val isConnected = isConnected()
                 callback.invoke(isConnected)
@@ -94,12 +92,15 @@ class MqttHelper(val context: Context,
                     Toast.makeText(context, "Disconnected. Attempting to reconnect...", Toast.LENGTH_SHORT).show()
                     reconnect()  // Attempt to reconnect if not connected
                 }
-                handler.postDelayed(this, checkInterval)
+                if (isCheckingConnectionStatus) {  // Check again if it should continue checking
+                    handler.postDelayed(this, checkInterval)
+                }
             }
-        }
-        handler.post(connectionCheckRunnable!!)
+        }, checkInterval)
+
         isCheckingConnectionStatus = true  // Set the flag to true
     }
+
     fun isConnected(): Boolean {
         return client?.isConnected == true
     }
@@ -112,11 +113,10 @@ class MqttHelper(val context: Context,
         return sourceId
     }
     fun stopCheckingConnectionStatus() {
-        connectionCheckRunnable?.let { runnable ->
-            handler.removeCallbacks(runnable)
-        }
         isCheckingConnectionStatus = false
     }
+
+        //Publish JSON "signal" from app
     fun sendQRMessage(qrMessage: String) {
         val currentTime = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.ENGLISH).format(Date())
         val jsonMessage = JSONObject()
