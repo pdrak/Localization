@@ -33,6 +33,6 @@ sudo docker run \
     --env QR3_LON=$QR3_LON \
     --env QR3_ALT=$QR3_ALT \
     --env MODE=$MODE \
-    --name visual_loc_pano docker.rescuer.inov.pt/visual_loc_pano:latest
+    --name visual_loc_pano pdrak/visual_loc_pano:latest
     
 xhost -local:docker
