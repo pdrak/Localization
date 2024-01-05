@@ -17,7 +17,7 @@ echo "** DISPLAY: $DISPLAY"
 echo "*****************************"
 
 # EXECUTE WHATEVER YOU WISH
-python3 /code/fusion_main.py --broker_ip $BROKER_IP --quality $QUALITY
+python3 /code/fusion_main.py --broker_ip $BROKER_IP --time_window $TIME_WINDOW --gal_qual $GAL_QUAL --vis_qual $VIS_QUAL --ine_qual $INE_QUAL --use_gal $USE_GAL --use_vis $USE_VIS --use_ine $USE_INE
 
 # PREVENT DOCKER FROM EXITING
 echo "END EXEC!"

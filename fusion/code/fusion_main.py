@@ -3,19 +3,27 @@
 #################################
 
 from configargparse import ArgumentParser
-import datetime
+import argparse
 import time
 import json
 import os
 import paho.mqtt.client as mqtt
-import numpy as np
-from scipy.stats import circmean as circmean
 
 ToolId = 'LOC-FUSION'
 PublishingTopic = 'fromtool-' + ToolId.lower()
-
-PREVIOUS_MEASUREMENT = None
-QUALITY = None
+TIME_WINDOW = None
+GAL_QUAL = None
+VIS_QUAL = None
+INE_QUAL = None
+LAST_GAL_MSG = None
+LAST_GAL_T = None
+LAST_VIS_MSG = None
+LAST_VIS_T = None
+LAST_INE_MSG = None
+LAST_INE_T = None
+USE_GAL = None
+USE_VIS = None
+USE_INE = None
 
 def make_json_new(toolID, category, type, startTS, latitude=None, longitude=None, heading=None, altitude=None, mounting=None, quality=None, qualityHeading=None, outdoor=None, broadcast=True):
     json_msg= {}
@@ -44,47 +52,106 @@ def make_json_new(toolID, category, type, startTS, latitude=None, longitude=None
     return json.dumps(json_msg)
 
 def on_receiving_remote_msg(client, userdata, msg):
-    global PREVIOUS_MEASUREMENT
-    global QUALITY
+    global TIME_WINDOW
+    global GAL_QUAL
+    global VIS_QUAL
+    global INE_QUAL
+    global LAST_GAL_MSG
+    global LAST_GAL_T 
+    global LAST_VIS_MSG 
+    global LAST_VIS_T 
+    global LAST_INE_MSG 
+    global LAST_INE_T
+    global USE_GAL
+    global USE_VIS 
+    global USE_INE 
 
+    t_now = time.time()
     msg = msg.payload.decode()
     msg = json.loads(msg)
 
-    LATEST_MEASUREMENT = (\
-            msg['infoprioPayload']['toolData'][0]['latitude'],\
-            msg['infoprioPayload']['toolData'][0]['longitude'],\
-            msg['infoprioPayload']['toolData'][0]['heading'],\
-            msg['infoprioPayload']['toolData'][0]['altitude'])
+    if msg['toolID']=='LOC-GLT' and msg['infoprioPayload']['toolData'][0]['outdoor']==True:
+        if USE_GAL==False:
+            return
+        LAST_GAL_MSG = msg
+        LAST_GAL_T = t_now
+    elif msg['toolID']=='LOC-SELF':
+        if USE_VIS==False:
+            return
+        LAST_VIS_MSG = msg
+        LAST_VIS_T = t_now
+    elif msg['toolID']=='LOC-IBL':
+        if USE_INE==False:
+            return
+        LAST_INE_MSG = msg
+        LAST_INE_T = t_now
 
-    dt_ = datetime.datetime.utcnow().isoformat()
-    FILTERED_LAT = LATEST_MEASUREMENT[0] if PREVIOUS_MEASUREMENT==None else 0.75*LATEST_MEASUREMENT[0] + 0.25*PREVIOUS_MEASUREMENT[0]
-    FILTERED_LON = LATEST_MEASUREMENT[1] if PREVIOUS_MEASUREMENT==None else 0.75*LATEST_MEASUREMENT[1] + 0.25*PREVIOUS_MEASUREMENT[1]
-    FILTERED_HEA = LATEST_MEASUREMENT[2] if PREVIOUS_MEASUREMENT==None else np.rad2deg(circmean([LATEST_MEASUREMENT[2], LATEST_MEASUREMENT[2], LATEST_MEASUREMENT[2], PREVIOUS_MEASUREMENT[2]]))
-    FILTERED_ALT = LATEST_MEASUREMENT[3] if PREVIOUS_MEASUREMENT==None else 0.75*LATEST_MEASUREMENT[3] + 0.25*PREVIOUS_MEASUREMENT[3]
+    if LAST_GAL_MSG != None and t_now - LAST_GAL_T > TIME_WINDOW:
+        LAST_GAL_MSG = None
+        LAST_GAL_T = None
+    if LAST_VIS_MSG != None and t_now - LAST_VIS_T > TIME_WINDOW:
+        LAST_VIS_MSG = None
+        LAST_VIS_T = None
+    if LAST_INE_MSG != None and t_now - LAST_INE_T > TIME_WINDOW:
+        LAST_INE_MSG = None
+        LAST_INE_T = None
+
+    selected_msg = None
+    selected_qual = None
+    if LAST_GAL_MSG != None:
+        selected_msg = LAST_GAL_MSG
+        selected_qual = GAL_QUAL
+    elif LAST_VIS_MSG != None:
+        selected_msg = LAST_VIS_MSG
+        selected_qual = VIS_QUAL
+    else:
+        selected_msg = LAST_INE_MSG
+        selected_qual = INE_QUAL
 
     out_msg = make_json_new(
-            toolID=ToolId,\
-            category='FusionLoc#FRLocation',\
-            type='FusLocData',\
-            startTS=dt_,\
-            latitude=FILTERED_LAT,\
-            longitude=FILTERED_LON,\
-            heading=FILTERED_HEA,\
-            altitude=FILTERED_ALT,\
-            quality=QUALITY)
-                
+            toolID=ToolId, \
+            category='FusionLoc#FRLocation', \
+            type='FusLocData', \
+            startTS=t_now, \
+            latitude=selected_msg['infoprioPayload']['toolData'][0]['latitude'], \
+            longitude=selected_msg['infoprioPayload']['toolData'][0]['longitude'], \
+            heading=selected_msg['infoprioPayload']['toolData'][0]['heading'], \
+            altitude=selected_msg['infoprioPayload']['toolData'][0]['altitude'], \
+            quality=selected_qual)
+    
     client.publish(PublishingTopic, out_msg)
-    print(str(dt_) + " | LAT: " + str(FILTERED_LAT) + " | LON: " + str(FILTERED_LON) + " | HEA: " + str(FILTERED_HEA) + " | ALT: " + str(FILTERED_ALT))
-    PREVIOUS_MEASUREMENT=LATEST_MEASUREMENT
+    print(str(time.ctime(t_now)) + " | LAT: " + str(selected_msg['infoprioPayload']['toolData'][0]['latitude']) + " | LON: " + str(selected_msg['infoprioPayload']['toolData'][0]['longitude']) + " | HEA: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['heading'])) + " | ALT: " + str(selected_msg['infoprioPayload']['toolData'][0]['altitude']) + " | QUA: " + str(selected_qual))
+    
+def str2bool(v):
+    if isinstance(v, bool):
+        return v
+    if v.lower() in ('yes', 'true', 't', 'y', '1'):
+        return True
+    elif v.lower() in ('no', 'false', 'f', 'n', '0'):
+        return False
+    else:
+        raise argparse.ArgumentTypeError('Boolean value expected.')
 
 if __name__ == '__main__':
     script_name = os.path.basename(__file__)
     parser = ArgumentParser(description = script_name)
     parser.add_argument("--broker_ip", default="127.0.0.1", help="sets the IP address of the message broker")
-    parser.add_argument("--quality", default=100, type=int, help="quality to append on output json message")
+    parser.add_argument("--time_window", type=float, default="1.0", help="how many seconds to retain and use tool messages")
+    parser.add_argument("--gal_qual", type=int, default="100", help="Tool's quality value when using Gallileo")
+    parser.add_argument("--vis_qual", type=int, default="80", help="Tool's quality value when using Visual loc")
+    parser.add_argument("--ine_qual", type=int, default="60", help="Tool's quality value when using INERTIO")
+    parser.add_argument("--use_gal", type=str2bool, default=True, help="Wether to use Gallileo")
+    parser.add_argument("--use_vis", type=str2bool, default=True, help="Wether to use Visual loc")
+    parser.add_argument("--use_ine", type=str2bool, default=True, help="Wether to use INERTIO")
     args = parser.parse_args()
 
-    QUALITY = args.quality
+    TIME_WINDOW = args.time_window
+    GAL_QUAL = args.gal_qual
+    VIS_QUAL = args.vis_qual
+    INE_QUAL = args.ine_qual
+    USE_GAL = args.use_gal
+    USE_VIS = args.use_vis
+    USE_INE = args.use_ine
 
     client = mqtt.Client(ToolId + '-' + str(time.time()))
     client.connect(args.broker_ip)
