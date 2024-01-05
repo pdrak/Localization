@@ -5,6 +5,7 @@
 from configargparse import ArgumentParser
 import argparse
 import time
+import datetime
 import json
 import os
 import paho.mqtt.client as mqtt
@@ -112,7 +113,7 @@ def on_receiving_remote_msg(client, userdata, msg):
             toolID=ToolId, \
             category='FusionLoc#FRLocation', \
             type='FusLocData', \
-            startTS=t_now, \
+            startTS=datetime.datetime.utcnow().isoformat(), \
             latitude=selected_msg['infoprioPayload']['toolData'][0]['latitude'], \
             longitude=selected_msg['infoprioPayload']['toolData'][0]['longitude'], \
             heading=selected_msg['infoprioPayload']['toolData'][0]['heading'], \
@@ -120,7 +121,7 @@ def on_receiving_remote_msg(client, userdata, msg):
             quality=selected_qual)
     
     client.publish(PublishingTopic, out_msg)
-    print(str(time.ctime(t_now)) + " | LAT: " + str(selected_msg['infoprioPayload']['toolData'][0]['latitude']) + " | LON: " + str(selected_msg['infoprioPayload']['toolData'][0]['longitude']) + " | HEA: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['heading'])) + " | ALT: " + str(selected_msg['infoprioPayload']['toolData'][0]['altitude']) + " | QUA: " + str(selected_qual))
+    print(str(datetime.datetime.utcnow().isoformat()) + " | LAT: " + str(selected_msg['infoprioPayload']['toolData'][0]['latitude']) + " | LON: " + str(selected_msg['infoprioPayload']['toolData'][0]['longitude']) + " | HEA: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['heading'])) + " | ALT: " + str(selected_msg['infoprioPayload']['toolData'][0]['altitude']) + " | QUA: " + str(selected_qual))
     
 def str2bool(v):
     if isinstance(v, bool):
