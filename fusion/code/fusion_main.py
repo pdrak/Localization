@@ -25,6 +25,7 @@ LAST_INE_T = None
 USE_GAL = None
 USE_VIS = None
 USE_INE = None
+PREVIOUSLY_EMITTED_T = None
 
 def make_json_new(toolID, category, type, startTS, latitude=None, longitude=None, heading=None, altitude=None, mounting=None, quality=None, qualityHeading=None, outdoor=None, broadcast=True):
     json_msg= {}
@@ -65,7 +66,8 @@ def on_receiving_remote_msg(client, userdata, msg):
     global LAST_INE_T
     global USE_GAL
     global USE_VIS 
-    global USE_INE 
+    global USE_INE
+    global PREVIOUSLY_EMITTED_T
 
     t_now = time.time()
     msg = msg.payload.decode()
@@ -100,14 +102,25 @@ def on_receiving_remote_msg(client, userdata, msg):
     selected_msg = None
     selected_qual = None
     if LAST_GAL_MSG != None:
+        if PREVIOUSLY_EMITTED_T == LAST_GAL_T:
+            return
+        PREVIOUSLY_EMITTED_T = LAST_GAL_T
         selected_msg = LAST_GAL_MSG
         selected_qual = GAL_QUAL
     elif LAST_VIS_MSG != None:
+        if PREVIOUSLY_EMITTED_T == LAST_VIS_T:
+            return
+        PREVIOUSLY_EMITTED_T = LAST_VIS_T
         selected_msg = LAST_VIS_MSG
         selected_qual = VIS_QUAL
-    else:
+    elif LAST_INE_MSG != None:
+        if PREVIOUSLY_EMITTED_T == LAST_INE_T:
+            return
+        PREVIOUSLY_EMITTED_T = LAST_INE_T
         selected_msg = LAST_INE_MSG
         selected_qual = INE_QUAL
+    else:
+        return
 
     out_msg = make_json_new(
             toolID=ToolId, \
@@ -121,7 +134,7 @@ def on_receiving_remote_msg(client, userdata, msg):
             quality=selected_qual)
     
     client.publish(PublishingTopic, out_msg)
-    print(str(datetime.datetime.utcnow().isoformat()) + " | LAT: " + str(selected_msg['infoprioPayload']['toolData'][0]['latitude']) + " | LON: " + str(selected_msg['infoprioPayload']['toolData'][0]['longitude']) + " | HEA: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['heading'])) + " | ALT: " + str(selected_msg['infoprioPayload']['toolData'][0]['altitude']) + " | QUA: " + str(selected_qual))
+    print(str(datetime.datetime.utcnow().isoformat()) + " | LAT: " + str(selected_msg['infoprioPayload']['toolData'][0]['latitude']) + " | LON: " + str(selected_msg['infoprioPayload']['toolData'][0]['longitude']) + " | HEA: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['heading'])) + " | ALT: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['altitude'])) + " | QUA: " + str(selected_qual) + " | MS: " + str(int(1000*(time.time()-t_now))))
     
 def str2bool(v):
     if isinstance(v, bool):
