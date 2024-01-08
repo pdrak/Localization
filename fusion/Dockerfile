@@ -20,6 +20,7 @@ RUN set -x && \
 RUN pip3 install scipy
 RUN pip3 install paho-mqtt
 RUN pip3 install configargparse
+RUN pip3 install psutil
 
 ARG CMAKE_INSTALL_PREFIX=/usr/local
 ARG NUM_THREADS=4
