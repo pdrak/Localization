@@ -32,7 +32,8 @@ int run(const std::shared_ptr<stella_vslam::config>& cfg,
         const bool eval_log,
         const std::string& map_db_path,
         const bool disable_gui,
-	const std::string socket_file) {
+	const std::string socket_file,
+	const std::string lockfile_md5hash) {
     // build a SLAM system
     auto slam = std::make_shared<stella_vslam::system>(cfg, vocab_file_path);
     bool need_initialize = false;
@@ -47,7 +48,7 @@ int run(const std::shared_ptr<stella_vslam::config>& cfg,
     // and pass the frame_publisher and the map_publisher
 #ifdef USE_PANGOLIN_VIEWER
     pangolin_viewer::viewer viewer(
-        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), false, socket_file);
+        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), false, socket_file, lockfile_md5hash);
 #elif USE_SOCKET_PUBLISHER
     socket_publisher::publisher publisher(
         stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "SocketPublisher"), slam, slam->get_frame_publisher(), slam->get_map_publisher());
@@ -180,7 +181,8 @@ int main(int argc, char* argv[]) {
                   eval_log->is_set(),
                   map_db_path->value(),
                   disable_gui->value(),
-		  socket_file->value());
+		  socket_file->value(),
+		  "/tmp/.LOCK_FILE");
 
 #ifdef USE_GOOGLE_PERFTOOLS
     ProfilerStop();

@@ -292,6 +292,7 @@ data::frame system::create_monocular_frame(const cv::Mat& img, const double time
     keypts_.clear();
     extractor_left_->extract(img_gray, mask, keypts_, frm_obs.descriptors_);
     frm_obs.num_keypts_ = keypts_.size();
+    
     if (keypts_.empty()) {
         spdlog::warn("preprocess: cannot extract any keypoints");
     }
@@ -464,15 +465,13 @@ std::shared_ptr<Mat44_t> system::feed_RGBD_frame(const cv::Mat& rgb_img, const c
 }
 
 std::shared_ptr<Mat44_t> system::feed_frame(const data::frame& frm, const cv::Mat& img) {
-    check_reset_request();
-
     const auto start = std::chrono::system_clock::now();
 
     const auto cam_pose_wc = tracker_->feed_frame(frm);
 
     const auto end = std::chrono::system_clock::now();
     double elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
-
+ 
     frame_publisher_->update(tracker_->curr_frm_.get_landmarks(),
                              !mapper_->is_paused(),
                              tracker_->tracking_state_,

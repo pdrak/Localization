@@ -82,6 +82,7 @@ RUN pip3 install Pillow==10.0.0
 RUN pip3 install opencv-python
 RUN pip3 install pynput==1.7.6
 RUN pip3 install geopy==2.4.0
+RUN pip3 install psutil==5.9.4
 
 ARG CMAKE_INSTALL_PREFIX=/usr/local
 ARG NUM_THREADS=16

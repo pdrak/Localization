@@ -33,6 +33,8 @@ namespace fs = ghc::filesystem;
 #include <gperftools/profiler.h>
 #endif
 
+std::string lockfile_md5hash;
+
 int mono_tracking(const std::shared_ptr<stella_vslam::system>& slam,
                   const std::shared_ptr<stella_vslam::config>& cfg,
                   const std::string& image_dir_path,
@@ -45,7 +47,8 @@ int mono_tracking(const std::shared_ptr<stella_vslam::system>& slam,
                   const std::string& map_db_path,
                   const double start_timestamp,
                   const bool disable_gui,
-		  const std::string socket_file) {
+		  const std::string socket_file,
+		  const std::string lockfile_md5hash) {
     // load the mask image
     const cv::Mat mask = mask_img_path.empty() ? cv::Mat{} : cv::imread(mask_img_path, cv::IMREAD_GRAYSCALE);
 
@@ -54,7 +57,7 @@ int mono_tracking(const std::shared_ptr<stella_vslam::system>& slam,
 
 #ifdef USE_PANGOLIN_VIEWER
     pangolin_viewer::viewer viewer(
-        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), false, socket_file);
+        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), false, socket_file, lockfile_md5hash);
 #elif USE_SOCKET_PUBLISHER
     socket_publisher::publisher publisher(
         stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "SocketPublisher"), slam, slam->get_frame_publisher(), slam->get_map_publisher());
@@ -301,7 +304,8 @@ int main(int argc, char* argv[]) {
                             map_db_path_out->value(),
                             timestamp,
                             disable_gui->value(),
-			    socket_file->value());
+			    socket_file->value(),
+			    "/tmp/.LOCKFILE");
     }
     else {
         throw std::runtime_error("Invalid setup type: " + slam->get_camera()->get_setup_type_string());

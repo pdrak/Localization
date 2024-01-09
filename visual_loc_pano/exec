@@ -22,21 +22,53 @@ service bluetooth start
 
 cp /tmp/stella_vslam/build/*.txt ./
 
+# variables of common settings
+MAX_YAML="/tmp/stella_vslam/example/aist/equirectangular.yaml"
+HERO_YAML="/tmp/stella_vslam/example/rescuer/calib_720.yaml"
+
+MAX_IP_ADDR="10.5.5.9"
+HERO_IP_ADDR="172.21.134.51"
+
+GOPRO_MAX_PORT=8554
+
+DEBUG_ON=1
+DISABLE_GUI=0
+DEFAULT_CAM=0
+
+ORB_VOCAB="/tmp/stella_vslam/build/orb_vocab.fbow"
+
 if [ "$MODE" = "MAP" ]; then
     echo "IN MODE: MAP"
-    ./tmp/stella_vslam/build/run_camera_slam -v "/tmp/stella_vslam/build/orb_vocab.fbow" -G 0 -n 0 -c "/tmp/stella_vslam/example/aist/equirectangular.yaml" -P 0.0 -M -d 1 -H "10.5.5.9" -p 8554 --map-db-out "/tmp/stella_vslam/build/map.msg" & 
-       
-    sleep 3 && python3 /code/run_readcamera_poses.py --socket_path "/tpf_unix_sock.server"
+    
+    rm /tpf_unix_sock.server
+
+    if [ "$CAMERA_TYPE" = "GOPRO_MAX" ]; then
+        ./tmp/stella_vslam/build/run_camera_slam -v $ORB_VOCAB -G $DISABLE_GUI -n $DEFAULT_CAM -c $MAX_YAML -P 0.0 -d $DEBUG_ON -M -H $MAX_IP_ADDR -p $GOPRO_MAX_PORT -s $MAX_SCALE_FACTOR --map-db-out "/tmp/stella_vslam/build/map.msg" -S "/tpf_unix_sock.server" &
+    
+    elif [ "$CAMERA_TYPE" = "GOPRO_HERO10" ]; then
+        ./tmp/stella_vslam/build/run_camera_slam -v $ORB_VOCAB -G $DISABLE_GUI -n $DEFAULT_CAM -c $HERO_YAML -P 0.0 -d $DEBUG_ON -W -H $HERO_IP_ADDR -p $CAMERA_PORT -s $HERO_SCALE_FACTOR --map-db-out "/tmp/stella_vslam/build/map.msg" -S "/tpf_unix_sock.server" &
+    fi
+
+    python3 /code/run_readcamera_poses.py --socket_path "/tpf_unix_sock.server"
 
 elif [ "$MODE" = "USE_MAP" ]; then
     echo "IN MODE: USE_MAP"
-    ./tmp/stella_vslam/build/run_camera_slam -v "/tmp/stella_vslam/build/orb_vocab.fbow" -G 0 -n 0 -c "/tmp/stella_vslam/example/aist/equirectangular.yaml" -P 0.0 -M -d 1 -H "10.5.5.9" -p 8554 --disable-mapping --map-db-in "/home/rescuer/Desktop/visual_loc_pano/map.msg" &    
 
-    sleep 10 && python3 /code/outer_slam_pano.py \
+    if [ "$CAMERA_TYPE" = "GOPRO_MAX" ]; then
+        ./tmp/stella_vslam/build/run_camera_slam -v $ORB_VOCAB -G $DISABLE_GUI -n $DEFAULT_CAM -c $MAX_YAML -P 0.0 -d $DEBUG_ON -M -H $MAX_IP_ADDR -p $GOPRO_MAX_PORT -s $MAX_SCALE_FACTOR --disable-mapping --map-db-in "/home/rescuer/Desktop/visual_loc_pano/map.msg" &
+	export WHICH_CAMERA="max"
+
+    elif [ "$CAMERA_TYPE" = "GOPRO_HERO10" ]; then
+        ./tmp/stella_vslam/build/run_camera_slam -v $ORB_VOCAB -G $DISABLE_GUI -n $DEFAULT_CAM -c $HERO_YAML -P 0.0 -d $DEBUG_ON -W -H $HERO_IP_ADDR -p $CAMERA_PORT -s $HERO_SCALE_FACTOR --disable-mapping --map-db-in "/home/rescuer/Desktop/visual_loc_pano/map.msg" &
+	export WHICH_CAMERA="hero"
+    fi
+
+    python3 /code/outer_slam_pano.py \
     --debug \
     --cap_fps $CAP_FPS \
     --output_dir "/out" \
     --broker_ip $BROKER_IP \
+    --which_camera $WHICH_CAMERA \
     --socket_path "/tpf_unix_sock.server" \
     --qr1_lat $QR1_LAT \
     --qr1_lon $QR1_LON \
@@ -51,13 +83,22 @@ elif [ "$MODE" = "USE_MAP" ]; then
 
 elif [ "$MODE" = "USE_MAP_CALIBRATED" ]; then
     echo "IN MODE: USE_MAP_CALIBRATED"
-    ./tmp/stella_vslam/build/run_camera_slam -v "/tmp/stella_vslam/build/orb_vocab.fbow" -G 0 -n 0 -c "/tmp/stella_vslam/example/aist/equirectangular.yaml" -P 0.0 -M -d 1 -H "10.5.5.9" -p 8554 --disable-mapping --map-db-in "/home/rescuer/Desktop/visual_loc_pano/map.msg" &    
 
-    sleep 10 && python3 /code/outer_slam_pano.py \
+    if [ "$CAMERA_TYPE" = "GOPRO_MAX" ]; then
+        ./tmp/stella_vslam/build/run_camera_slam -v $ORB_VOCAB -G $DISABLE_GUI -n $DEFAULT_CAM -c $MAX_YAML -P 0.0 -d $DEBUG_ON -M -H $MAX_IP_ADDR -p $GOPRO_MAX_PORT -s $MAX_SCALE_FACTOR --disable-mapping --map-db-in "/home/rescuer/Desktop/visual_loc_pano/map.msg" &
+	export WHICH_CAMERA="max"
+
+    elif [ "$CAMERA_TYPE" = "GOPRO_HERO10" ]; then
+        ./tmp/stella_vslam/build/run_camera_slam -v $ORB_VOCAB -G $DISABLE_GUI -n $DEFAULT_CAM -c $HERO_YAML -P 0.0 -d $DEBUG_ON -W -H $HERO_IP_ADDR -p $CAMERA_PORT -s $HERO_SCALE_FACTOR --disable-mapping --map-db-in "/home/rescuer/Desktop/visual_loc_pano/map.msg" &
+	export WHICH_CAMERA="hero"
+    fi
+
+    python3 /code/outer_slam_pano.py \
     --debug \
     --cap_fps $CAP_FPS \
     --output_dir "/out" \
     --broker_ip $BROKER_IP \
+    --which_camera $WHICH_CAMERA \
     --socket_path "/tpf_unix_sock.server" \
     --qr1_lat $QR1_LAT \
     --qr1_lon $QR1_LON \
@@ -73,13 +114,22 @@ elif [ "$MODE" = "USE_MAP_CALIBRATED" ]; then
 
 elif [ "$MODE" = "LOC_ONESHOT" ]; then
     echo "IN MODE: LOC_ONESHOT"
-    ./tmp/stella_vslam/build/run_camera_slam -v "/tmp/stella_vslam/build/orb_vocab.fbow" -G 0 -n 0 -c "/tmp/stella_vslam/example/aist/equirectangular.yaml" -P 0.0 -M -d 1 -H "10.5.5.9" -p 8554 &    
 
-    sleep 3 && python3 /code/outer_slam_pano.py \
+    if [ "$CAMERA_TYPE" = "GOPRO_MAX" ]; then
+        ./tmp/stella_vslam/build/run_camera_slam -v $ORB_VOCAB -G $DISABLE_GUI -n $DEFAULT_CAM -c $MAX_YAML -P 0.0 -d $DEBUG_ON -M -H $MAX_IP_ADDR -p $GOPRO_MAX_PORT -s $MAX_SCALE_FACTOR & 
+        export WHICH_CAMERA="max"
+
+    elif [ "$CAMERA_TYPE" = "GOPRO_HERO10" ]; then
+	./tmp/stella_vslam/build/run_camera_slam -v $ORB_VOCAB -G $DISABLE_GUI -n $DEFAULT_CAM -c $HERO_YAML -P 0.0 -d $DEBUG_ON -W -H $HERO_IP_ADDR -p $CAMERA_PORT -s $HERO_SCALE_FACTOR &
+        export WHICH_CAMERA="hero"
+    fi
+
+    python3 /code/outer_slam_pano.py \
     --debug \
     --cap_fps $CAP_FPS \
     --output_dir "/out" \
     --broker_ip $BROKER_IP \
+    --which_camera $WHICH_CAMERA \
     --socket_path "/tpf_unix_sock.server" \
     --qr1_lat $QR1_LAT \
     --qr1_lon $QR1_LON \

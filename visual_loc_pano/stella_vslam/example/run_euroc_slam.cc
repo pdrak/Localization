@@ -48,7 +48,8 @@ int mono_tracking(const std::shared_ptr<stella_vslam::system>& slam,
                   const std::string& map_db_path,
                   const bool equal_hist,
                   const bool disable_gui,
-		  const std::string socket_file) {
+		  const std::string socket_file,
+		  const std::string lock_md5hash) {
     const euroc_sequence sequence(sequence_dir_path);
     const auto frames = sequence.get_frames();
 
@@ -56,7 +57,7 @@ int mono_tracking(const std::shared_ptr<stella_vslam::system>& slam,
     // and pass the frame_publisher and the map_publisher
 #ifdef USE_PANGOLIN_VIEWER
     pangolin_viewer::viewer viewer(
-        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), false, socket_file);
+        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), false, socket_file, lock_md5hash);
 #elif USE_SOCKET_PUBLISHER
     socket_publisher::publisher publisher(
         stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "SocketPublisher"), slam, slam->get_frame_publisher(), slam->get_map_publisher());
@@ -185,7 +186,8 @@ int stereo_tracking(const std::shared_ptr<stella_vslam::system>& slam,
                     const std::string& map_db_path,
                     const bool equal_hist,
                     const bool disable_gui,
-		    const std::string socket_file) {
+		    const std::string socket_file,
+		    const std::string lock_md5hash) {
     const euroc_sequence sequence(sequence_dir_path);
     const auto frames = sequence.get_frames();
 
@@ -195,7 +197,7 @@ int stereo_tracking(const std::shared_ptr<stella_vslam::system>& slam,
     // and pass the frame_publisher and the map_publisher
 #ifdef USE_PANGOLIN_VIEWER
     pangolin_viewer::viewer viewer(
-        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), false, socket_file);
+        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), false, socket_file, lock_md5hash);
 #elif USE_SOCKET_PUBLISHER
     socket_publisher::publisher publisher(
         stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "SocketPublisher"), slam, slam->get_frame_publisher(), slam->get_map_publisher());
@@ -439,7 +441,8 @@ int main(int argc, char* argv[]) {
                             map_db_path_out->value(),
                             equal_hist->is_set(),
                             disable_gui->value(),
-			    socket_file->value());
+			    socket_file->value(),
+			    "/tmp/.LOCKFILE");
     }
     else if (slam->get_camera()->setup_type_ == stella_vslam::camera::setup_type_t::Stereo) {
         ret = stereo_tracking(slam,
@@ -453,7 +456,8 @@ int main(int argc, char* argv[]) {
                               map_db_path_out->value(),
                               equal_hist->is_set(),
                               disable_gui->value(),
-			      socket_file->value());
+			      socket_file->value(),
+			      "/tmp/.LOCKFILE");
     }
     else {
         throw std::runtime_error("Invalid setup type: " + slam->get_camera()->get_setup_type_string());

@@ -4,17 +4,22 @@
 
 xhost +local:docker
 
-export CAP_FPS=1
-export BROKER_IP="0.0.0.0"
-export QR1_LAT="40.557833899717856"
-export QR1_LON="23.0220689859009"
-export QR1_ALT="1.9"
-export QR2_LAT="40.557731679992216"
-export QR2_LON="23.02202569187514"
-export QR2_ALT="1.9"
-export QR3_LAT="40.55798197609298"
-export QR3_LON="23.022104546800165"
-export QR3_ALT="1.9"
+export CAP_FPS=2
+export BROKER_IP="192.168.21.239"
+export CAMERA_PORT=8556
+# CAMERA_TYPE: GOPRO_MAX, GOPRO_HERO10
+export CAMERA_TYPE="GOPRO_HERO10"
+export MAX_SCALE_FACTOR="1.0"
+export HERO_SCALE_FACTOR="1.0"
+export QR1_LAT="0"
+export QR1_LON="0"
+export QR1_ALT="0"
+export QR2_LAT="0"
+export QR2_LON="0"
+export QR2_ALT="0"
+export QR3_LAT="0"
+export QR3_LON="0"
+export QR3_ALT="0"
 export MODE="USE_MAP_CALIBRATED"
 
 sudo docker run \
@@ -22,7 +27,11 @@ sudo docker run \
     -v /home/rescuer/Documents/GitHub/Localization/visual_loc_pano:/home/rescuer/Desktop/visual_loc_pano \
     --env="DISPLAY" \
     --env CAP_FPS=$CAP_FPS \
+    --env CAMERA_TYPE=$CAMERA_TYPE \
+    --env MAX_SCALE_FACTOR=$MAX_SCALE_FACTOR \
+    --env HERO_SCALE_FACTOR=$HERO_SCALE_FACTOR \
     --env BROKER_IP=$BROKER_IP \
+    --env CAMERA_PORT=$CAMERA_PORT \
     --env QR1_LAT=$QR1_LAT \
     --env QR1_LON=$QR1_LON \
     --env QR1_ALT=$QR1_ALT \

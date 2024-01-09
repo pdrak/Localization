@@ -3,6 +3,7 @@
 #################################
 
 import time
+import sys
 import datetime
 import os
 from configargparse import ArgumentParser
@@ -16,48 +17,109 @@ import logging
 import datetime
 import json
 import socket
-import sys
 from PIL import Image
 from pyzbar.pyzbar import decode
 import base64
 import cv2
-from io import StringIO
 from Equirec2Perspec import Equirectangular
 from pynput import keyboard
 from geopy.distance import geodesic as GD
 from geographiclib.geodesic import Geodesic
+import psutil
 
 # Global variables
-frID = None
 found = False
 qr = None
+client = None
+ToolId = 'LOC-SELF' 
+PublishingTopic = 'fromtool-' + ToolId.lower()
+DebugTopic = 'internal-comms-self-debug'
 
-def setup_logger(name:str, save_dir:str, filename:str):
+def setup_logger(name : str, save_dir : bool, filename : str):
     logger = logging.getLogger(name)
     logger.setLevel(logging.DEBUG)
+    
     formatter = logging.Formatter("%(asctime)s %(name)s %(levelname)s: %(message)s")
+    
     if save_dir:
         fh = logging.FileHandler(os.path.join(save_dir, filename))
         fh.setLevel(logging.DEBUG)
         fh.setFormatter(formatter)
+
         logger.addHandler(fh)
+    
     return logger
 
-def mkdir(path:str):
+def mkdir(path : str):
     try:
         os.makedirs(path)
     except OSError as e:
         if e.errno != errno.EEXIST: raise ValueError("Invalid output path!")
 
 def time_from(start_time, description, logger, debug=True):
+    global client
+
     end_time = time.time() - start_time
     delta_str = str(datetime.timedelta(seconds=end_time))
+    
     if debug:
-        print("\n" + description + ": " + delta_str)
-        logger.info("\n" + description + ": " + delta_str)
+        p = "\n" + description + ": " + delta_str
+        print(p)
+        logger.info(p)
+        p_intnl = "{\n\"console\": \"%s\"\n}" % p
+        if client: client.publish(DebugTopic, p_intnl)
+       
     return end_time
 
+def detect_QR_perspec(equ):
+    global client
+    results = []
+    found = False
+
+    im = Image.fromarray(np.uint8(equ))
+    b, g, r = im.split()
+    im = Image.merge("RGB", (r, g, b))
+
+    #im.save('qrcode_theta_%d_phi_%d.png' % (theta,phi))
+    ret = decode(im)
+    
+    if ret == []:
+        return (False,None)
+
+    for barcode in ret:
+        myData = barcode.data.decode("utf-8")
+        results.append((-1,-1,myData))
+        found = True
+        break
+
+    if found == True:
+        if results[0][2] == "1":
+            p = "\nFOUND QR1!"
+            print(p)
+            logger.info(p)
+            p_intnl = "{\n\"console\": \"%s\"\n}" % p
+            if client: client.publish(DebugTopic, p_intnl)
+
+        elif results[0][2] == "2":
+            p = "\nFOUND QR2!"
+            print(p)
+            logger.info(p)
+            p_intnl = "{\n\"console\": \"%s\"\n}" % p
+            if client: client.publish(DebugTopic, p_intnl)
+
+        elif results[0][2] == "3":
+            p = "\nFOUND QR3!"
+            print(p)
+            logger.info(p)
+            p_intnl = "{\n\"console\": \"%s\"\n}" % p
+            if client: client.publish(DebugTopic, p_intnl)
+
+        return (True,results[0][2])
+    
+    return (False,None)
+
 def detect_QR(equ):
+    global client
     results = []
     found = False
 
@@ -69,14 +131,26 @@ def detect_QR(equ):
 
         if found == True:
             if results[0][2] == "1":
-                print("\nFOUND QR1!")
-                logger.info("\nFOUND QR1!")
+                p = "\nFOUND QR1!"
+                print(p)
+                logger.info(p)
+                p_intnl = "{\n\"console\": \"%s\"\n}" % p
+                if client: client.publish(DebugTopic, p_intnl)
+
             elif results[0][2] == "2":
-                print("\nFOUND QR2!")
-                logger.info("\nFOUND QR2!")
+                p = "\nFOUND QR2!"
+                print(p)
+                logger.info(p)
+                p_intnl = "{\n\"console\": \"%s\"\n}" % p
+                if client: client.publish(DebugTopic, p_intnl)
+
             elif results[0][2] == "3":
-                print("\nFOUND QR3!")
-                logger.info("\nFOUND QR3!")
+                p = "\nFOUND QR3!"
+                print(p)
+                logger.info(p)
+                p_intnl = "{\n\"console\": \"%s\"\n}" % p
+                if client: client.publish(DebugTopic, p_intnl)
+
             return (True,results[0][2])
 
         img = equ.GetPerspective(90, theta, phi, 512, 512) # Specify parameters(FOV, theta, phi, height, width)
@@ -98,10 +172,9 @@ def detect_QR(equ):
 
     return (False,None)
 
-def make_json_new(toolID, sourceID, category, type, startTS, latitude=None, longitude=None, heading=None, altitude=None, mounting=None, quality=None, qualityHeading=None, outdoor=None, broadcast=True):
+def make_json_new(toolID, category, type, startTS, latitude=None, longitude=None, heading=None, altitude=None, mounting=None, quality=None, qualityHeading=None, outdoor=None, broadcast=True):
     json_msg= {}
     json_msg['toolID'] = toolID
-    json_msg['sourceID'] = sourceID
     json_msg['broadcast'] = broadcast
 
     json_infopriopayload = {}
@@ -110,6 +183,7 @@ def make_json_new(toolID, sourceID, category, type, startTS, latitude=None, long
     json_infopriopayload['startTS'] = startTS
 
     json_tooldata={}
+
     if latitude != None: json_tooldata['latitude'] = float(latitude)
     if longitude != None: json_tooldata['longitude'] = float(longitude)
     if heading != None: json_tooldata['heading'] = float(heading)
@@ -134,55 +208,80 @@ def xy2latlon(qLL, QR1, QR2, QR3, QR1_c, QR2_c, QR3_c):
     return float(qLL_T[0]), float(qLL_T[1]) # lat, lon
 
 def on_receiving_remote_msg(client, userdata, msg):
-    global frID
     global found
     global qr
+
     msg  = msg.payload.decode()
     msg = json.loads(msg)
-    _frID = msg["sourceID"].split("#")[0]
-    if _frID == frID:
-        if msg["QR"] == "1":
-            found = True
-            qr = "1"
-            print("\nFOUND QR1!")
-            logger.info("\nFOUND QR1!")
-        elif msg["QR"] == "2":
-            found = True
-            qr = "2"
-            print("\nFOUND QR2!")
-            logger.info("\nFOUND QR2!")
-        elif msg["QR"] == "3":
-            found = True
-            qr = "3"
-            print("\nFOUND QR3!")
-            logger.info("\nFOUND QR3!")
+   
+    if msg["QR"] == "1":
+        found = True
+        qr = "1"
+        p = "\nFOUND QR1!"
+        print(p)
+        logger.info(p)
+        p_intnl = "{\n\"console\": \"%s\"\n}" % p
+        if client: client.publish(DebugTopic, p_intnl)
+
+    elif msg["QR"] == "2":
+        found = True
+        qr = "2"
+        p = "\nFOUND QR2!"
+        print(p)
+        logger.info(p)
+        p_intnl = "{\n\"console\": \"%s\"\n}" % p
+        if client: client.publish(DebugTopic, p_intnl)
+
+    elif msg["QR"] == "3":
+        found = True
+        qr = "3"
+        p = "\nFOUND QR3!"
+        print(p)
+        logger.info(p)
+        p_intnl = "{\n\"console\": \"%s\"\n}" % p
+        if client: client.publish(DebugTopic, p_intnl)
 
 def on_press(key):
+    global client
     global found
     global qr
+
     try:
         if key.char == "1":
             found = True
             qr = "1"
-            print("\nFOUND QR1!")
-            logger.info("\nFOUND QR1!")
+            p = "\nFOUND QR1!"
+            print(p)
+            logger.info(p)
+            p_intnl = "{\n\"console\": \"%s\"\n}" % p
+            if client: client.publish(DebugTopic, p_intnl)
+
         elif key.char == "2":
             found = True
             qr = "2"
-            print("\nFOUND QR2!")
-            logger.info("\nFOUND QR2!")
+            p = "\nFOUND QR2!"
+            print(p)
+            logger.info(p)
+            p_intnl = "{\n\"console\": \"%s\"\n}" % p 
+            if client: client.publish(DebugTopic, p_intnl)
+
         elif key.char == "3":
             found = True
             qr = "3"
-            print("\nFOUND QR3!")
-            logger.info("\nFOUND QR3!")
+            p = "\nFOUND QR3!"
+            print(p)
+            logger.info(p)
+            p_intnl = "{\n\"console\": \"%s\"\n}" % p 
+            if client: client.publish(DebugTopic, p_intnl)
 
     except AttributeError:
-        print('special key {0} pressed'.format(
-            key))
+        p = 'special key {0} pressed'.format(key)
+        print(p)
+        logger.info(p)
+        p_intnl = "{\n\"console\": \"%s\"\n}" % p 
+        if client: client.publish(DebugTopic, p_intnl)
 
-if __name__ == "__main__":
-    
+if __name__ == "__main__":  
     # Parse arguments
     script_name = os.path.basename(__file__)
     parser = ArgumentParser(description = script_name)
@@ -191,22 +290,29 @@ if __name__ == "__main__":
     parser.add_argument("--debug", action="store_true", help="save various intermediate files")
     parser.add_argument("--output_dir", required=True, help="path where to save output files")
     parser.add_argument("--broker_ip", help="If it exists, sends results to broker")
+    parser.add_argument("--host_ip", help="IP address of the local machine (i.e., Ethernet/WiFi)")
+    parser.add_argument("--camera_ip", default="172.21.134.51", help="sets the IP address of the GoPro HERO 10")
+    parser.add_argument("--hero_port", default="8554", help="sets the port of the camera")
+    parser.add_argument("--forward_port_1", default="8555", help="sets the number of the first forwarded port")
+    parser.add_argument("--forward_port_2", default="8556", help="sets the number of the second forwarded port")
+    parser.add_argument("--cmds", default="stop,start", help="sets the HTTP commands to be submitted")
+    parser.add_argument("--which_camera", default="max", help="select which camera to use: GoPro MAX ('max') or GoPro Hero 10 ('hero')")
     parser.add_argument("--socket_path", default="", help="path to unix-domain socket")
     parser.add_argument("--stella_lib_path", default="test", help="path to stella built lib. REQUIRED if from_vs_code==True")
     parser.add_argument("--map", help="path to stella pre-scanned map")
     parser.add_argument("--create_map", action="store_true", help="map area and save it at map path")
     parser.add_argument("--calibrated", help="path to local points calibration file")
-    parser.add_argument("--frID", default="defaultFR", help="")
-    parser.add_argument("--cap_fps", default=1.0, type=float, help="qr coordinates")
+    parser.add_argument("--cap_fps", default=2.0, type=float, help="qr coordinates")
+    parser.add_argument("--camera_port", default="8556", help="default port number for the GoPro HERO 10 camera")
     parser.add_argument("--qr1_lat", required=True, type=float, help="qr coordinates")
     parser.add_argument("--qr1_lon", required=True, type=float, help="qr coordinates")
-    parser.add_argument("--qr1_alt", default=1.9, type=float, help="qr altitude")
+    parser.add_argument("--qr1_alt", default=0, type=float, help="qr altitude")
     parser.add_argument("--qr2_lat", required=True, type=float, help="qr coordinates")
     parser.add_argument("--qr2_lon", required=True, type=float, help="qr coordinates")
-    parser.add_argument("--qr2_alt", default=1.9, type=float, help="qr altitude")
+    parser.add_argument("--qr2_alt", default=0, type=float, help="qr altitude")
     parser.add_argument("--qr3_lat", required=True, type=float, help="qr coordinates")
     parser.add_argument("--qr3_lon", required=True, type=float, help="qr coordinates")
-    parser.add_argument("--qr3_alt", default=1.9, type=float, help="qr altitude")
+    parser.add_argument("--qr3_alt", default=0, type=float, help="qr altitude")
     args = parser.parse_args()
     
     # Initial arrangements
@@ -216,7 +322,7 @@ if __name__ == "__main__":
         # Oso yparxei to .SendImage to c++ code tou Stella, stelnei kai tin eikona.
         open(os.path.join(pwd, ".SendImage"), "w").close()
     listener = keyboard.Listener(on_press=on_press)
-    listener.start()
+    listener.start()  
     local_point1 = None
     local_point2 = None
     local_point3 = None
@@ -226,67 +332,96 @@ if __name__ == "__main__":
             local_point1 = (float(lines[0].split(',')[0]), float(lines[0].split(',')[1]))
             local_point2 = (float(lines[1].split(',')[0]), float(lines[1].split(',')[1]))
             local_point3 = (float(lines[2].split(',')[0]), float(lines[2].split(',')[1]))
+            args.qr1_lat, args.qr1_lon, args.qr1_alt = (float(lines[3].split(',')[0]), float(lines[3].split(',')[1]), float(lines[3].split(',')[2]))
+            args.qr2_lat, args.qr2_lon, args.qr2_alt = (float(lines[4].split(',')[0]), float(lines[4].split(',')[1]), float(lines[4].split(',')[2]))
+            args.qr3_lat, args.qr3_lon, args.qr3_alt = (float(lines[5].split(',')[0]), float(lines[5].split(',')[1]), float(lines[5].split(',')[2]))
 
     # Executed in vscode only code
     if args.from_vs_code:
-        import subprocess
-        os.environ['LD_LIBRARY_PATH'] = os.environ['LD_LIBRARY_PATH'] + ":" + args.stella_lib_path
+        if os.path.exists('/tmp/.LOCK_FILE'):
+            os.remove('/tmp/.LOCK_FILE')
         if os.path.exists(args.socket_path):
             os.remove(args.socket_path)
+
+        import subprocess
+        os.environ['LD_LIBRARY_PATH'] = os.environ['LD_LIBRARY_PATH'] + ":" + args.stella_lib_path
         if not args.map:
-            subprocess.Popen("./run_camera_slam -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -M -d 1 -H 10.5.5.9 -p 8554 -S " + socket_file, cwd=pwd, shell=True)
-            time.sleep(3)
+            # implements: linux_one_shot
+
+            if args.which_camera == "max":
+                subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -d 1 -M -H 10.5.5.9 -p 8554 -S " + args.socket_path, cwd=pwd, shell=True)
+            
+            elif args.which_camera == "hero":
+                subprocess.Popen("python3 ../../code/proxycam.py --host_ip " + args.host_ip + " --camera_ip " + args.camera_ip + " --camera_port " + args.hero_port + " --forward_port_1 " + args.forward_port_1 + " --forward_port_2 " + args.forward_port_2 + " --cmds " + args.cmds, cwd=pwd, shell=True)
+                time.sleep(3)
+                subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/rescuer/calib_720.yaml -P 0.0 -d 1 -W -H 172.21.134.51 -p 8555 -S " + args.socket_path, cwd=pwd, shell=True)
         else:
             if not args.create_map:
-                subprocess.Popen("./run_camera_slam -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -M -d 1 -H 10.5.5.9 -p 8554 -S " + socket_file + " --disable-mapping --map-db-in " + args.map, cwd=pwd, shell=True)
-                time.sleep(10)
+                #implements: linux_use_map
+                #implements: linux_use_map_calibrated
+
+                if args.which_camera == "max":
+                    subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -d 1 -M -H 10.5.5.9 -p 8554 -S " + args.socket_path + " --disable-mapping --map-db-in " + args.map, cwd=pwd, shell=True)
+
+                elif args.which_camera == "hero":
+                    subprocess.Popen("python3 ../../code/proxycam.py--host_ip " + args.host_ip + " --camera_ip " + args.camera_ip + " --camera_port " + args.hero_port + " --forward_port_1 " + args.forward_port_1 + " --forward_port_2 " + args.forward_port_2 + " --cmds " + args.cmds, cwd=pwd, shell=True)
+                    time.sleep(3)
+                    subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/rescuer/calib_720.yaml -P 0.0 -d 1 -W -H 172.21.134.51 -p 8555 -S " + args.socket_path + " --disable-mapping --map-db-in " + args.map, cwd=pwd, shell=True)
             else:
-                subprocess.Popen("./run_camera_slam -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -M -d 1 -H 10.5.5.9 -p 8554 -S " + socket_file + " --map-db-out " + args.map, cwd=pwd, shell=True)
-                time.sleep(3)
-                subprocess.Popen("python3 ../../code/run_readcamera_poses.py --socket_path " + socket_file, cwd=pwd, shell=True)
-                time.sleep(999999999) # wait you to scan the area and push the gui button of pangolin to save the file
+                #implements linux_map
+                
+                if args.which_camera == "max":
+                    subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -d 1 -M -H 10.5.5.9 -p 8554 -S " + args.socket_path + " --map-db-out " + args.map, cwd=pwd, shell=True)
+
+                elif args.which_camera == "hero":
+                    subprocess.Popen("python3 ../../code/proxycam.py --host_ip " + args.host_ip + " --camera_ip " + args.camera_ip + " --camera_port " + args.hero_port + " --forward_port_1 " + args.forward_port_1 + " --forward_port_2 " + args.forward_port_2 + " --cmds " + args.cmds, cwd=pwd, shell=True)
+                    time.sleep(3)
+                    subprocess.Popen("python3 ../../code/run_readcamera_poses.py --socket_path " + socket_file, cwd=pwd, shell=True)
+                    subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/rescuer/calib_720.yaml -P 0.0 -d 1 -W -H 172.21.134.51 -p 8556 -S " + args.socket_path + " --map-db-out " + args.map, cwd=pwd, shell=True)
         
+                time.sleep(4000000000) # wait you to scan the area and push the gui button of pangolin to save the file
+
     # Start logging
     if args.output_dir: mkdir(args.output_dir)
     logger = setup_logger(name = "logger", save_dir = args.output_dir, filename = script_name + ".log")
-    print("\nSTART.")
-    logger.info("\nSTART.")
-    print("\nArguments:{}".format(pprint.pformat(args.__dict__)))
-    logger.info("\nArguments:{}".format(pprint.pformat(args.__dict__)))
-    
-    # Connect to broker
-    ToolId = 'LOC-SELF' 
-    frID = args.frID
-    if args.broker_ip:
-        PublishingTopic = 'fromtool-' + ToolId.lower()
-        import paho.mqtt.client as mqtt
-        client = mqtt.Client(ToolId)
-        t4 = time.time()
-        client.connect(args.broker_ip)
-        
-        # Retrieve FRID
-        msg = subscribe.simple('config-info', qos=0, retained=False, hostname=args.broker_ip)
-        print("\nRETRIEVING FRID FROM BROCKER (topic: config-info produced by DSO)...")
-        logger.info("\nRETRIEVING FRID FROM BROCKER (topic: config-info produced by DSO)...")
-        time_from(t4, "CONNECTED TO BROKER", logger, args.debug)
-        myGlobalMessagePayload = msg.payload.decode()
-        frID = json.loads(myGlobalMessagePayload)['frID']
+    p = "\nSTART."
+    print(p)
+    logger.info(p)
+    p_intnl = "{\n\"console\": \"%s\"\n}" % p
+    if client: client.publish(DebugTopic, p_intnl)
 
-        # Subscribe the existing client to the remote control topic
-        client.subscribe(topic='fromtool-android-app', qos=0)
+    p = "\nArguments:{}".format(pprint.pformat(args.__dict__))
+    print(p)
+    logger.info(p)
+    p_intnl = "{\n\"console\": \"%s\"\n}" % p
+    if client: client.publish(DebugTopic, p_intnl)
+
+    # Connect to broker
+    if args.broker_ip:
+        t4 = time.time()
+        import paho.mqtt.client as mqtt
+        client = mqtt.Client(ToolId + '-' + str(time.time()))
+        client.connect(args.broker_ip)
+        client.subscribe(topic='internal-comms-android-app', qos=0)
         client.on_message = on_receiving_remote_msg
-        client.loop_start() # Non-blocking
+        client.loop_start() # Non-blocking        
+        time_from(t4, "CONNECTED TO BROKER", logger, args.debug)
 
     # Connection to camera
     t3 = time.time()
+    while True: # poll lockfile before attempting to sock.connect()
+        p = "\nWaiting Stella to begin..."
+        print(p)
+        logger.info(p)
+        p_intnl = "{\n\"console\": \"%s\"\n}" % p
+        if client: client.publish(DebugTopic, p_intnl)
+        if not os.path.exists("/tmp/.LOCK_FILE"):
+            time.sleep(0.125)
+        else:
+            break
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    try:
-        sock.connect(args.socket_path)
-    except socket.error:
-        print("\nCONNECTION TO CAMERA SOCKET FAILED!")
-        logger.info("\nCONNECTION TO CAMERA SOCKET FAILED!")
-        sys.exit(1)
-    time_from(t3, "CONNECTED TO CAMERA SOCKET", logger, args.debug)
+    sock.connect(args.socket_path)
+    time_from(t3, "CONNECTED TO CAMERA SOCKET (FD=" + str(sock.fileno()) + ")", logger, args.debug)
 
     # Core loop
     frame_count = 1
@@ -297,6 +432,7 @@ if __name__ == "__main__":
     hea = 0.0
     dist = 0.0
     scale_loc2met = 0.0
+
     while True:
         t0 = time.time()
         circ_buff = ""
@@ -304,9 +440,9 @@ if __name__ == "__main__":
         idx_end = -1
 
         # Read from camera socket
-        data = sock.recv(2500000)
+        data = sock.recv(3000000)
         if len(data) == 0:
-            sys.exit(1)
+            sys.exit(0)
 
         # Get matrix values
         data = data.decode('utf-8')
@@ -328,10 +464,18 @@ if __name__ == "__main__":
             bin_data = base64.b64decode(image_b64)
             img_arr = np.asarray(bytearray(bin_data), dtype=np.uint8)
             img_cv2 = cv2.imdecode(img_arr, cv2.IMREAD_COLOR)
-            equ = Equirectangular(img_cv2)
+
+            equ = None
+            if args.which_camera == 'hero':
+                equ = img_cv2
+            elif args.which_camera == 'max':
+                equ = Equirectangular(img_cv2)
 
             if not found:
-                found, qr = detect_QR(equ)
+                if args.which_camera == 'hero':
+                    found, qr = detect_QR_perspec(equ)
+                elif args.which_camera == 'max':
+                    found, qr = detect_QR(equ)
 
             if found and qr == "1":
                 local_point1 = (nums[3], nums[11])
@@ -357,17 +501,35 @@ if __name__ == "__main__":
                         fp.write('%f,%f\n' % (local_point1[0], local_point1[1]))
                         fp.write('%f,%f\n' % (local_point2[0], local_point2[1]))
                         fp.write('%f,%f\n' % (local_point3[0], local_point3[1]))
+
+                        # write GPS lat,lon pairs for the above local points
+                        lat, lon = xy2latlon((local_point1[0],local_point1[1]), (args.qr1_lat,args.qr1_lon), (args.qr2_lat,args.qr2_lon), (args.qr3_lat,args.qr3_lon), local_point1, local_point2, local_point3)
+                        fp.write('%f,%f,%f\n' % (lat, lon, args.qr1_alt))
+
+                        lat, lon = xy2latlon((local_point2[0],local_point2[1]), (args.qr1_lat,args.qr1_lon), (args.qr2_lat,args.qr2_lon), (args.qr3_lat,args.qr3_lon), local_point1, local_point2, local_point3)
+                        fp.write('%f,%f,%f\n' % (lat, lon, args.qr2_alt))
+
+                        lat, lon = xy2latlon((local_point3[0],local_point3[1]), (args.qr1_lat,args.qr1_lon), (args.qr2_lat,args.qr2_lon), (args.qr3_lat,args.qr3_lon), local_point1, local_point2, local_point3)
+                        fp.write('%f,%f,%f\n' % (lat, lon, args.qr3_alt))
+
                 if os.path.exists(os.path.join(pwd, ".SendImage")):
                     os.remove(os.path.join(pwd, ".SendImage"))
-                client.unsubscribe('fromtool-android-app')
+                client.unsubscribe('internal-comms-android-app')
                 listener.stop()
                 scale_loc2met = GD((args.qr1_lat, args.qr1_lon), (args.qr2_lat, args.qr2_lon)).m / math.dist([local_point1[0],local_point1[1]], [local_point2[0],local_point2[1]])
-                print("\n****** FINISHED CALIBRATION! Local Coordinates: QR1[{}, {}] QR2[{}, {}] QR3[{}, {}] 1 local unit = {} meters ******".format(local_point1[0], local_point1[1], local_point2[0], local_point2[1], local_point3[0], local_point3[1], scale_loc2met))
-                logger.info("\n****** FINISHED CALIBRATION! Local Coordinates: QR1[{}, {}] QR2[{}, {}] QR3[{}, {}] 1 local unit = {} meters ******".format(local_point1[0], local_point1[1], local_point2[0], local_point2[1], local_point3[0], local_point3[1], scale_loc2met))
+                p = "\n****** FINISHED CALIBRATION! Local Coordinates: QR1[{}, {}] QR2[{}, {}] QR3[{}, {}] 1 local unit = {} meters ******".format(local_point1[0], local_point1[1], local_point2[0], local_point2[1], local_point3[0], local_point3[1], scale_loc2met)
+                print(p)
+                logger.info(p)
+                p_intnl = "{\n\"console\": \"%s\"\n}" % p
+                if client: client.publish(DebugTopic, p_intnl)
 
         if args.debug:
-            print("\n" + ("CALIBRATING! QR[" + ("1:NONE" if local_point1==None else "1:FOUND") + ", " + ("2:NONE" if local_point2==None else "2:FOUND") + ", " + ("3:NONE" if local_point3==None else "3:FOUND") + "] " if calibrating else "CALIBRATED! ") + "Local Coordinates: [x:" + str(nums[3]) + ", y:" + str(nums[11]) + ", h:" + str(nums[7])  + "]")
-            logger.info("\n" + ("CALIBRATING! QR[" + ("1:NONE" if local_point1==None else "1:FOUND") + ", " + ("2:NONE" if local_point2==None else "2:FOUND") + ", " + ("3:NONE" if local_point3==None else "3:FOUND") + "] " if calibrating else "CALIBRATED! ") + "Local Coordinates: [x:" + str(nums[3]) + ", y:" + str(nums[11]) + ", h:" + str(nums[7])  + "]")
+            p = "\n" + ("CALIBRATING! QR[" + ("1:NONE" if local_point1==None else "1:FOUND") + ", " + ("2:NONE" if local_point2==None else "2:FOUND") + ", " + ("3:NONE" if local_point3==None else "3:FOUND") + "] " if calibrating else "CALIBRATED! ") + "Local Coordinates: [x:" + str(nums[3]) + ", y:" + str(nums[11]) + ", h:" + str(nums[7])  + "]"
+            print(p)
+            logger.info(p)
+            p_intnl = "{\n\"console\": \"%s\"\n}" % p
+            if client: client.publish(DebugTopic, p_intnl)
+
 
         circ_buff = circ_buff.replace(circ_buff[idx_start:idx_end+len('--END-BUF--')], "")
         idx_start = -1
@@ -391,15 +553,15 @@ if __name__ == "__main__":
                 alt = (args.qr1_alt + args.qr2_alt + args.qr3_alt) / 3 - nums[7] * scale_loc2met # local height axis is negative
 
                 # Make JSON and send to broker
-                json_msg = make_json_new(ToolId, frID+"#FR", "VisualSelfLoc#FRLocation", "SelfLocData", datetime.datetime.utcnow().isoformat(), lat, lon, hea, alt, "helmet")
+                json_msg = make_json_new(ToolId, "VisualSelfLoc#FRLocation", "SelfLocData", datetime.datetime.utcnow().isoformat(), lat, lon, hea, alt, "helmet")
                 mkdir(os.path.join(args.output_dir, str(frame_count)))
                 with open(os.path.join(args.output_dir, str(frame_count), "best.json"), 'w', newline='') as json_file:
                     json_file.write(json_msg)
-                if args.broker_ip:
+                if client:
                     client.publish(PublishingTopic, json_msg)
         
         # Prepare for next frame
-        frame_time = time_from(t0, "*** LOOP: " + str(frame_count) + " | SPEED: " + str(round(speed, 1)) + "m/s | HEADING: " + str(round(hea, 1)) + "\u00b0 | TOTAL DISTANCE: " + str(round(total_distance_m, 2)) + "m (+" + str(round(dist ,2)) + "m) | TOTAL TIME", logger, args.debug)
+        frame_time = time_from(t0, "*** LOOP: " + str(frame_count) + " | SPEED: " + str(round(speed, 1)) + "m/s | HEADING: " + str(round(hea, 1)) + "\u00b0 | TOTAL DISTANCE: " + str(round(total_distance_m, 2)) + "m (+" + str(round(dist ,2)) + "m) | BATTERY: " + str(round(float(psutil.sensors_battery().percent), 1)) + "% | MS", logger, args.debug)
         frame_count += 1
         wait_for = 1.0 / args.cap_fps - frame_time
         if wait_for > 0:

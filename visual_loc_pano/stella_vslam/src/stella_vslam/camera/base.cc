@@ -99,6 +99,9 @@ color_order_t base::load_color_order(const std::string& color_order_str) {
 }
 
 bool base::is_valid_shape(const cv::Mat& img) const {
+    //std::cerr << "cols_ = " << static_cast<int>(cols_) << ", orig cols_ = " << img.cols << std::endl;
+    //std::cerr << "rows_ = " << static_cast<int>(rows_) << ", orig rows_ = " << img.rows << std::endl;
+
     return static_cast<int>(cols_) == img.cols && static_cast<int>(rows_) == img.rows;
 }
 

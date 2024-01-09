@@ -1,5 +1,6 @@
 from configargparse import ArgumentParser
 import socket
+import time
 import sys
 import os
 
@@ -7,11 +8,23 @@ script_name = os.path.basename(__file__)
 parser = ArgumentParser(description = script_name)
 parser.add_argument("--config", is_config_file=True, help="config file")
 parser.add_argument("--debug", action="store_true", help="save various intermediate files")
-parser.add_argument("--socket_path", default="stella_vslam/build/tpf_unix_sock.server", help="path to unix-domain socket")
+parser.add_argument("--socket_path", default="/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/tpf_unix_sock.server", help="path to unix-domain socket")
 args = parser.parse_args()
 
 sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            
+while True:
+    p = "\nWaiting for stella to begin..."
+    print(p)
+        
+    if not os.path.exists("/tmp/.LOCK_FILE"):
+        time.sleep(0.125)
+    else:
+        print("Lock files found! Proceeding to connection.")
+        break
+
 try:
+    print("connecting to socket: " + args.socket_path)
     sock.connect(args.socket_path)
 except socket.error:
     print("\nCONNECTION TO CAMERA SOCKET FAILED!")

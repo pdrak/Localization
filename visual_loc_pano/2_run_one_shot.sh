@@ -4,24 +4,33 @@
 
 xhost +local:docker
 
-export CAP_FPS=1
-export BROKER_IP="0.0.0.0"
-export QR1_LAT="40.557833899717856"
-export QR1_LON="23.0220689859009"
-export QR1_ALT="1.9"
-export QR2_LAT="40.557731679992216"
-export QR2_LON="23.02202569187514"
-export QR2_ALT="1.9"
-export QR3_LAT="40.55798197609298"
-export QR3_LON="23.022104546800165"
-export QR3_ALT="1.9"
+export CAP_FPS=2
+export CAMERA_PROXY_PORT=8555
+export CAMERA_TYPE="GOPRO_HERO10"
+export MAX_SCALE_FACTOR="1.0"
+export HERO_SCALE_FACTOR="1.0"
+export BROKER_IP="192.168.21.239"
+export QR1_LAT="40.558062"
+export QR1_LON="23.022010"
+export QR1_ALT="1042.295"
+export QR2_LAT="40.557593"
+export QR2_LON="23.021834"
+export QR2_ALT="1042.5074"
+export QR3_LAT="40.557533"
+export QR3_LON="23.022069"
+export QR3_ALT="1042.5314"
 export MODE="LOC_ONESHOT"
 
 sudo docker run \
     -it --gpus=all --net=host --privileged -p 8554:8554 \
     --env="DISPLAY" \
     --env CAP_FPS=$CAP_FPS \
+    --env CAMERA_TYPE=$CAMERA_TYPE \
     --env BROKER_IP=$BROKER_IP \
+    --env CAMERA_PORT=$CAMERA_PROXY_PORT \
+    --env MAX_SCALE_FACTOR=$MAX_SCALE_FACTOR \
+    --env HERO_SCALE_FACTOR=$HERO_SCALE_FACTOR \
+    --env MODE=$MODE \
     --env QR1_LAT=$QR1_LAT \
     --env QR1_LON=$QR1_LON \
     --env QR1_ALT=$QR1_ALT \
@@ -31,7 +40,6 @@ sudo docker run \
     --env QR3_LAT=$QR3_LAT \
     --env QR3_LON=$QR3_LON \
     --env QR3_ALT=$QR3_ALT \
-    --env MODE=$MODE \
     --name visual_loc_pano pdrak/visual_loc_pano:latest
     
 xhost -local:docker

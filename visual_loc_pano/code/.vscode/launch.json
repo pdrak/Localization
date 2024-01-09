@@ -14,10 +14,11 @@
             "args": [
                 "--from_vs_code",
                 "--debug",
-                "--cap_fps", "1",
+                "--cap_fps", "2",
                 "--output_dir", "/home/rescuer/Desktop/out/", 
-                "--broker_ip", "0.0.0.0", 
+                "--broker_ip", "127.0.0.1", 
                 "--socket_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/tpf_unix_sock.server",
+                "--which_camera","hero",
                 "--stella_lib_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/lib", 
                 "--qr1_lat", "40.5578374",
                 "--qr1_lon", "23.0220602",
@@ -28,6 +29,7 @@
                 "--qr3_lat", "40.5578288",
                 "--qr3_lon", "23.0219523",
                 "--qr3_alt", "1.9",
+                "--host_ip","127.0.0.1"
             ]
         },
         {
@@ -40,18 +42,23 @@
             "args": [
                 "--from_vs_code",
                 "--debug",
-                "--cap_fps", "1",
+                "--cap_fps", "2",
                 "--output_dir", "/home/rescuer/Desktop/out/",
                 "--socket_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/tpf_unix_sock.server",
+                "--which_camera","hero",
                 "--stella_lib_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/lib",
                 "--map", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/map.msg",
                 "--create_map",
-                "--qr1_lat", "40.5578374",
-                "--qr1_lon", "23.0220602",
-                "--qr2_lat", "40.5578705",
-                "--qr2_lon", "23.0219697",
-                "--qr3_lat", "40.5578288",
-                "--qr3_lon", "23.0219523",
+                "--qr1_lat", "0",
+                "--qr1_lon", "0",
+                "--qr1_alt", "0",
+                "--qr2_lat", "0",
+                "--qr2_lon", "0",
+                "--qr2_alt", "0",
+                "--qr3_lat", "0",
+                "--qr3_lon", "0",
+                "--qr3_alt", "0",
+                "--host_ip","127.0.0.1"
             ]
         },
         {
@@ -64,10 +71,11 @@
             "args": [
                 "--from_vs_code",
                 "--debug",
-                "--cap_fps", "1",
+                "--cap_fps", "2",
                 "--output_dir", "/home/rescuer/Desktop/out/", 
-                "--broker_ip", "0.0.0.0", 
+                "--broker_ip", "127.0.0.1", 
                 "--socket_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/tpf_unix_sock.server",
+                "--which_camera","hero",
                 "--stella_lib_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/lib", 
                 "--map", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/map.msg",
                 "--qr1_lat", "40.557833899717856",
@@ -79,6 +87,7 @@
                 "--qr3_lat", "40.55798197609298",
                 "--qr3_lon", "23.022104546800165",
                 "--qr3_alt", "1.9",
+                "--host_ip","127.0.0.1"
             ]
         },
         {
@@ -91,22 +100,24 @@
             "args": [
                 "--from_vs_code",
                 "--debug",
-                "--cap_fps", "1",
+                "--cap_fps", "2",
                 "--output_dir", "/home/rescuer/Desktop/out/", 
-                "--broker_ip", "0.0.0.0", 
+                "--broker_ip", "127.0.0.1", 
                 "--socket_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/tpf_unix_sock.server",
+                "--which_camera","hero",
                 "--stella_lib_path", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/stella_vslam/build/lib", 
                 "--map", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/map.msg",
                 "--calibrated", "/home/rescuer/Documents/GitHub/Localization/visual_loc_pano/local_points.txt",
-                "--qr1_lat", "40.557833899717856",
-                "--qr1_lon", "23.0220689859009",
-                "--qr1_alt", "1.9",
-                "--qr2_lat", "40.557731679992216",
-                "--qr2_lon", "23.02202569187514",
-                "--qr2_alt", "1.9",
-                "--qr3_lat", "40.55798197609298",
-                "--qr3_lon", "23.022104546800165",
-                "--qr3_alt", "1.9",
+                "--qr1_lat", "0",
+                "--qr1_lon", "0",
+                "--qr1_alt", "0",
+                "--qr2_lat", "0",
+                "--qr2_lon", "0",
+                "--qr2_alt", "0",
+                "--qr3_lat", "0",
+                "--qr3_lon", "0",
+                "--qr3_alt", "0",
+                "--host_ip","127.0.0.1"
             ]
         }
     ]

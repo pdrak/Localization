@@ -182,9 +182,6 @@ public:
     //!! Termination of the system is requested or not
     bool terminate_is_requested() const;
 
-    //-----------------------------------------
-    // config
-
     camera::base* get_camera() const;
 
     //! depthmap factor (pixel_value / depthmap_factor = true_depth)

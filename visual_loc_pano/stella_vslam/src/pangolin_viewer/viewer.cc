@@ -20,11 +20,13 @@
 #include <cerrno>
 #include <cstring>
 #include <unistd.h>
+#include <sys/file.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <eigen3/Eigen/Core>
+#include <fcntl.h>       
 
 using namespace std;
 using namespace Eigen;
@@ -193,7 +195,8 @@ viewer::viewer(const YAML::Node& yaml_node,
                const std::shared_ptr<stella_vslam::publish::frame_publisher>& frame_publisher,
                const std::shared_ptr<stella_vslam::publish::map_publisher>& map_publisher,
 	       const bool enable_debug,
-	       const std::string socket_file)
+	       const std::string socket_file,
+	       const std::string md5hash_lockfile)
     : system_(system), frame_publisher_(frame_publisher), map_publisher_(map_publisher),
       interval_ms_(1000.0f / yaml_node["fps"].as<float>(30.0)),
       viewpoint_x_(yaml_node["viewpoint_x"].as<float>(0.0)),
@@ -213,6 +216,7 @@ viewer::viewer(const YAML::Node& yaml_node,
     
     allow_debug = enable_debug;
     socket_file_ = socket_file;
+    md5hash_lockfile_ = md5hash_lockfile;
 
     //if(allow_debug == true)
     if(true)
@@ -237,6 +241,8 @@ viewer::viewer(const YAML::Node& yaml_node,
 
         unlink(SOCK_PATH);
 
+        spdlog::info("binding server to socket file: {}", socket_file);
+
         rc = bind(server_sock, (struct sockaddr *)&server_sockaddr, len);
         if(rc == -1)
         {
@@ -255,10 +261,20 @@ viewer::viewer(const YAML::Node& yaml_node,
 	    exit(EXIT_FAILURE);
         }
 
+        spdlog::info("Creating lockfile {}.", md5hash_lockfile_);
+        
+	int lock_fd_ = open((char *)md5hash_lockfile_.c_str(), O_RDONLY | O_CREAT, 0);
+	if(lock_fd_ == -1)
+	{
+	    spdlog::error("It appears that {} points to a previous lockfile. We may probably bump into another running instance of 'run_camera_slam' if I use this lockfile. Exiting...", md5hash_lockfile_);
+	    close(server_sock);
+	    exit(EXIT_FAILURE);
+	}
+
         spdlog::info("Waiting to accept client connection.");
 
         client_sock = accept(server_sock, (struct sockaddr *)&client_sockaddr, (socklen_t *)&len);
-        if(client_sock == -1)
+	if(client_sock == -1)
         {
             perror("viewer.cc: accept()");
 	
@@ -291,7 +307,7 @@ viewer::viewer(const YAML::Node& yaml_node,
 viewer::~viewer() {
     close(server_sock);
     close(client_sock);
-    //fclose(fp);
+    close(lock_fd_);
 }
 
 void viewer::run() {
@@ -385,10 +401,10 @@ void viewer::run() {
 	    if(client_sock != -1)
 	    {
 	        rc = send(client_sock, buf, strlen(buf), 0);
-	        if(rc == -1)
+		if(rc == -1)
                 {
 		    if(false && allow_debug)
-                        spdlog::info("viewer.cc: error sending {} bytes to user via UNIX-domain socket. Client has probably been terminated, or not even opened at all? Continuing building SLAM model, anyway...", strlen(buf));
+                        spdlog::info("viewer.cc: error sending {} bytes to user via UNIX-domain socket. Client has probably been terminated, or even it has not been opened at all. Continuing to build SLAM model, anyway...", strlen(buf));
 
 	            close(server_sock);
 	            close(client_sock);
@@ -461,6 +477,7 @@ void viewer::run() {
        }
 
         if (terminate_is_requested()) {
+	    spdlog::info("requesting termination!");
 	    break;
         }
     }

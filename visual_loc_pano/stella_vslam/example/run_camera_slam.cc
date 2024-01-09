@@ -24,6 +24,7 @@
 
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 
 #include <curl/curl.h>
 
@@ -221,13 +222,16 @@ void captureFunc()
 
     /* make videocapture params */
     /* inspired from: https://github.com/opencv/opencv/issues/4506 */
-    std::vector<int> params;
-    params.push_back(cv::CAP_PROP_READ_TIMEOUT_MSEC);
-    params.push_back(500);
+    //std::vector<int> params;
+    //params.push_back(cv::CAP_PROP_READ_TIMEOUT_MSEC);
+    //params.push_back(500);
 
-    ret = sprintf(connstr,"udp://%s:%d", c_hostname.c_str(), c_port);
-    
-    cap = new VideoCapture(std::string(connstr), cv::CAP_FFMPEG, params);
+    //ret = sprintf(connstr,"udp://%s:%d?overrun_nonfatal=1&fifo_size=500000", c_hostname.c_str(), c_port);
+    ret = sprintf(connstr,"udp://%s:%d?overrun_nonfatal=1&fifo_size=500000", c_hostname.c_str(), c_port);
+  
+    //cap = new VideoCapture(std::string(connstr), cv::CAP_FFMPEG, params);
+    cap = new VideoCapture(std::string(connstr));
+   
     if(!cap)
     {
         spdlog::info("failed to establish video capture stream");
@@ -242,14 +246,15 @@ void captureFunc()
         if(!ready)
         {
             *cap >> frame;
-            
+
 	    if(frame.empty())
 	    {
                 spdlog::info("received EMPTY frame. Reconnecting...");
 		
 		cap->release();
-		cap = new VideoCapture(connstr, cv::CAP_FFMPEG, params);
-                
+ 		//cap = new VideoCapture(connstr, cv::CAP_FFMPEG, params);
+        	cap = new VideoCapture(connstr);
+        
                 if(!cap->isOpened())
 		{
                     perror("VideoCapture() failed. This is possibly due to a WiFI connection going down. Try rerunning program and keep the camera in range.");
@@ -327,8 +332,8 @@ Json::Value get_camera_settings()
             curl_easy_setopt(curl, CURLOPT_URL, triggerurl_buff);
             curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
             curl_easy_setopt(curl, CURLOPT_WRITEDATA, &readBuffer);
-
-            cres = curl_easy_perform(curl);
+            
+	    cres = curl_easy_perform(curl);
            
 	    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
             curl_easy_cleanup(curl);
@@ -362,7 +367,8 @@ int equirectangular_tracking(const std::shared_ptr<stella_vslam::system>& slam,
 			     const bool enable_debug,
 			     const bool enable_ultra_debug,
                   	     const bool disable_gui,
-			     const std::string socket_file) {
+			     const std::string socket_file,
+			     const std::string md5hash_lockfile) {
 
     (void)cam_num;
     (void)scale;
@@ -376,7 +382,7 @@ int equirectangular_tracking(const std::shared_ptr<stella_vslam::system>& slam,
     // and pass the frame_publisher and the map_publisher
 #ifdef USE_PANGOLIN_VIEWER
     pangolin_viewer::viewer viewer(
-        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), enable_debug, socket_file);
+        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), enable_debug, socket_file, md5hash_lockfile);
 #elif USE_SOCKET_PUBLISHER
     socket_publisher::publisher publisher(
         stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "SocketPublisher"), slam, slam->get_frame_publisher(), slam->get_map_publisher());
@@ -653,6 +659,126 @@ int equirectangular_tracking(const std::shared_ptr<stella_vslam::system>& slam,
     return EXIT_SUCCESS;
 }
 
+int mono_tracking_srv(const std::shared_ptr<stella_vslam::system>& slam,
+                  const std::shared_ptr<stella_vslam::config>& cfg,
+                  const unsigned int cam_num,
+                  const std::string& mask_img_path,
+                  const float scale,
+                  const std::string& map_db_path,
+                  const bool disable_gui,
+		  const std::string socket_file,
+		  const std::string md5hash_lockfile,
+		  const std::string server_ip,
+		  const int server_udp_port,
+		  const int runs_in_vscode
+		  ) {
+
+    (void)cfg;
+    (void)cam_num;
+
+    // load the mask image
+    const cv::Mat mask = mask_img_path.empty() ? cv::Mat{} : cv::imread(mask_img_path, cv::IMREAD_GRAYSCALE);
+
+    // create a viewer object
+    // and pass the frame_publisher and the map_publisher
+#ifdef USE_PANGOLIN_VIEWER
+    pangolin_viewer::viewer viewer(
+        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), disable_gui, socket_file, md5hash_lockfile);
+#elif USE_SOCKET_PUBLISHER
+    socket_publisher::publisher publisher(
+        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "SocketPublisher"), slam, slam->get_frame_publisher(), slam->get_map_publisher());
+#endif
+
+    std::thread capThread(captureFunc);
+
+    c_hostname = server_ip;
+    c_port = server_udp_port;
+
+    //cv::Mat frame;
+    std::vector<double> track_times;
+
+    long long int num_frame = 0;
+    
+    // run the slam in another thread
+    std::thread thread([&]() {
+        while (true) {
+            // check if the termination of slam system is requested or not
+            if (slam->terminate_is_requested()) {
+                break;
+            }
+
+            std::unique_lock<std::mutex> lock(mtx);
+            while(!ready)
+            {
+                cond.wait(lock);
+            }
+
+            if (frame.empty()) {
+	        spdlog::info("Skipping empty frame in mono_tracking_srv.");
+                continue;
+            }
+
+            cv::resize(frame, frame, cv::Size(1280,720), cv::INTER_LANCZOS4);
+
+	    if (scale != 1.0) {
+                cv::resize(frame, frame, cv::Size(), scale, scale, cv::INTER_LINEAR);
+	    }
+
+            const auto tp_1 = std::chrono::steady_clock::now();
+
+            // input the current frame and estimate the camera pose
+            std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
+            double timestamp = std::chrono::duration_cast<std::chrono::duration<double>>(now.time_since_epoch()).count();
+
+            slam->feed_monocular_frame(frame, timestamp, mask);
+
+            const auto tp_2 = std::chrono::steady_clock::now();
+
+            const auto track_time = std::chrono::duration_cast<std::chrono::duration<double>>(tp_2 - tp_1).count();
+            track_times.push_back(track_time);
+
+            ++num_frame;
+
+	    ready = false;
+            cond.notify_all();
+        }
+
+        // wait until the loop BA is finished
+        while (slam->loop_BA_is_running()) {
+            std::this_thread::sleep_for(std::chrono::microseconds(5000));
+        }
+    });
+
+    if (!disable_gui) {
+        // run the viewer in the current thread
+#ifdef USE_PANGOLIN_VIEWER
+        viewer.run();
+#elif USE_SOCKET_PUBLISHER
+        publisher.run();
+#endif
+    }
+
+    thread.join();
+    //capThread.join();
+
+    // shutdown the slam process
+    slam->shutdown();
+
+    std::sort(track_times.begin(), track_times.end());
+    const auto total_track_time = std::accumulate(track_times.begin(), track_times.end(), 0.0);
+    std::cout << "median tracking time: " << track_times.at(track_times.size() / 2) << "[s]" << std::endl;
+    std::cout << "mean tracking time: " << total_track_time / track_times.size() << "[s]" << std::endl;
+
+    if (!map_db_path.empty()) {
+        if (!slam->save_map_database(map_db_path)) {
+            return EXIT_FAILURE;
+        }
+    }
+
+    return EXIT_SUCCESS;
+}
+
+
 
 int mono_tracking(const std::shared_ptr<stella_vslam::system>& slam,
                   const std::shared_ptr<stella_vslam::config>& cfg,
@@ -661,7 +787,9 @@ int mono_tracking(const std::shared_ptr<stella_vslam::system>& slam,
                   const float scale,
                   const std::string& map_db_path,
                   const bool disable_gui,
-		  const std::string socket_file) {
+		  const std::string socket_file,
+		  const std::string md5hash_lockfile
+		  ) {
 
     (void)cfg;
 
@@ -672,7 +800,7 @@ int mono_tracking(const std::shared_ptr<stella_vslam::system>& slam,
     // and pass the frame_publisher and the map_publisher
 #ifdef USE_PANGOLIN_VIEWER
     pangolin_viewer::viewer viewer(
-        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), disable_gui, socket_file);
+        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), disable_gui, socket_file, md5hash_lockfile);
 #elif USE_SOCKET_PUBLISHER
     socket_publisher::publisher publisher(
         stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "SocketPublisher"), slam, slam->get_frame_publisher(), slam->get_map_publisher());
@@ -765,14 +893,16 @@ int stereo_tracking(const std::shared_ptr<stella_vslam::system>& slam,
                     const float scale,
                     const std::string& map_db_path,
                     const bool disable_gui,
-		    const std::string socket_file) {
+		    const std::string socket_file,
+		    const std::string md5hash_lockfile
+		    ) {
     const cv::Mat mask = mask_img_path.empty() ? cv::Mat{} : cv::imread(mask_img_path, cv::IMREAD_GRAYSCALE);
 
     // create a viewer object
     // and pass the frame_publisher and the map_publisher
 #ifdef USE_PANGOLIN_VIEWER
     pangolin_viewer::viewer viewer(
-        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), disable_gui, socket_file);
+        stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "PangolinViewer"), slam, slam->get_frame_publisher(), slam->get_map_publisher(), disable_gui, socket_file, md5hash_lockfile);
 #elif USE_SOCKET_PUBLISHER
     socket_publisher::publisher publisher(
         stella_vslam::util::yaml_optional_ref(cfg->yaml_node_, "SocketPublisher"), slam, slam->get_frame_publisher(), slam->get_map_publisher());
@@ -864,6 +994,15 @@ int stereo_tracking(const std::shared_ptr<stella_vslam::system>& slam,
     return EXIT_SUCCESS;
 }
 
+void lockfile_cleanup_func(std::string fpath_) {
+    spdlog::info("Calling pre-run clean up hook.");
+
+    if(access(fpath_.c_str(), F_OK) == 0) {
+	spdlog::info("removing lockfile at path {}.", fpath_);
+        remove(fpath_.c_str());
+    }
+}
+
 int main(int argc, char* argv[]) {
 #ifdef USE_STACK_TRACE_LOGGER
     backward::SignalHandling sh;
@@ -887,10 +1026,12 @@ int main(int argc, char* argv[]) {
     auto save_path = op.add<popl::Value<std::string>>("Q", "savepath", "define save path for equirectangular images","");
     auto enable_debug = op.add<popl::Value<bool>>("d", "debug", "allow debug messages in equirectangular frame processing", true);
     auto enable_ultra_debug = op.add<popl::Value<bool>>("U", "ultradebug", "allow ultra debug messages in equirectangular processing", false);
-    auto use_gpmax = op.add<popl::Implicit<bool>>("M", "usegopromax", "connect to a GoPro Max camera via WiFi", true);
+    auto use_gpmax = op.add<popl::Implicit<bool>>("M", "usegopromax", "connect to a GoPro Max camera via WiFi", false);
+    auto use_gphero10 = op.add<popl::Implicit<bool>>("W", "usegoprohero10", "connect a GoPro HERO 10 camera via cable", true);
     auto hostname = op.add<popl::Value<std::string>>("H", "hostname", "hostname or IP address of GoPro Max camera", "10.5.5.9");
     auto port = op.add<popl::Value<int>>("p", "portnumber", "port number of the GoPro Max", 8554);
     auto socket_file = op.add<popl::Value<std::string>>("S","unix-socket path", "path to Unix-domain socket", "tpf_unix_sock.server");
+    auto runs_in_vscode = op.add<popl::Value<bool>>("V", "runs-in-vscode", "define whether run_camera_slam runs from a VS Code instance", false);
 
     try {
         op.parse(argc, argv);
@@ -922,6 +1063,11 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
+    if((use_gpmax->is_set() && use_gphero10->is_set()) || (!use_gpmax->is_set() && !use_gphero10->is_set())) {
+        std::cerr << "Invalid choice of a GoPro camera model. Need to set either 'max' or 'hero'." << std::endl;
+	return EXIT_FAILURE;
+    }
+
     // setup logger
     spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] %^[%L] %v%$");
     spdlog::set_level(spdlog::level::from_str(log_level->value()));
@@ -935,6 +1081,8 @@ int main(int argc, char* argv[]) {
         std::cerr << e.what() << std::endl;
         return EXIT_FAILURE;
     }
+
+    lockfile_cleanup_func("/tmp/.LOCK_FILE");
 
 #ifdef USE_GOOGLE_PERFTOOLS
     ProfilerStart("slam.prof");
@@ -986,7 +1134,25 @@ int main(int argc, char* argv[]) {
 				       enable_debug->value(),
 				       enable_ultra_debug->value(),
                                        disable_gui->value(),
-				       socket_file->value());
+				       socket_file->value(),
+				       "/tmp/.LOCK_FILE");
+    }
+    else if (use_gphero10->value() == true && \
+	       use_gpmax->value() == false && \
+	         slam->get_camera()->setup_type_ == stella_vslam::camera::setup_type_t::Monocular)
+    {
+        ret = mono_tracking_srv(slam,
+                                cfg,
+                                cam_num->value(),
+                                mask_img_path->value(),
+                                scale->value(),
+                                map_db_path_out->value(),
+                                disable_gui->value(),
+			        socket_file->value(),
+			        "/tmp/.LOCK_FILE",
+				hostname->value(),
+				port->value(),
+				runs_in_vscode->value());
     }
     else if (slam->get_camera()->setup_type_ == stella_vslam::camera::setup_type_t::Monocular)
     {
@@ -997,8 +1163,10 @@ int main(int argc, char* argv[]) {
                             scale->value(),
                             map_db_path_out->value(),
                             disable_gui->value(),
-			    socket_file->value());
+			    socket_file->value(),
+			    "/tmp/.LOCK_FILE");
     }
+
     else if (slam->get_camera()->setup_type_ == stella_vslam::camera::setup_type_t::Stereo) {
         ret = stereo_tracking(slam,
                               cfg,
@@ -1007,7 +1175,8 @@ int main(int argc, char* argv[]) {
                               scale->value(),
                               map_db_path_out->value(),
                               disable_gui->value(),
-			      socket_file->value());
+			      socket_file->value(),
+			      "/tmp/.LOCK_FILE");
     } else {
         throw std::runtime_error("Invalid setup type: " + slam->get_camera()->get_setup_type_string());
     }

@@ -1,0 +1,12 @@
+services:
+  proxycam:
+    image: ubuntu:latest
+    build: /home/rescuer/Documents/GitHub/Localization/proxycam/
+    expose:
+      - "8555"
+      - "8556"
+  visual_loc_pano:
+    build: /home/rescuer/Documents/GitHub/Localization/visual_loc_pano/
+    image: ubuntu:latest
+    depends_on:
+      - proxycam

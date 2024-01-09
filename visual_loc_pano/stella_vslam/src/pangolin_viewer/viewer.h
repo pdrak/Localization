@@ -54,7 +54,8 @@ public:
            const std::shared_ptr<stella_vslam::publish::frame_publisher>& frame_publisher,
            const std::shared_ptr<stella_vslam::publish::map_publisher>& map_publisher,
 	   const bool enable_debug,
-	   const std::string socket_file);
+	   const std::string socket_file,
+	   const std::string md5hash_lockfile);
     
     ~viewer();
 
@@ -244,6 +245,7 @@ private:
 
     //FILE *fp;
 
+    std::string md5hash_lockfile_;
     std::string socket_file_;
     int server_sock;
     int client_sock;
@@ -251,6 +253,7 @@ private:
     int len;
     int rc;
     int bytes_rec = 0;
+    int lock_fd_;
 
     struct sockaddr_un server_sockaddr;
     struct sockaddr_un client_sockaddr;
