@@ -14,13 +14,14 @@ import org.eclipse.paho.client.mqttv3.MqttMessage
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
 import android.widget.Toast
 
-class MqttHelper(val context: Context,
-                 private val brokerUrl: String,
-                 private val clientId: String,
-                 val sourceId: String) {
+class MqttHelper(val context: Context, var brokerUrl: String,
+                 private var clientId: String, var sourceId: String) {
 
     companion object {
         const val QOS_LEVEL = 1
+        private const val MAX_RECONNECT_ATTEMPTS = 10
+        private const val INITIAL_RECONNECT_DELAY = 5000L
+        private const val MAX_RECONNECT_DELAY = 120000L
     }
     private var client: MqttClient? = null // Making it nullable
     private val handler = Handler(Looper.getMainLooper())
@@ -29,7 +30,9 @@ class MqttHelper(val context: Context,
     private var isCheckingConnectionStatus = false
     var allowAutomaticReconnect = true
     private val debouncedReconnect = debounce(2000L) { actualReconnect() }
-
+    private var reconnectAttempts = 0
+    private var reconnectDelay = INITIAL_RECONNECT_DELAY
+    private val subscribedTopics = mutableListOf<String>()
 
     init {
         reconnect()
@@ -60,12 +63,27 @@ class MqttHelper(val context: Context,
                 wasPreviouslyConnected = true
             }
             initialConnectionSuccess = true
+            resubscribeToTopics()
         } catch (e: MqttException) {
             e.printStackTrace()
             Toast.makeText(context, "Failed to Connect to Broker", Toast.LENGTH_SHORT).show()
             if (initialConnectionSuccess == null) {
                 initialConnectionSuccess = false
             }
+        }
+    }
+    fun reconnectIfNeeded(newBrokerUrl: String, newSourceId: String) {
+        if (brokerUrl != newBrokerUrl || sourceId != newSourceId) {
+            brokerUrl = newBrokerUrl
+            sourceId = newSourceId
+            disconnect()
+            reconnect()
+        }
+    }
+
+    fun resubscribeToTopics(topics: List<String>) {
+        topics.forEach { topic ->
+            subscribe(topic)
         }
     }
     private fun debounce(windowDuration: Long, action: () -> Unit): () -> Unit {
@@ -81,25 +99,32 @@ class MqttHelper(val context: Context,
     }
 
     fun startCheckingConnectionStatus(callback: (Boolean) -> Unit) {
-        if (isCheckingConnectionStatus) return // Return if it's already checking
+        if (isCheckingConnectionStatus) {
+            // Stop the existing loop before starting a new one
+            stopCheckingConnectionStatus()
+        }
 
-        val checkInterval = 1000L // 1000 milliseconds = 1 second
-        handler.postDelayed(object : Runnable {
+        val checkInterval = 1000L // Check every second
+        val statusCheckRunnable = object : Runnable {
             override fun run() {
                 val isConnected = isConnected()
                 callback.invoke(isConnected)
+
                 if (!isConnected && allowAutomaticReconnect) {
                     Toast.makeText(context, "Disconnected. Attempting to reconnect...", Toast.LENGTH_SHORT).show()
-                    reconnect()  // Attempt to reconnect if not connected
+                    reconnect()
                 }
-                if (isCheckingConnectionStatus) {  // Check again if it should continue checking
+
+                if (isCheckingConnectionStatus) {
                     handler.postDelayed(this, checkInterval)
                 }
             }
-        }, checkInterval)
+        }
 
-        isCheckingConnectionStatus = true  // Set the flag to true
+        handler.postDelayed(statusCheckRunnable, checkInterval)
+        isCheckingConnectionStatus = true
     }
+
 
     fun isConnected(): Boolean {
         return client?.isConnected == true
@@ -114,9 +139,10 @@ class MqttHelper(val context: Context,
     }
     fun stopCheckingConnectionStatus() {
         isCheckingConnectionStatus = false
+        handler.removeCallbacksAndMessages(null) // Stop all callbacks
     }
 
-        //Publish JSON "signal" from app
+    //Publish JSON "signal" from app
     fun sendQRMessage(qrMessage: String) {
         val currentTime = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.ENGLISH).format(Date())
         val jsonMessage = JSONObject()
@@ -128,8 +154,25 @@ class MqttHelper(val context: Context,
         jsonMessage.put("QR", qrMessage)
 
 
-        publish("fromtool-android-app", jsonMessage.toString(), QOS_LEVEL)
+        publish("internal-comms-android-app", jsonMessage.toString(), QOS_LEVEL)
     }
+
+    fun sendQLocMessage(latitude: String, longitude: String, heading: String, altitude: String) {
+        val currentTime = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.ENGLISH).format(Date())
+        val jsonMessage = JSONObject()
+
+        jsonMessage.put("toolID", "ANDROID-APP")
+        jsonMessage.put("sourceID", sourceId)
+        jsonMessage.put("broadcast", false)
+        jsonMessage.put("startTS", currentTime)
+        jsonMessage.put("Latitude", latitude)
+        jsonMessage.put("Longitude", longitude)
+        jsonMessage.put("Altitude", altitude)
+        jsonMessage.put("Heading", heading)
+
+        publish("internal-comms-android-app", jsonMessage.toString(), QOS_LEVEL)
+    }
+
     fun publish(topic: String, message: String, QOS_LEVEL: Int = 1 ) {
         try {
             val mqttMessage = MqttMessage(message.toByteArray())
@@ -141,12 +184,23 @@ class MqttHelper(val context: Context,
     }
     fun subscribe(topic: String) {
         try {
-            client?.subscribe(topic, QOS_LEVEL)  // Set the QoS level here
+            client?.subscribe(topic, QOS_LEVEL)
+            if (!subscribedTopics.contains(topic)) {
+                subscribedTopics.add(topic)
+            }
         } catch (e: MqttException) {
             e.printStackTrace()
         }
     }
-
+    private fun resubscribeToTopics() {
+        subscribedTopics.forEach { topic ->
+            try {
+                client?.subscribe(topic, QOS_LEVEL)
+            } catch (e: MqttException) {
+                e.printStackTrace()
+            }
+        }
+    }
     fun unsubscribe(topic: String) {
         try {
             client?.unsubscribe(topic)
@@ -159,6 +213,8 @@ class MqttHelper(val context: Context,
         try {
             allowAutomaticReconnect = false
             client?.disconnect()
+            client = null
+            wasPreviouslyConnected = false
         } catch (e: MqttException) {
             e.printStackTrace()
         }
