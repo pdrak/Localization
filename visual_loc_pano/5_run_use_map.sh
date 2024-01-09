@@ -21,6 +21,7 @@ export QR3_LAT="40.557533"
 export QR3_LON="23.022069"
 export QR3_ALT="1042.5314"
 export MODE="USE_MAP"
+export FUSION_CALIB="True"
 
 sudo docker run \
     -it --gpus=all --net=host --privileged -p 8554:8554 \
@@ -42,6 +43,7 @@ sudo docker run \
     --env QR3_LON=$QR3_LON \
     --env QR3_ALT=$QR3_ALT \
     --env MODE=$MODE \
+    --env FUSION_CALIB=$FUSION_CALIB \
     --name visual_loc_pano pdrak/visual_loc_pano:latest
     
 xhost -local:docker

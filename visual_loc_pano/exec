@@ -79,7 +79,8 @@ elif [ "$MODE" = "USE_MAP" ]; then
     --qr3_lat $QR3_LAT \
     --qr3_lon $QR3_LON \
     --qr3_alt $QR3_ALT \
-    --map "/home/rescuer/Desktop/visual_loc_pano/map.msg"
+    --map "/home/rescuer/Desktop/visual_loc_pano/map.msg" \
+    --fusion_calib $FUSION_CALIB
 
 elif [ "$MODE" = "USE_MAP_CALIBRATED" ]; then
     echo "IN MODE: USE_MAP_CALIBRATED"
@@ -139,7 +140,8 @@ elif [ "$MODE" = "LOC_ONESHOT" ]; then
     --qr2_alt $QR2_ALT \
     --qr3_lat $QR3_LAT \
     --qr3_lon $QR3_LON \
-    --qr3_alt $QR3_ALT 
+    --qr3_alt $QR3_ALT \
+    --fusion_calib $FUSION_CALIB
 fi
 
 # PREVENT DOCKER FROM EXITING

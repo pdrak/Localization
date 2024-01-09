@@ -7,6 +7,7 @@ import sys
 import datetime
 import os
 from configargparse import ArgumentParser
+import argparse
 import pprint
 import numpy as np
 import numpy.linalg as npl
@@ -281,6 +282,16 @@ def on_press(key):
         p_intnl = "{\n\"console\": \"%s\"\n}" % p 
         if client: client.publish(DebugTopic, p_intnl)
 
+def str2bool(v):
+    if isinstance(v, bool):
+        return v
+    if v.lower() in ('yes', 'true', 't', 'y', '1'):
+        return True
+    elif v.lower() in ('no', 'false', 'f', 'n', '0'):
+        return False
+    else:
+        raise argparse.ArgumentTypeError('Boolean value expected.')
+
 if __name__ == "__main__":  
     # Parse arguments
     script_name = os.path.basename(__file__)
@@ -313,6 +324,7 @@ if __name__ == "__main__":
     parser.add_argument("--qr3_lat", required=True, type=float, help="qr coordinates")
     parser.add_argument("--qr3_lon", required=True, type=float, help="qr coordinates")
     parser.add_argument("--qr3_alt", default=0, type=float, help="qr altitude")
+    parser.add_argument("--fusion_calib", type=str2bool, default=False, help="Wether to use the output of Fusion localization to calibrate.")
     args = parser.parse_args()
     
     # Initial arrangements
@@ -479,14 +491,26 @@ if __name__ == "__main__":
 
             if found and qr == "1":
                 local_point1 = (nums[3], nums[11])
+                fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
+                args.qr1_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
+                args.qr1_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
+                args.qr1_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
                 found = False
                 qr = None
             elif found and qr == "2":
                 local_point2 = (nums[3], nums[11])
+                fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
+                args.qr2_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
+                args.qr2_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
+                args.qr2_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
                 found = False
                 qr = None
             elif found and qr == "3":
                 local_point3 = (nums[3], nums[11])
+                fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
+                args.qr3_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
+                args.qr3_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
+                args.qr3_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
                 found = False
                 qr = None
             else:
@@ -514,7 +538,7 @@ if __name__ == "__main__":
 
                 if os.path.exists(os.path.join(pwd, ".SendImage")):
                     os.remove(os.path.join(pwd, ".SendImage"))
-                client.unsubscribe('internal-comms-android-app')
+                #client.unsubscribe('internal-comms-android-app') # comment in to stay connected to the android app's comms topic
                 listener.stop()
                 scale_loc2met = GD((args.qr1_lat, args.qr1_lon), (args.qr2_lat, args.qr2_lon)).m / math.dist([local_point1[0],local_point1[1]], [local_point2[0],local_point2[1]])
                 p = "\n****** FINISHED CALIBRATION! Local Coordinates: QR1[{}, {}] QR2[{}, {}] QR3[{}, {}] 1 local unit = {} meters ******".format(local_point1[0], local_point1[1], local_point2[0], local_point2[1], local_point3[0], local_point3[1], scale_loc2met)
