@@ -9,10 +9,10 @@ Camera:
   setup: "monocular"
   model: "perspective"
 
-  fx: 1002.0243995942908
-  fy: 1002.0243995942908
-  cx: 957.0183354934798
-  cy: 534.1369293955119
+  fx: 320.04336
+  fy: 320.04336
+  cx: 320.97120
+  cy: 178.30498
 
   k1: 0.0
   k2: 0.0
@@ -21,8 +21,8 @@ Camera:
   k3: 0.0
 
   fps: 24.0
-  cols: 960
-  rows: 540
+  cols: 640
+  rows: 360
 
   color_order: "RGB"
 

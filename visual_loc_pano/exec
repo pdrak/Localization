@@ -24,7 +24,7 @@ cp /tmp/stella_vslam/build/*.txt ./
 
 # variables of common settings
 MAX_YAML="/tmp/stella_vslam/example/aist/equirectangular.yaml"
-HERO_YAML="/tmp/stella_vslam/example/rescuer/calib_720.yaml"
+HERO_YAML="/tmp/stella_vslam/example/rescuer/calib_360.yaml"
 
 MAX_IP_ADDR="10.5.5.9"
 HERO_IP_ADDR="172.21.134.51"

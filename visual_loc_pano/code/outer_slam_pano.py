@@ -366,7 +366,7 @@ if __name__ == "__main__":
             elif args.which_camera == "hero":
                 subprocess.Popen("python3 ../../code/proxycam.py --host_ip " + args.host_ip + " --camera_ip " + args.camera_ip + " --camera_port " + args.hero_port + " --forward_port_1 " + args.forward_port_1 + " --forward_port_2 " + args.forward_port_2 + " --cmds " + args.cmds, cwd=pwd, shell=True)
                 time.sleep(3)
-                subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/rescuer/calib_720.yaml -P 0.0 -d 1 -W -H 172.21.134.51 -p 8555 -S " + args.socket_path, cwd=pwd, shell=True)
+                subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/rescuer/calib_360.yaml -P 0.0 -d 1 -W -H 172.21.134.51 -p 8555 -S " + args.socket_path, cwd=pwd, shell=True)
         else:
             if not args.create_map:
                 #implements: linux_use_map
@@ -378,7 +378,7 @@ if __name__ == "__main__":
                 elif args.which_camera == "hero":
                     subprocess.Popen("python3 ../../code/proxycam.py--host_ip " + args.host_ip + " --camera_ip " + args.camera_ip + " --camera_port " + args.hero_port + " --forward_port_1 " + args.forward_port_1 + " --forward_port_2 " + args.forward_port_2 + " --cmds " + args.cmds, cwd=pwd, shell=True)
                     time.sleep(3)
-                    subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/rescuer/calib_720.yaml -P 0.0 -d 1 -W -H 172.21.134.51 -p 8555 -S " + args.socket_path + " --disable-mapping --map-db-in " + args.map, cwd=pwd, shell=True)
+                    subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/rescuer/calib_360.yaml -P 0.0 -d 1 -W -H 172.21.134.51 -p 8555 -S " + args.socket_path + " --disable-mapping --map-db-in " + args.map, cwd=pwd, shell=True)
             else:
                 #implements linux_map
                 
@@ -389,7 +389,7 @@ if __name__ == "__main__":
                     subprocess.Popen("python3 ../../code/proxycam.py --host_ip " + args.host_ip + " --camera_ip " + args.camera_ip + " --camera_port " + args.hero_port + " --forward_port_1 " + args.forward_port_1 + " --forward_port_2 " + args.forward_port_2 + " --cmds " + args.cmds, cwd=pwd, shell=True)
                     time.sleep(3)
                     subprocess.Popen("python3 ../../code/run_readcamera_poses.py --socket_path " + socket_file, cwd=pwd, shell=True)
-                    subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/rescuer/calib_720.yaml -P 0.0 -d 1 -W -H 172.21.134.51 -p 8556 -S " + args.socket_path + " --map-db-out " + args.map, cwd=pwd, shell=True)
+                    subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/rescuer/calib_360.yaml -P 0.0 -d 1 -W -H 172.21.134.51 -p 8556 -S " + args.socket_path + " --map-db-out " + args.map, cwd=pwd, shell=True)
         
                 time.sleep(4000000000) # wait you to scan the area and push the gui button of pangolin to save the file
 

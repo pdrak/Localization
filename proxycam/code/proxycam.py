@@ -90,10 +90,6 @@ def main():
 
     print("[!] Entering main proxy loop...")
 
-    # create proxycam lock file
-    if args.from_vs_code:
-        open('/tmp/.LOCK_FILE_PROXYCAM','w').close()
-
     vm_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     vm_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 

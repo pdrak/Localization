@@ -222,15 +222,20 @@ void captureFunc()
 
     /* make videocapture params */
     /* inspired from: https://github.com/opencv/opencv/issues/4506 */
-    //std::vector<int> params;
+    std::vector<int> params;
     //params.push_back(cv::CAP_PROP_READ_TIMEOUT_MSEC);
     //params.push_back(500);
+    //params.push_back(42);
+    //params.push_back(cv::CAP_PROP_FPS);
+    //params.push_back(24);
+    params.push_back(cv::CAP_PROP_N_THREADS);
+    params.push_back(4);
 
-    //ret = sprintf(connstr,"udp://%s:%d?overrun_nonfatal=1&fifo_size=500000", c_hostname.c_str(), c_port);
     ret = sprintf(connstr,"udp://%s:%d?overrun_nonfatal=1&fifo_size=500000", c_hostname.c_str(), c_port);
-  
-    //cap = new VideoCapture(std::string(connstr), cv::CAP_FFMPEG, params);
-    cap = new VideoCapture(std::string(connstr));
+    //ret = sprintf(connstr,"udp://%s:%d?overrun_nonfatal=1", c_hostname.c_str(), c_port);
+ 
+    cap = new VideoCapture(std::string(connstr), cv::CAP_FFMPEG, params);
+    //cap = new VideoCapture(std::string(connstr));
    
     if(!cap)
     {
@@ -718,7 +723,7 @@ int mono_tracking_srv(const std::shared_ptr<stella_vslam::system>& slam,
                 continue;
             }
 
-            cv::resize(frame, frame, cv::Size(1280,720), cv::INTER_LANCZOS4);
+            cv::resize(frame, frame, cv::Size(640,360), cv::INTER_LANCZOS4);
 
 	    if (scale != 1.0) {
                 cv::resize(frame, frame, cv::Size(), scale, scale, cv::INTER_LINEAR);
