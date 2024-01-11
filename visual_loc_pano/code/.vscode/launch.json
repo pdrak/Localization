@@ -30,7 +30,7 @@
                 "--qr3_lon", "23.0219523",
                 "--qr3_alt", "1.9",
                 "--host_ip", "127.0.0.1",
-                "--fusion_calib", "True",
+                "--fusion_calib", "False",
             ]
         },
         {

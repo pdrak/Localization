@@ -491,26 +491,29 @@ if __name__ == "__main__":
 
             if found and qr == "1":
                 local_point1 = (nums[3], nums[11])
-                fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
-                args.qr1_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
-                args.qr1_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
-                args.qr1_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
+                if args.fusion_calib:
+                    fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
+                    args.qr1_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
+                    args.qr1_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
+                    args.qr1_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
                 found = False
                 qr = None
             elif found and qr == "2":
                 local_point2 = (nums[3], nums[11])
-                fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
-                args.qr2_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
-                args.qr2_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
-                args.qr2_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
+                if args.fusion_calib:
+                    fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
+                    args.qr2_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
+                    args.qr2_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
+                    args.qr2_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
                 found = False
                 qr = None
             elif found and qr == "3":
                 local_point3 = (nums[3], nums[11])
-                fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
-                args.qr3_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
-                args.qr3_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
-                args.qr3_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
+                if args.fusion_calib:
+                    fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
+                    args.qr3_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
+                    args.qr3_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
+                    args.qr3_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
                 found = False
                 qr = None
             else:

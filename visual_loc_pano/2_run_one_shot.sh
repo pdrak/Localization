@@ -20,7 +20,7 @@ export QR3_LAT="40.55748774688498"
 export QR3_LON="23.021783696711147"
 export QR3_ALT="0"
 export MODE="LOC_ONESHOT"
-export FUSION_CALIB="True"
+export FUSION_CALIB="False"
 
 sudo docker run \
     -it --gpus=all --net=host --privileged -p 8554:8554 \

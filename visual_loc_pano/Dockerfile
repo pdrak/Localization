@@ -293,6 +293,9 @@ RUN set -x && \
     -DINSTALL_PANGOLIN_VIEWER=YES \
     -DUSE_GTSAM=ON \
     -DUSE_PANGOLIN_VIEWER=ON \
+    -DUSE_OPENMP=ON \
+    -DUSE_SSE_ORB=ON \
+    -DUSE_SSE_FP_MATH=ON \
     -DBUILD_EXAMPLES=YES \
     .. && \
   make -j${NUM_THREADS} && \
