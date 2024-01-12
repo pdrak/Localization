@@ -5,7 +5,7 @@
 xhost +local:docker
 
 export CAP_FPS=2
-export BROKER_IP="192.168.21.239"
+export BROKER_IP="127.0.0.1"
 export CAMERA_PORT=8556
 # CAMERA_TYPE: GOPRO_MAX, GOPRO_HERO10
 export CAMERA_TYPE="GOPRO_HERO10"

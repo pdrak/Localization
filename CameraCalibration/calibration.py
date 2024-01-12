@@ -27,7 +27,7 @@ objpoints = [] # 3d point in real world space
 imgpoints = [] # 2d points in image plane.
 
 
-images = glob.glob('images_clean/*.png')
+images = glob.glob('images/*.png')
 
 for image in images:
 
@@ -65,7 +65,9 @@ cv.destroyAllWindows()
 ret, cameraMatrix, dist, rvecs, tvecs = cv.calibrateCamera(objpoints, imgpoints, frameSize, None, None)
 
 # Save the camera calibration result for later use (we won't worry about rvecs / tvecs)
+print(cameraMatrix)
 pickle.dump((cameraMatrix, dist), open( "calibration.pkl", "wb" ))
+print(dist)
 pickle.dump(cameraMatrix, open( "cameraMatrix.pkl", "wb" ))
 pickle.dump(dist, open( "dist.pkl", "wb" ))
 
