@@ -570,22 +570,25 @@ if __name__ == "__main__":
                     (args.qr1_lat,args.qr1_lon), (args.qr2_lat,args.qr2_lon), (args.qr3_lat,args.qr3_lon), \
                     local_point1, local_point2, local_point3)
                 dist = GD((lat, lon), previous_lat_lon).m
-                total_distance_m += dist
-                hea = Geodesic.WGS84.Inverse(previous_lat_lon[0], previous_lat_lon[1], lat, lon)['azi1'] # outputs [-180,180]
-                if hea < 0:
-                    hea = 360 + hea # convert to [0,360]
-                speed = dist / (time.time() - previous_lat_lon_time)
-                previous_lat_lon = (lat, lon)
-                previous_lat_lon_time = time.time()
-                alt = (args.qr1_alt + args.qr2_alt + args.qr3_alt) / 3 - nums[7] * scale_loc2met # local height axis is negative
+                speed = 0.0
+                hea = 0.0
+                if dist > 0: # emmit no message if lose tracking / distance = 0
+                    total_distance_m += dist
+                    hea = Geodesic.WGS84.Inverse(previous_lat_lon[0], previous_lat_lon[1], lat, lon)['azi1'] # outputs [-180,180]
+                    if hea < 0:
+                        hea = 360 + hea # convert to [0,360]
+                    speed = dist / (time.time() - previous_lat_lon_time)
+                    previous_lat_lon = (lat, lon)
+                    previous_lat_lon_time = time.time()
+                    alt = (args.qr1_alt + args.qr2_alt + args.qr3_alt) / 3 - nums[7] * scale_loc2met # local height axis is negative
 
-                # Make JSON and send to broker
-                json_msg = make_json_new(ToolId, "VisualSelfLoc#FRLocation", "SelfLocData", datetime.datetime.utcnow().isoformat(), lat, lon, hea, alt, "helmet")
-                mkdir(os.path.join(args.output_dir, str(frame_count)))
-                with open(os.path.join(args.output_dir, str(frame_count), "best.json"), 'w', newline='') as json_file:
-                    json_file.write(json_msg)
-                if client:
-                    client.publish(PublishingTopic, json_msg)
+                    # Make JSON and send to broker
+                    json_msg = make_json_new(ToolId, "VisualSelfLoc#FRLocation", "SelfLocData", datetime.datetime.utcnow().isoformat(), lat, lon, hea, alt, "helmet")
+                    mkdir(os.path.join(args.output_dir, str(frame_count)))
+                    with open(os.path.join(args.output_dir, str(frame_count), "best.json"), 'w', newline='') as json_file:
+                        json_file.write(json_msg)
+                    if client:
+                        client.publish(PublishingTopic, json_msg)
         
         # Prepare for next frame
         frame_time = time_from(t0, "*** LOOP: " + str(frame_count) + " | SPEED: " + str(round(speed, 1)) + "m/s | HEADING: " + str(round(hea, 1)) + "\u00b0 | TOTAL DISTANCE: " + str(round(total_distance_m, 2)) + "m (+" + str(round(dist ,2)) + "m) | BATTERY: " + str(round(float(psutil.sensors_battery().percent), 1)) + "% | MS", logger, args.debug)
