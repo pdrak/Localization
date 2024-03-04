@@ -17,10 +17,10 @@ RUN set -x && \
     curl
 
 # INSTALL PYTHON PACKAGES
-RUN pip3 install scipy
-RUN pip3 install paho-mqtt
-RUN pip3 install configargparse
-RUN pip3 install psutil
+RUN pip3 install scipy==1.11.3
+RUN pip3 install paho-mqtt==1.6.1
+RUN pip3 install configargparse==1.7
+RUN pip3 install psutil==5.9.7
 
 ARG CMAKE_INSTALL_PREFIX=/usr/local
 ARG NUM_THREADS=4
