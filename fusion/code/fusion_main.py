@@ -9,11 +9,13 @@ import datetime
 import json
 import os
 import paho.mqtt.client as mqtt
+import paho.mqtt.subscribe as subscribe
 import psutil
 
 ToolId = 'LOC-FUSION'
 PublishingTopic = 'fromtool-' + ToolId.lower()
 DebugTopic = 'internal-comms-fusion-debug'
+sourceID = None
 TIME_WINDOW = None
 GAL_QUAL = None
 VIS_QUAL = None
@@ -56,6 +58,7 @@ def make_json_new(toolID, category, type, startTS, latitude=None, longitude=None
     return json.dumps(json_msg)
 
 def on_receiving_remote_msg(client, userdata, msg):
+    global sourceID
     global TIME_WINDOW
     global GAL_QUAL
     global VIS_QUAL
@@ -74,6 +77,9 @@ def on_receiving_remote_msg(client, userdata, msg):
     t_now = time.time()
     msg = msg.payload.decode()
     msg = json.loads(msg)
+
+    if not msg['sourceID']==sourceID:
+        return
 
     if msg['toolID']=='LOC-GLT' and msg['infoprioPayload']['toolData'][0]['outdoor']==True:
         if USE_GAL==False:
@@ -171,6 +177,10 @@ if __name__ == '__main__':
     USE_GAL = args.use_gal
     USE_VIS = args.use_vis
     USE_INE = args.use_ine
+
+    simple_client = subscribe.simple('config-info', qos=0, retained=False, hostname=args.broker_ip)
+    config_info = simple_client.payload.decode()
+    sourceID = json.loads(config_info)['sourceID']
 
     client = mqtt.Client(ToolId + '-' + str(time.time()))
     client.connect(args.broker_ip)
