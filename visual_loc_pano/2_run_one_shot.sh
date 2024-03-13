@@ -10,17 +10,17 @@ export CAMERA_TYPE="GOPRO_HERO10"
 export MAX_SCALE_FACTOR="1.0"
 export HERO_SCALE_FACTOR="1.0"
 export BROKER_IP="127.0.0.1"
-export QR1_LAT="40.55745559149794"
-export QR1_LON="23.021550274031505"
+export QR1_LAT="0"
+export QR1_LON="0"
 export QR1_ALT="0"
-export QR2_LAT="40.5575801418409"
-export QR2_LON="23.021411870261833"
+export QR2_LAT="0"
+export QR2_LON="0"
 export QR2_ALT="0"
-export QR3_LAT="40.55749098732867"
-export QR3_LON="23.021779332875425"
+export QR3_LAT="0"
+export QR3_LON="0"
 export QR3_ALT="0"
 export MODE="LOC_ONESHOT"
-export FUSION_CALIB="False"
+export FUSION_CALIB="True"
 
 sudo docker run \
     -it --gpus=all --net=host --privileged -p 8554:8554 \
@@ -42,6 +42,6 @@ sudo docker run \
     --env QR3_LON=$QR3_LON \
     --env QR3_ALT=$QR3_ALT \
     --env FUSION_CALIB=$FUSION_CALIB \
-    --name visual_loc_pano pdrak/visual_loc_pano:latest
+    --name visual_loc_pano pdrak/visual_loc_pano:test
     
 xhost -local:docker

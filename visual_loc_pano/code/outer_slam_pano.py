@@ -11,6 +11,7 @@ import argparse
 import pprint
 import numpy as np
 import numpy.linalg as npl
+import paho.mqtt.client as mqtt
 import paho.mqtt.subscribe as subscribe
 import errno
 import math
@@ -411,7 +412,7 @@ if __name__ == "__main__":
     # Connect to broker
     if args.broker_ip:
         t4 = time.time()
-        import paho.mqtt.client as mqtt
+        sourceID = json.loads(subscribe.simple('config-info', qos=0, retained=False, hostname=args.broker_ip).payload.decode())['sourceID']
         client = mqtt.Client(ToolId + '-' + str(time.time()))
         client.connect(args.broker_ip)
         client.subscribe(topic='internal-comms-android-app', qos=0)
@@ -492,7 +493,11 @@ if __name__ == "__main__":
             if found and qr == "1":
                 local_point1 = (nums[3], nums[11])
                 if args.fusion_calib:
-                    fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
+                    more = True
+                    while(more): # Filter fusion messages by sourceID
+                        fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
+                        if fus_msg['sourceID'] == sourceID:
+                            more = False
                     args.qr1_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
                     args.qr1_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
                     args.qr1_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
@@ -501,7 +506,11 @@ if __name__ == "__main__":
             elif found and qr == "2":
                 local_point2 = (nums[3], nums[11])
                 if args.fusion_calib:
-                    fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
+                    more = True
+                    while(more): # Filter fusion messages by sourceID
+                        fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
+                        if fus_msg['sourceID'] == sourceID:
+                            more = False
                     args.qr2_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
                     args.qr2_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
                     args.qr2_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
@@ -510,7 +519,11 @@ if __name__ == "__main__":
             elif found and qr == "3":
                 local_point3 = (nums[3], nums[11])
                 if args.fusion_calib:
-                    fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
+                    more = True
+                    while(more): # Filter fusion messages by sourceID
+                        fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
+                        if fus_msg['sourceID'] == sourceID:
+                            more = False
                     args.qr3_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
                     args.qr3_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
                     args.qr3_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
