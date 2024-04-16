@@ -228,6 +228,7 @@ void captureFunc()
     //params.push_back(42);
     //params.push_back(cv::CAP_PROP_FPS);
     //params.push_back(24);
+    
     params.push_back(cv::CAP_PROP_N_THREADS);
     params.push_back(4);
 

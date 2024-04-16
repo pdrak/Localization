@@ -5,7 +5,7 @@
 xhost +local:docker
 
 export HOST_IP="127.0.0.1"
-export CAMERA_IP="172.25.110.51"
+export CAMERA_IP="172.21.134.51"
 export CAMERA_PORT="8554"
 export FORWARD_PORT_1="8555"
 export FORWARD_PORT_2="8556"

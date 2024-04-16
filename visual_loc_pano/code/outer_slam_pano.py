@@ -36,6 +36,7 @@ client = None
 ToolId = 'LOC-SELF' 
 PublishingTopic = 'fromtool-' + ToolId.lower()
 DebugTopic = 'internal-comms-self-debug'
+sourceID = None
 
 def setup_logger(name : str, save_dir : bool, filename : str):
     logger = logging.getLogger(name)
@@ -68,7 +69,7 @@ def time_from(start_time, description, logger, debug=True):
         p = "\n" + description + ": " + delta_str
         print(p)
         logger.info(p)
-        p_intnl = "{\n\"console\": \"%s\"\n}" % p
+        p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
         if client: client.publish(DebugTopic, p_intnl)
        
     return end_time
@@ -99,21 +100,21 @@ def detect_QR_perspec(equ):
             p = "\nFOUND QR1!"
             print(p)
             logger.info(p)
-            p_intnl = "{\n\"console\": \"%s\"\n}" % p
+            p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
             if client: client.publish(DebugTopic, p_intnl)
 
         elif results[0][2] == "2":
             p = "\nFOUND QR2!"
             print(p)
             logger.info(p)
-            p_intnl = "{\n\"console\": \"%s\"\n}" % p
+            p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
             if client: client.publish(DebugTopic, p_intnl)
 
         elif results[0][2] == "3":
             p = "\nFOUND QR3!"
             print(p)
             logger.info(p)
-            p_intnl = "{\n\"console\": \"%s\"\n}" % p
+            p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
             if client: client.publish(DebugTopic, p_intnl)
 
         return (True,results[0][2])
@@ -136,21 +137,21 @@ def detect_QR(equ):
                 p = "\nFOUND QR1!"
                 print(p)
                 logger.info(p)
-                p_intnl = "{\n\"console\": \"%s\"\n}" % p
+                p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
                 if client: client.publish(DebugTopic, p_intnl)
 
             elif results[0][2] == "2":
                 p = "\nFOUND QR2!"
                 print(p)
                 logger.info(p)
-                p_intnl = "{\n\"console\": \"%s\"\n}" % p
+                p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
                 if client: client.publish(DebugTopic, p_intnl)
 
             elif results[0][2] == "3":
                 p = "\nFOUND QR3!"
                 print(p)
                 logger.info(p)
-                p_intnl = "{\n\"console\": \"%s\"\n}" % p
+                p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
                 if client: client.publish(DebugTopic, p_intnl)
 
             return (True,results[0][2])
@@ -222,7 +223,7 @@ def on_receiving_remote_msg(client, userdata, msg):
         p = "\nFOUND QR1!"
         print(p)
         logger.info(p)
-        p_intnl = "{\n\"console\": \"%s\"\n}" % p
+        p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
         if client: client.publish(DebugTopic, p_intnl)
 
     elif msg["QR"] == "2":
@@ -231,7 +232,7 @@ def on_receiving_remote_msg(client, userdata, msg):
         p = "\nFOUND QR2!"
         print(p)
         logger.info(p)
-        p_intnl = "{\n\"console\": \"%s\"\n}" % p
+        p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
         if client: client.publish(DebugTopic, p_intnl)
 
     elif msg["QR"] == "3":
@@ -240,7 +241,7 @@ def on_receiving_remote_msg(client, userdata, msg):
         p = "\nFOUND QR3!"
         print(p)
         logger.info(p)
-        p_intnl = "{\n\"console\": \"%s\"\n}" % p
+        p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
         if client: client.publish(DebugTopic, p_intnl)
 
 def on_press(key):
@@ -255,7 +256,7 @@ def on_press(key):
             p = "\nFOUND QR1!"
             print(p)
             logger.info(p)
-            p_intnl = "{\n\"console\": \"%s\"\n}" % p
+            p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
             if client: client.publish(DebugTopic, p_intnl)
 
         elif key.char == "2":
@@ -264,7 +265,7 @@ def on_press(key):
             p = "\nFOUND QR2!"
             print(p)
             logger.info(p)
-            p_intnl = "{\n\"console\": \"%s\"\n}" % p 
+            p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
             if client: client.publish(DebugTopic, p_intnl)
 
         elif key.char == "3":
@@ -273,14 +274,14 @@ def on_press(key):
             p = "\nFOUND QR3!"
             print(p)
             logger.info(p)
-            p_intnl = "{\n\"console\": \"%s\"\n}" % p 
+            p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
             if client: client.publish(DebugTopic, p_intnl)
 
     except AttributeError:
         p = 'special key {0} pressed'.format(key)
         print(p)
         logger.info(p)
-        p_intnl = "{\n\"console\": \"%s\"\n}" % p 
+        p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
         if client: client.publish(DebugTopic, p_intnl)
 
 def str2bool(v):
@@ -400,13 +401,13 @@ if __name__ == "__main__":
     p = "\nSTART."
     print(p)
     logger.info(p)
-    p_intnl = "{\n\"console\": \"%s\"\n}" % p
+    p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
     if client: client.publish(DebugTopic, p_intnl)
 
     p = "\nArguments:{}".format(pprint.pformat(args.__dict__))
     print(p)
     logger.info(p)
-    p_intnl = "{\n\"console\": \"%s\"\n}" % p
+    p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
     if client: client.publish(DebugTopic, p_intnl)
 
     # Connect to broker
@@ -426,7 +427,7 @@ if __name__ == "__main__":
         p = "\nWaiting Stella to begin..."
         print(p)
         logger.info(p)
-        p_intnl = "{\n\"console\": \"%s\"\n}" % p
+        p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
         if client: client.publish(DebugTopic, p_intnl)
         if not os.path.exists("/tmp/.LOCK_FILE"):
             time.sleep(0.125)
@@ -560,14 +561,14 @@ if __name__ == "__main__":
                 p = "\n****** FINISHED CALIBRATION! Local Coordinates: QR1[{}, {}] QR2[{}, {}] QR3[{}, {}] 1 local unit = {} meters ******".format(local_point1[0], local_point1[1], local_point2[0], local_point2[1], local_point3[0], local_point3[1], scale_loc2met)
                 print(p)
                 logger.info(p)
-                p_intnl = "{\n\"console\": \"%s\"\n}" % p
+                p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
                 if client: client.publish(DebugTopic, p_intnl)
 
         if args.debug:
             p = "\n" + ("CALIBRATING! QR[" + ("1:NONE" if local_point1==None else "1:FOUND") + ", " + ("2:NONE" if local_point2==None else "2:FOUND") + ", " + ("3:NONE" if local_point3==None else "3:FOUND") + "] " if calibrating else "CALIBRATED! ") + "Local Coordinates: [x:" + str(nums[3]) + ", y:" + str(nums[11]) + ", h:" + str(nums[7])  + "]"
             print(p)
             logger.info(p)
-            p_intnl = "{\n\"console\": \"%s\"\n}" % p
+            p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
             if client: client.publish(DebugTopic, p_intnl)
 
 

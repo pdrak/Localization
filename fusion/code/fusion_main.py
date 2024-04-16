@@ -143,7 +143,7 @@ def on_receiving_remote_msg(client, userdata, msg):
     
     client.publish(PublishingTopic, out_msg)
     p = str(datetime.datetime.utcnow().isoformat()) + " | LAT: " + str(selected_msg['infoprioPayload']['toolData'][0]['latitude']) + " | LON: " + str(selected_msg['infoprioPayload']['toolData'][0]['longitude']) + " | HEA: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['heading'])) + " | ALT: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['altitude'])) + " | QUA: " + str(selected_qual) + " | MS: " + str(int(1000*(time.time()-t_now))) + " | BAT: " + str(int(psutil.sensors_battery().percent))
-    p_json = "{\n\"console\": \"%s\"\n}" % p
+    p_json = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
     client.publish(DebugTopic, p_json)
     print(p)
     

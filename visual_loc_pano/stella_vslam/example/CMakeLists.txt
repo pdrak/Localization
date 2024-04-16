@@ -40,36 +40,44 @@ set(EXECUTABLE_TARGETS "")
 add_executable(run_camera_slam run_camera_slam.cc)
 
 find_package(jsoncpp REQUIRED)
+
 #get_target_property(JSON_INC_PATH jsoncpp INTERFACE_INCLUDE_DIRECTORIES)
 #include_directories(${JSON_INC_PATH})
 target_include_directories(run_camera_slam PUBLIC ${jsoncpp_SOURCE_DIR}/include)
 
+target_link_libraries(run_camera_slam PUBLIC g2o_solver_csparse)
 target_link_libraries(run_camera_slam PUBLIC jsoncpp)
 target_link_libraries(run_camera_slam PUBLIC fmt)
 list(APPEND EXECUTABLE_TARGETS run_camera_slam)
 
 add_executable(run_image_slam run_image_slam.cc util/image_util.cc)
 target_link_libraries(run_image_slam PUBLIC fmt)
+target_link_libraries(run_image_slam PUBLIC g2o_solver_csparse)
 list(APPEND EXECUTABLE_TARGETS run_image_slam)
 
 add_executable(run_video_slam run_video_slam.cc)
 target_link_libraries(run_video_slam PUBLIC fmt)
+target_link_libraries(run_video_slam PUBLIC g2o_solver_csparse)
 list(APPEND EXECUTABLE_TARGETS run_video_slam)
 
 add_executable(run_euroc_slam run_euroc_slam.cc util/euroc_util.cc)
 target_link_libraries(run_euroc_slam PUBLIC fmt)
+target_link_libraries(run_euroc_slam PUBLIC g2o_solver_csparse)
 list(APPEND EXECUTABLE_TARGETS run_euroc_slam)
 
 add_executable(run_kitti_slam run_kitti_slam.cc util/kitti_util.cc)
 target_link_libraries(run_kitti_slam PUBLIC fmt)
+target_link_libraries(run_kitti_slam PUBLIC g2o_solver_csparse)
 list(APPEND EXECUTABLE_TARGETS run_kitti_slam)
 
 add_executable(run_tum_rgbd_slam run_tum_rgbd_slam.cc util/tum_rgbd_util.cc)
 target_link_libraries(run_tum_rgbd_slam PUBLIC fmt)
+target_link_libraries(run_tum_rgbd_slam PUBLIC g2o_solver_csparse)
 list(APPEND EXECUTABLE_TARGETS run_tum_rgbd_slam)
 
 add_executable(run_loop_closure run_loop_closure.cc)
 target_link_libraries(run_loop_closure PUBLIC fmt)
+target_link_libraries(run_loop_closure PUBLIC g2o_solver_csparse)
 list(APPEND EXECUTABLE_TARGETS run_loop_closure)
 
 foreach(EXECUTABLE_TARGET IN LISTS EXECUTABLE_TARGETS)
