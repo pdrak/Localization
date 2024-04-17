@@ -6,11 +6,11 @@
     "configurations": [
         {
             "name": "fusion_loc",
-            "type": "python",
+            "type": "debugpy",
             "request": "launch",
             "program": "fusion_main.py",
             "console": "integratedTerminal",
-            "justMyCode": false,
+            "justMyCode": true,
             "args": [
                 "--broker_ip", "127.0.0.1",
                 "--time_window", "1.0",
@@ -20,6 +20,7 @@
                 "--use_gal", "True",
                 "--use_vis", "True",
                 "--use_ine", "True",
+                "--from_tool", "True",
             ]
         }
     ]

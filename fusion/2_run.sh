@@ -12,6 +12,7 @@ export INE_QUAL=60
 export USE_GAL="True"
 export USE_VIS="True"
 export USE_INE="True"
+export FROM_TOOL="True"
 
 sudo docker run \
     -it \
@@ -24,6 +25,7 @@ sudo docker run \
     --env USE_GAL=$USE_GAL \
     --env USE_VIS=$USE_VIS \
     --env USE_INE=$USE_INE \
+    --env FROM_TOOL=$FROM_TOOL \
     --name fusion_loc pdrak/fusion_loc:latest
     
 xhost -local:docker
