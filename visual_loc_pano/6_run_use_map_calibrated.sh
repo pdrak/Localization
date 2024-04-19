@@ -24,7 +24,7 @@ export MODE="USE_MAP_CALIBRATED"
 
 sudo docker run \
     -it --gpus=all --net=host --privileged -p 8554:8554 \
-    -v /home/rescuer/Desktop/CERTH_scripts/visual_loc:/home/rescuer/Desktop/visual_loc_pano \
+    -v `pwd`:/home/rescuer/Desktop/visual_loc_pano \
     --env="DISPLAY" \
     --env CAP_FPS=$CAP_FPS \
     --env CAMERA_TYPE=$CAMERA_TYPE \
