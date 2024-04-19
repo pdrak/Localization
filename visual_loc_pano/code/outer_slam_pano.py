@@ -1,5 +1,6 @@
 #################################
 ### CERTH Drakoulis, Karavarsamis
+### To function it NEEDS the 3 calibration points (both in GPS and local coordinates) to NOT be on a straight line! Else it will cause a linalg exception.
 #################################
 
 import time
@@ -210,12 +211,26 @@ def xy2latlon(qLL, QR1, QR2, QR3, QR1_c, QR2_c, QR3_c):
     qLL_T = Tinv * np.matrix([qLL[0],qLL[1],1]).T
     return float(qLL_T[0]), float(qLL_T[1]) # lat, lon
 
-def on_receiving_remote_msg(client, userdata, msg):
+def on_receiving_info_msg(client, userdata, msg):
+    global sourceID
+    msg = msg.payload.decode()
+    msg = json.loads(msg)
+    if not msg['sourceID']==sourceID:
+        sourceID = msg['sourceID']
+        p = "*** Just got a new SourceID! Changing to " + sourceID + " ***"
+        p_json = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
+        client.publish(DebugTopic, p_json)
+        print(p)
+
+def on_receiving_qr_msg(client, userdata, msg):
     global found
     global qr
 
     msg  = msg.payload.decode()
     msg = json.loads(msg)
+
+    if not msg["sourceID"] == sourceID:
+        return
    
     if msg["QR"] == "1":
         found = True
@@ -317,16 +332,16 @@ if __name__ == "__main__":
     parser.add_argument("--calibrated", help="path to local points calibration file")
     parser.add_argument("--cap_fps", default=2.0, type=float, help="qr coordinates")
     parser.add_argument("--camera_port", default="8556", help="default port number for the GoPro HERO 10 camera")
-    parser.add_argument("--qr1_lat", required=True, type=float, help="qr coordinates")
-    parser.add_argument("--qr1_lon", required=True, type=float, help="qr coordinates")
-    parser.add_argument("--qr1_alt", default=0, type=float, help="qr altitude")
-    parser.add_argument("--qr2_lat", required=True, type=float, help="qr coordinates")
-    parser.add_argument("--qr2_lon", required=True, type=float, help="qr coordinates")
-    parser.add_argument("--qr2_alt", default=0, type=float, help="qr altitude")
-    parser.add_argument("--qr3_lat", required=True, type=float, help="qr coordinates")
-    parser.add_argument("--qr3_lon", required=True, type=float, help="qr coordinates")
-    parser.add_argument("--qr3_alt", default=0, type=float, help="qr altitude")
-    parser.add_argument("--fusion_calib", type=str2bool, default=False, help="Wether to use the output of Fusion localization to calibrate.")
+    parser.add_argument("--qr1_lat", required=True, type=float, help="qr 1 coordinates. The 3 points chosen MUST not be on the same straight line and be different!")
+    parser.add_argument("--qr1_lon", required=True, type=float, help="qr 1 coordinates. The 3 points chosen MUST not be on the same straight line and be different!")
+    parser.add_argument("--qr1_alt", default=0, type=float, help="qr 1 altitude")
+    parser.add_argument("--qr2_lat", required=True, type=float, help="qr 2 coordinates. The 3 points chosen MUST not be on the same straight line and be different!")
+    parser.add_argument("--qr2_lon", required=True, type=float, help="qr 2 coordinates. The 3 points chosen MUST not be on the same straight line and be different!")
+    parser.add_argument("--qr2_alt", default=0, type=float, help="qr 2 altitude")
+    parser.add_argument("--qr3_lat", required=True, type=float, help="qr 3 coordinates. The 3 points chosen MUST not be on the same straight line and be different!")
+    parser.add_argument("--qr3_lon", required=True, type=float, help="qr 3 coordinates. The 3 points chosen MUST not be on the same straight line and be different!")
+    parser.add_argument("--qr3_alt", default=0, type=float, help="qr 3 altitude")
+    parser.add_argument("--glt_calib", type=str2bool, default=False, help="Wether to use the output of Galileo localization to calibrate.")
     args = parser.parse_args()
     
     # Initial arrangements
@@ -360,8 +375,7 @@ if __name__ == "__main__":
         import subprocess
         os.environ['LD_LIBRARY_PATH'] = os.environ['LD_LIBRARY_PATH'] + ":" + args.stella_lib_path
         if not args.map:
-            # implements: linux_one_shot
-
+            # linux_one_shot
             if args.which_camera == "max":
                 subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -d 1 -M -H 10.5.5.9 -p 8554 -S " + args.socket_path, cwd=pwd, shell=True)
             
@@ -371,19 +385,16 @@ if __name__ == "__main__":
                 subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/rescuer/calib_360.yaml -P 0.0 -d 1 -W -H 172.21.134.51 -p 8555 -S " + args.socket_path, cwd=pwd, shell=True)
         else:
             if not args.create_map:
-                #implements: linux_use_map
-                #implements: linux_use_map_calibrated
-
+                #linux_use_map & linux_use_map_calibrated
                 if args.which_camera == "max":
                     subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -d 1 -M -H 10.5.5.9 -p 8554 -S " + args.socket_path + " --disable-mapping --map-db-in " + args.map, cwd=pwd, shell=True)
 
                 elif args.which_camera == "hero":
-                    subprocess.Popen("python3 ../../code/proxycam.py--host_ip " + args.host_ip + " --camera_ip " + args.camera_ip + " --camera_port " + args.hero_port + " --forward_port_1 " + args.forward_port_1 + " --forward_port_2 " + args.forward_port_2 + " --cmds " + args.cmds, cwd=pwd, shell=True)
+                    subprocess.Popen("python3 ../../code/proxycam.py --host_ip " + args.host_ip + " --camera_ip " + args.camera_ip + " --camera_port " + args.hero_port + " --forward_port_1 " + args.forward_port_1 + " --forward_port_2 " + args.forward_port_2 + " --cmds " + args.cmds, cwd=pwd, shell=True)
                     time.sleep(3)
                     subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/rescuer/calib_360.yaml -P 0.0 -d 1 -W -H 172.21.134.51 -p 8555 -S " + args.socket_path + " --disable-mapping --map-db-in " + args.map, cwd=pwd, shell=True)
             else:
-                #implements linux_map
-                
+                #linux_map
                 if args.which_camera == "max":
                     subprocess.Popen("./run_camera_slam -V 1 -v ./orb_vocab.fbow -G 0 -n 0 -c ../example/aist/equirectangular.yaml -P 0.0 -d 1 -M -H 10.5.5.9 -p 8554 -S " + args.socket_path + " --map-db-out " + args.map, cwd=pwd, shell=True)
 
@@ -413,12 +424,16 @@ if __name__ == "__main__":
     # Connect to broker
     if args.broker_ip:
         t4 = time.time()
-        sourceID = json.loads(subscribe.simple('config-info', qos=0, retained=False, hostname=args.broker_ip).payload.decode())['sourceID']
+        info_client = mqtt.Client(ToolId + '-' + str(time.time()))
+        info_client.connect(args.broker_ip)
+        info_client.subscribe(topic='config-info', qos=0)
+        info_client.on_message = on_receiving_info_msg
+        info_client.loop_start()
         client = mqtt.Client(ToolId + '-' + str(time.time()))
         client.connect(args.broker_ip)
         client.subscribe(topic='internal-comms-android-app', qos=0)
-        client.on_message = on_receiving_remote_msg
-        client.loop_start() # Non-blocking        
+        client.on_message = on_receiving_qr_msg
+        client.loop_start()      
         time_from(t4, "CONNECTED TO BROKER", logger, args.debug)
 
     # Connection to camera
@@ -493,41 +508,50 @@ if __name__ == "__main__":
 
             if found and qr == "1":
                 local_point1 = (nums[3], nums[11])
-                if args.fusion_calib:
+                if args.glt_calib:
                     more = True
-                    while(more): # Filter fusion messages by sourceID
-                        fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
-                        if fus_msg['sourceID'] == sourceID:
+                    while(more): # Filter glt messages by sourceID
+                        glt_msg = json.loads(subscribe.simple(topics="fromtool-loc-glt", hostname=args.broker_ip).payload.decode())
+                        try:
+                            if glt_msg['sourceID']==sourceID: # if it has sourceID and is yours accept it
+                                more = False
+                        except KeyError as e: # if it does not have sourceID is local/yours, so accept it
                             more = False
-                    args.qr1_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
-                    args.qr1_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
-                    args.qr1_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
+                    args.qr1_lat = float(glt_msg['infoprioPayload']['toolData'][0]['latitude'])
+                    args.qr1_lon = float(glt_msg['infoprioPayload']['toolData'][0]['longitude'])
+                    args.qr1_alt = float(glt_msg['infoprioPayload']['toolData'][0]['altitude'])
                 found = False
                 qr = None
             elif found and qr == "2":
                 local_point2 = (nums[3], nums[11])
-                if args.fusion_calib:
+                if args.glt_calib:
                     more = True
-                    while(more): # Filter fusion messages by sourceID
-                        fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
-                        if fus_msg['sourceID'] == sourceID:
+                    while(more): # Filter glt messages by sourceID
+                        glt_msg = json.loads(subscribe.simple(topics="fromtool-loc-glt", hostname=args.broker_ip).payload.decode())
+                        try:
+                            if glt_msg['sourceID']==sourceID: # if it has sourceID and is yours accept it
+                                more = False
+                        except KeyError as e: # if it does not have sourceID is local/yours, so accept it
                             more = False
-                    args.qr2_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
-                    args.qr2_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
-                    args.qr2_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
+                    args.qr2_lat = float(glt_msg['infoprioPayload']['toolData'][0]['latitude'])
+                    args.qr2_lon = float(glt_msg['infoprioPayload']['toolData'][0]['longitude'])
+                    args.qr2_alt = float(glt_msg['infoprioPayload']['toolData'][0]['altitude'])
                 found = False
                 qr = None
             elif found and qr == "3":
                 local_point3 = (nums[3], nums[11])
-                if args.fusion_calib:
+                if args.glt_calib:
                     more = True
-                    while(more): # Filter fusion messages by sourceID
-                        fus_msg = json.loads(subscribe.simple(topics="fromdso-loc-fusion", hostname=args.broker_ip).payload.decode())
-                        if fus_msg['sourceID'] == sourceID:
+                    while(more): # Filter glt messages by sourceID
+                        glt_msg = json.loads(subscribe.simple(topics="fromtool-loc-glt", hostname=args.broker_ip).payload.decode())
+                        try:
+                            if glt_msg['sourceID']==sourceID: # if it has sourceID and is yours accept it
+                                more = False
+                        except KeyError as e: # if it does not have sourceID is local/yours, so accept it
                             more = False
-                    args.qr3_lat = float(fus_msg['infoprioPayload']['toolData'][0]['latitude'])
-                    args.qr3_lon = float(fus_msg['infoprioPayload']['toolData'][0]['longitude'])
-                    args.qr3_alt = float(fus_msg['infoprioPayload']['toolData'][0]['altitude'])
+                    args.qr3_lat = float(glt_msg['infoprioPayload']['toolData'][0]['latitude'])
+                    args.qr3_lon = float(glt_msg['infoprioPayload']['toolData'][0]['longitude'])
+                    args.qr3_alt = float(glt_msg['infoprioPayload']['toolData'][0]['altitude'])
                 found = False
                 qr = None
             else:
@@ -555,7 +579,6 @@ if __name__ == "__main__":
 
                 if os.path.exists(os.path.join(pwd, ".SendImage")):
                     os.remove(os.path.join(pwd, ".SendImage"))
-                #client.unsubscribe('internal-comms-android-app') # comment in to stay connected to the android app's comms topic
                 listener.stop()
                 scale_loc2met = GD((args.qr1_lat, args.qr1_lon), (args.qr2_lat, args.qr2_lon)).m / math.dist([local_point1[0],local_point1[1]], [local_point2[0],local_point2[1]])
                 p = "\n****** FINISHED CALIBRATION! Local Coordinates: QR1[{}, {}] QR2[{}, {}] QR3[{}, {}] 1 local unit = {} meters ******".format(local_point1[0], local_point1[1], local_point2[0], local_point2[1], local_point3[0], local_point3[1], scale_loc2met)
@@ -568,9 +591,9 @@ if __name__ == "__main__":
             p = "\n" + ("CALIBRATING! QR[" + ("1:NONE" if local_point1==None else "1:FOUND") + ", " + ("2:NONE" if local_point2==None else "2:FOUND") + ", " + ("3:NONE" if local_point3==None else "3:FOUND") + "] " if calibrating else "CALIBRATED! ") + "Local Coordinates: [x:" + str(nums[3]) + ", y:" + str(nums[11]) + ", h:" + str(nums[7])  + "]"
             print(p)
             logger.info(p)
-            p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
-            if client: client.publish(DebugTopic, p_intnl)
-
+            if calibrating:  
+                p_intnl = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
+                if client: client.publish(DebugTopic, p_intnl)
 
         circ_buff = circ_buff.replace(circ_buff[idx_start:idx_end+len('--END-BUF--')], "")
         idx_start = -1

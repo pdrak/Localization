@@ -6,7 +6,7 @@ xhost +local:docker
 
 export CAP_FPS=2
 export BROKER_IP="127.0.0.1"
-export CAMERA_PORT=8556
+export CAMERA_PORT=8555
 # CAMERA_TYPE: GOPRO_MAX, GOPRO_HERO10
 export CAMERA_TYPE="GOPRO_HERO10"
 export MAX_SCALE_FACTOR="1.0"
@@ -24,7 +24,7 @@ export MODE="USE_MAP_CALIBRATED"
 
 sudo docker run \
     -it --gpus=all --net=host --privileged -p 8554:8554 \
-    -v /home/rescuer/Documents/GitHub/Localization/visual_loc_pano:/home/rescuer/Desktop/visual_loc_pano \
+    -v /home/rescuer/Desktop/CERTH_scripts/visual_loc:/home/rescuer/Desktop/visual_loc_pano \
     --env="DISPLAY" \
     --env CAP_FPS=$CAP_FPS \
     --env CAMERA_TYPE=$CAMERA_TYPE \

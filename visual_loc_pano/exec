@@ -25,12 +25,9 @@ cp /tmp/stella_vslam/build/*.txt ./
 # variables of common settings
 MAX_YAML="/tmp/stella_vslam/example/aist/equirectangular.yaml"
 HERO_YAML="/tmp/stella_vslam/example/rescuer/calib_360.yaml"
-
 MAX_IP_ADDR="10.5.5.9"
 HERO_IP_ADDR="172.21.134.51"
-
 GOPRO_MAX_PORT=8554
-
 DEBUG_ON=1
 DISABLE_GUI=0
 DEFAULT_CAM=0
@@ -52,7 +49,7 @@ if [ "$MODE" = "MAP" ]; then
     python3 /code/run_readcamera_poses.py --socket_path "/tpf_unix_sock.server"
 
 elif [ "$MODE" = "USE_MAP" ]; then
-    echo "IN MODE: USE_MAP"
+    echo "IN MODE: USE_MAP"s
 
     if [ "$CAMERA_TYPE" = "GOPRO_MAX" ]; then
         ./tmp/stella_vslam/build/run_camera_slam -v $ORB_VOCAB -G $DISABLE_GUI -n $DEFAULT_CAM -c $MAX_YAML -P 0.0 -d $DEBUG_ON -M -H $MAX_IP_ADDR -p $GOPRO_MAX_PORT -s $MAX_SCALE_FACTOR --disable-mapping --map-db-in "/home/rescuer/Desktop/visual_loc_pano/map.msg" &
@@ -80,7 +77,7 @@ elif [ "$MODE" = "USE_MAP" ]; then
     --qr3_lon $QR3_LON \
     --qr3_alt $QR3_ALT \
     --map "/home/rescuer/Desktop/visual_loc_pano/map.msg" \
-    --fusion_calib $FUSION_CALIB
+    --glt_calib $GLT_CALIB
 
 elif [ "$MODE" = "USE_MAP_CALIBRATED" ]; then
     echo "IN MODE: USE_MAP_CALIBRATED"
@@ -141,7 +138,7 @@ elif [ "$MODE" = "LOC_ONESHOT" ]; then
     --qr3_lat $QR3_LAT \
     --qr3_lon $QR3_LON \
     --qr3_alt $QR3_ALT \
-    --fusion_calib $FUSION_CALIB
+    --glt_calib $GLT_CALIB
 fi
 
 # PREVENT DOCKER FROM EXITING

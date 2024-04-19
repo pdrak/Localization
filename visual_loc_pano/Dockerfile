@@ -285,7 +285,7 @@ WORKDIR /tmp/
 #RUN git clone https://github.com/stella-cv/stella_vslam
 ADD stella_vslam /tmp/stella_vslam
 RUN set -x && \
-  cd /tmp/stella_vslam/build && \
+  cd /tmp/stella_vslam/build && rm -rf CMakeFiles && rm -f CMakeCache.txt && \
   cmake \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCMAKE_BUILD_TYPE=Release \

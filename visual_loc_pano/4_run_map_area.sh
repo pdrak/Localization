@@ -5,7 +5,7 @@
 xhost +local:docker
 
 export MODE="MAP"
-export CAMERA_PORT=8556
+export CAMERA_PORT=8555
 # CAMERA_TYPE: GOPRO_MAX, GOPRO_HERO10
 export CAMERA_TYPE="GOPRO_HERO10"
 export MAX_SCALE_FACTOR="1.0"
