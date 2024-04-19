@@ -10,7 +10,7 @@
             "request": "launch",
             "program": "outer_slam_pano.py",
             "console": "integratedTerminal",
-            "justMyCode": false,
+            "justMyCode": true,
             "args": [
                 "--from_vs_code",
                 "--debug",
@@ -32,6 +32,7 @@
                 "--qr3_alt", "1.9",
                 "--host_ip", "127.0.0.1",
                 "--glt_calib", "False",
+                "--lazy_start", "False",
             ]
         },
         {
@@ -40,7 +41,7 @@
             "request": "launch",
             "program": "outer_slam_pano.py",
             "console": "integratedTerminal",
-            "justMyCode": false,
+            "justMyCode": true,
             "args": [
                 "--from_vs_code",
                 "--debug",
@@ -71,7 +72,7 @@
             "request": "launch",
             "program": "outer_slam_pano.py",
             "console": "integratedTerminal",
-            "justMyCode": false,
+            "justMyCode": true,
             "args": [
                 "--from_vs_code",
                 "--debug",
@@ -102,7 +103,7 @@
             "request": "launch",
             "program": "outer_slam_pano.py",
             "console": "integratedTerminal",
-            "justMyCode": false,
+            "justMyCode": true,
             "args": [
                 "--from_vs_code",
                 "--debug",
@@ -125,7 +126,19 @@
                 "--qr3_lon", "0",
                 "--qr3_alt", "0",
                 "--host_ip", "127.0.0.1",
+                "--lazy_start", "False",
             ]
-        }
+        },
+        {
+            "name": "lazy_start",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "lazy_start.py",
+            "console": "integratedTerminal",
+            "justMyCode": true,
+            "args": [
+                "--broker_ip", "127.0.0.1",
+            ]
+        },
     ]
 }

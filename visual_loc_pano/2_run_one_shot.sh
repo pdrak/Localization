@@ -21,6 +21,7 @@ export QR3_LON="23.0219523"
 export QR3_ALT="1.9"
 export MODE="LOC_ONESHOT"
 export GLT_CALIB="False"
+export LAZY_START="True"
 
 sudo docker run \
     -it --gpus=all --net=host --privileged -p 8554:8554 \
@@ -42,6 +43,7 @@ sudo docker run \
     --env QR3_LON=$QR3_LON \
     --env QR3_ALT=$QR3_ALT \
     --env GLT_CALIB=$GLT_CALIB \
+    --env LAZY_START=$LAZY_START \
     --name visual_loc_pano pdrak/visual_loc_pano:latest
     
 xhost -local:docker

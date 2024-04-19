@@ -29,6 +29,7 @@ from pynput import keyboard
 from geopy.distance import geodesic as GD
 from geographiclib.geodesic import Geodesic
 import psutil
+import lazy_start
 
 # Global variables
 found = False
@@ -342,6 +343,7 @@ if __name__ == "__main__":
     parser.add_argument("--qr3_lon", required=True, type=float, help="qr 3 coordinates. The 3 points chosen MUST not be on the same straight line and be different!")
     parser.add_argument("--qr3_alt", default=0, type=float, help="qr 3 altitude")
     parser.add_argument("--glt_calib", type=str2bool, default=False, help="Wether to use the output of Galileo localization to calibrate.")
+    parser.add_argument("--lazy_start", type=str2bool, default=False, help="Wether to wait for a START QR code from the Android app to begin stella. Works only when run inside VS.")
     args = parser.parse_args()
     
     # Initial arrangements
@@ -367,6 +369,10 @@ if __name__ == "__main__":
 
     # Executed in vscode only code
     if args.from_vs_code:
+
+        if args.lazy_start:
+            lazy_start.main(args.broker_ip)
+
         if os.path.exists('/tmp/.LOCK_FILE'):
             os.remove('/tmp/.LOCK_FILE')
         if os.path.exists(args.socket_path):

@@ -80,6 +80,10 @@ elif [ "$MODE" = "USE_MAP" ]; then
     --glt_calib $GLT_CALIB
 
 elif [ "$MODE" = "USE_MAP_CALIBRATED" ]; then
+    if [ "$LAZY_START" = "True" ]; then
+        python3 /code/lazy_start.py
+    fi
+
     echo "IN MODE: USE_MAP_CALIBRATED"
 
     if [ "$CAMERA_TYPE" = "GOPRO_MAX" ]; then
@@ -111,6 +115,10 @@ elif [ "$MODE" = "USE_MAP_CALIBRATED" ]; then
     --calibrated "/home/rescuer/Desktop/visual_loc_pano/local_points.txt"
 
 elif [ "$MODE" = "LOC_ONESHOT" ]; then
+    if [ "$LAZY_START" = "True" ]; then
+        python3 /code/lazy_start.py
+    fi
+
     echo "IN MODE: LOC_ONESHOT"
 
     if [ "$CAMERA_TYPE" = "GOPRO_MAX" ]; then
