@@ -6,9 +6,7 @@ xhost +local:docker
 
 export CAP_FPS=2
 export CAMERA_PROXY_PORT=8555
-export CAMERA_TYPE="GOPRO_HERO10"
-export MAX_SCALE_FACTOR="1.0"
-export HERO_SCALE_FACTOR="1.0"
+export CAMERA_TYPE="GOPRO_HERO10" # CAMERA_TYPE: GOPRO_MAX, GOPRO_HERO10
 export BROKER_IP="127.0.0.1"
 export QR1_LAT="40.5578374"
 export QR1_LON="23.0220602"
@@ -30,8 +28,8 @@ sudo docker run \
     --env CAMERA_TYPE=$CAMERA_TYPE \
     --env BROKER_IP=$BROKER_IP \
     --env CAMERA_PORT=$CAMERA_PROXY_PORT \
-    --env MAX_SCALE_FACTOR=$MAX_SCALE_FACTOR \
-    --env HERO_SCALE_FACTOR=$HERO_SCALE_FACTOR \
+    --env MAX_SCALE_FACTOR="1.0" \
+    --env HERO_SCALE_FACTOR="1.0" \
     --env MODE=$MODE \
     --env QR1_LAT=$QR1_LAT \
     --env QR1_LON=$QR1_LON \
