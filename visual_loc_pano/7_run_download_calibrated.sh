@@ -10,13 +10,18 @@ export CAMERA_PORT=8555
 export CAMERA_TYPE="GOPRO_HERO10" # CAMERA_TYPE: GOPRO_MAX, GOPRO_HERO10
 export MODE="USE_MAP_CALIBRATED"
 export LAZY_START="True"
-export BBOX_FILE_URL="http://195.251.117.152/~skaravarsamis/test.zip"
-export BBOX_UNAME="fr-access-token"
-export BBOX_PASS="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiRlJ1c2VyIiwicGFzcyI6InJlc2N1ZXJ1c2VyIn0.v7vbuaJ1ry4qihkyF_A2pHZEkXKfxPAusphkNGMRDsU"
+
+#export BBOX_FILE_URL="http://195.251.117.152/~skaravarsamis/test.zip"
+#export BBOX_FILE_URL="http://192.168.4.1:8081/download/:buildingscans/pavlou_mela_1.zip"
+#export BBOX_FILE_URL="http://192.168.4.1:8081/download/:buildingscans/library.zip"
+export BBOX_FILE_URL="http://192.168.4.1:8081/download/:buildingscans/nava_calib.zip"
+
+export BBOX_UNAME="admin-access-token"
+export BBOX_PASS="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiRlJBZG1pbiIsInBhc3MiOiJyZXNjdWVyYWRtaW4ifQ.625aa4nCrPs6VQu_VJVQjkAkq3PGFDHStVhY98h3Law"
 
 rm -f `basename $BBOX_FILE_URL` map.msg local_points.txt
 
-wget --user $BBOX_UNAME --password $BBOX_PASS $BBOX_FILE_URL
+wget --header="$BBOX_UNAME: $BBOX_PASS" $BBOX_FILE_URL
 
 if [ $? -eq 0 ]; then
 	unzip -d `pwd` `basename $BBOX_FILE_URL`
