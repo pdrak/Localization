@@ -9,7 +9,7 @@ export BROKER_IP="127.0.0.1"
 export CAMERA_PORT=8555
 export CAMERA_TYPE="GOPRO_HERO10" # CAMERA_TYPE: GOPRO_MAX, GOPRO_HERO10
 export MODE="USE_MAP_CALIBRATED"
-export LAZY_START="True"
+export LAZY_START="False"
 
 #export BBOX_FILE_URL="http://195.251.117.152/~skaravarsamis/test.zip"
 #export BBOX_FILE_URL="http://192.168.4.1:8081/download/:buildingscans/pavlou_mela_1.zip"

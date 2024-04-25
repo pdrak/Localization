@@ -9,7 +9,7 @@ export BROKER_IP="127.0.0.1"
 export CAMERA_PORT=8555
 export CAMERA_TYPE="GOPRO_HERO10" # CAMERA_TYPE: GOPRO_MAX, GOPRO_HERO10
 export MODE="USE_MAP_CALIBRATED"
-export LAZY_START="True"
+export LAZY_START="False"
 
 sudo docker run \
     -it --gpus=all --net=host --privileged -p 8554:8554 \
