@@ -323,4 +323,8 @@ if __name__ == '__main__':
         dso_client.loop_start()
 
     while True:
-        pass
+        p = "*** Alive ***"
+        p_json = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
+        info_client.publish(DebugTopic, p_json)
+        print(p)
+        time.sleep(2 * args.time_window)
