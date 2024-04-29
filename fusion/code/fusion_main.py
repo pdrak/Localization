@@ -30,6 +30,7 @@ USE_GAL = None
 USE_VIS = None
 USE_INE = None
 PREVIOUSLY_EMITTED_T = None
+EMITTED_MSG_COUNT = 0
 
 def make_json_new(toolID, category, type, startTS, latitude=None, longitude=None, heading=None, altitude=None, mounting=None, quality=None, qualityHeading=None, outdoor=None, broadcast=True):
     json_msg= {}
@@ -84,6 +85,7 @@ def on_receiving_dso_msg(client, userdata, msg):
     global USE_VIS 
     global USE_INE
     global PREVIOUSLY_EMITTED_T
+    global EMITTED_MSG_COUNT
 
     t_now = time.time()
     msg = msg.payload.decode()
@@ -157,9 +159,10 @@ def on_receiving_dso_msg(client, userdata, msg):
             heading=selected_msg['infoprioPayload']['toolData'][0]['heading'], \
             altitude=selected_msg['infoprioPayload']['toolData'][0]['altitude'], \
             quality=selected_qual)
-    
     client.publish(PublishingTopic, out_msg)
-    p = str(datetime.datetime.utcnow().isoformat()) + " | LAT: " + str(selected_msg['infoprioPayload']['toolData'][0]['latitude']) + " | LON: " + str(selected_msg['infoprioPayload']['toolData'][0]['longitude']) + " | HEA: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['heading'])) + " | ALT: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['altitude'])) + " | QUA: " + str(selected_qual) + " | MS: " + str(int(1000*(time.time()-t_now))) + " | BAT: " + str(int(psutil.sensors_battery().percent))
+
+    EMITTED_MSG_COUNT += 1
+    p = "LOOP: " + str(EMITTED_MSG_COUNT) + " | LAT: " + str(selected_msg['infoprioPayload']['toolData'][0]['latitude']) + " | LON: " + str(selected_msg['infoprioPayload']['toolData'][0]['longitude']) + " | HEA: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['heading'])) + " | ALT: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['altitude'])) + " | QUA: " + str(selected_qual) + " | MS: " + str(int(1000*(time.time()-t_now))) + " | BAT: " + str(int(psutil.sensors_battery().percent))
     p_json = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
     client.publish(DebugTopic, p_json)
     print(p)
@@ -180,6 +183,7 @@ def on_receiving_tool_msg(client, userdata, msg):
     global USE_VIS 
     global USE_INE
     global PREVIOUSLY_EMITTED_T
+    global EMITTED_MSG_COUNT
 
     t_now = time.time()
     msg = msg.payload.decode()
@@ -257,9 +261,10 @@ def on_receiving_tool_msg(client, userdata, msg):
             heading=selected_msg['infoprioPayload']['toolData'][0]['heading'], \
             altitude=selected_msg['infoprioPayload']['toolData'][0]['altitude'], \
             quality=selected_qual)
-    
     client.publish(PublishingTopic, out_msg)
-    p = str(datetime.datetime.utcnow().isoformat()) + " | LAT: " + str(selected_msg['infoprioPayload']['toolData'][0]['latitude']) + " | LON: " + str(selected_msg['infoprioPayload']['toolData'][0]['longitude']) + " | HEA: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['heading'])) + " | ALT: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['altitude'])) + " | QUA: " + str(selected_qual) + " | MS: " + str(int(1000*(time.time()-t_now))) + " | BAT: " + str(int(psutil.sensors_battery().percent))
+
+    EMITTED_MSG_COUNT += 1
+    p = "LOOP: " + str(EMITTED_MSG_COUNT) + " | LAT: " + str(selected_msg['infoprioPayload']['toolData'][0]['latitude']) + " | LON: " + str(selected_msg['infoprioPayload']['toolData'][0]['longitude']) + " | HEA: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['heading'])) + " | ALT: " + str(int(selected_msg['infoprioPayload']['toolData'][0]['altitude'])) + " | QUA: " + str(selected_qual) + " | MS: " + str(int(1000*(time.time()-t_now))) + " | BAT: " + str(int(psutil.sensors_battery().percent))
     p_json = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
     client.publish(DebugTopic, p_json)
     print(p)
@@ -278,7 +283,7 @@ if __name__ == '__main__':
     script_name = os.path.basename(__file__)
     parser = ArgumentParser(description = script_name)
     parser.add_argument("--broker_ip", default="127.0.0.1", help="sets the IP address of the message broker")
-    parser.add_argument("--time_window", type=float, default="1.0", help="how many seconds to retain and use tool messages")
+    parser.add_argument("--time_window", type=float, default="2.0", help="how many seconds to retain and use tool messages")
     parser.add_argument("--gal_qual", type=int, default="100", help="Tool's quality value when using Gallileo")
     parser.add_argument("--vis_qual", type=int, default="80", help="Tool's quality value when using Visual loc")
     parser.add_argument("--ine_qual", type=int, default="60", help="Tool's quality value when using INERTIO")
@@ -305,26 +310,25 @@ if __name__ == '__main__':
     info_client.on_message = on_receiving_info_msg
     info_client.loop_start()
 
+    loc_client = mqtt.Client(ToolId + '-' + str(time.time()))
+    loc_client.connect(args.broker_ip)
+    
     if args.from_tool:
-        tool_client = mqtt.Client(ToolId + '-' + str(time.time()))
-        tool_client.connect(args.broker_ip)
-        tool_client.subscribe(topic='fromtool-loc-ibl', qos=0)
-        tool_client.subscribe(topic='fromtool-loc-glt', qos=0)
-        tool_client.subscribe(topic='fromtool-loc-self', qos=0)
-        tool_client.on_message = on_receiving_tool_msg
-        tool_client.loop_start()
+        loc_client.subscribe(topic='fromtool-loc-ibl', qos=0)
+        loc_client.subscribe(topic='fromtool-loc-glt', qos=0)
+        loc_client.subscribe(topic='fromtool-loc-self', qos=0)
+        loc_client.on_message = on_receiving_tool_msg
     else:
-        dso_client = mqtt.Client(ToolId + '-' + str(time.time()))
-        dso_client.connect(args.broker_ip)
-        dso_client.subscribe(topic='fromdso-loc-ibl', qos=0)
-        dso_client.subscribe(topic='fromdso-loc-glt', qos=0)
-        dso_client.subscribe(topic='fromdso-loc-self', qos=0)
-        dso_client.on_message = on_receiving_dso_msg
-        dso_client.loop_start()
+        loc_client.subscribe(topic='fromdso-loc-ibl', qos=0)
+        loc_client.subscribe(topic='fromdso-loc-glt', qos=0)
+        loc_client.subscribe(topic='fromdso-loc-self', qos=0)
+        loc_client.on_message = on_receiving_dso_msg
 
+    loc_client.loop_start()
     while True:
         p = "*** Alive ***"
         p_json = "{\n\"sourceID\": \"%s\",\n\"console\": \"%s\"\n}" % (sourceID, p)
         info_client.publish(DebugTopic, p_json)
         print(p)
-        time.sleep(2 * args.time_window)
+        time.sleep(2*args.time_window)
+        

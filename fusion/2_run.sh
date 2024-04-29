@@ -5,7 +5,7 @@
 xhost +local:docker
 
 export BROKER_IP="127.0.0.1"
-export TIME_WINDOW=1.0
+export TIME_WINDOW=2.0
 export GAL_QUAL=100
 export VIS_QUAL=80
 export INE_QUAL=60

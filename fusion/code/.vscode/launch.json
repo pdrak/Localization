@@ -13,7 +13,7 @@
             "justMyCode": true,
             "args": [
                 "--broker_ip", "127.0.0.1",
-                "--time_window", "1.0",
+                "--time_window", "2.0",
                 "--gal_qual", "100",
                 "--vis_qual", "80",
                 "--ine_qual", "60",

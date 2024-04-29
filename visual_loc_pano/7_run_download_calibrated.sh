@@ -11,9 +11,6 @@ export CAMERA_TYPE="GOPRO_HERO10" # CAMERA_TYPE: GOPRO_MAX, GOPRO_HERO10
 export MODE="USE_MAP_CALIBRATED"
 export LAZY_START="False"
 
-#export BBOX_FILE_URL="http://195.251.117.152/~skaravarsamis/test.zip"
-#export BBOX_FILE_URL="http://192.168.4.1:8081/download/:buildingscans/pavlou_mela_1.zip"
-#export BBOX_FILE_URL="http://192.168.4.1:8081/download/:buildingscans/library.zip"
 export BBOX_FILE_URL="http://192.168.4.1:8081/download/:buildingscans/nava_calib.zip"
 
 export BBOX_UNAME="admin-access-token"
