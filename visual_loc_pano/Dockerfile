@@ -289,7 +289,7 @@ RUN set -x && \
   cmake \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCMAKE_BUILD_TYPE=Release \
-    -DUSE_OPENMP=ON \
+    -DUSE_OPENMP=OFF \
     -DINSTALL_PANGOLIN_VIEWER=YES \
     -DUSE_GTSAM=ON \
     -DUSE_PANGOLIN_VIEWER=ON \

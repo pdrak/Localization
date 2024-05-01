@@ -217,6 +217,7 @@ void captureFunc()
 {
     char connstr[8192];
     int ret;
+    int frame_cnt = 0;
     
     (void)ret;
 
@@ -273,8 +274,12 @@ void captureFunc()
 		continue;
             }
             
-            ready = true;
-            cond.notify_all();
+            if(++frame_cnt % 3 == 0)
+                ready = true;
+            else
+	        ready = false;
+            //ready = true;
+	    cond.notify_all();
         }
     }
 }
